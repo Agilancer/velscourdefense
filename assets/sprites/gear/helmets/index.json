@@ -1,0 +1,625 @@
+{
+  "frame": [
+    160,
+    160
+  ],
+  "cols": 16,
+  "classes": [
+    "arcane_sorcerer",
+    "barbarian",
+    "bard",
+    "boomerang_knight",
+    "carrion_witch",
+    "death_knight",
+    "dragon_knight",
+    "dragoon",
+    "gunner",
+    "lancer",
+    "necromancer",
+    "paladin",
+    "ranger",
+    "slime_lord",
+    "totem_master",
+    "wizard"
+  ],
+  "designs": [
+    {
+      "id": 1,
+      "rarity": 0,
+      "set": 1,
+      "name": "Common Helm",
+      "catalog": "Common"
+    },
+    {
+      "id": 2,
+      "rarity": 1,
+      "set": 1,
+      "name": "Uncommon Helm",
+      "catalog": "Uncommon"
+    },
+    {
+      "id": 3,
+      "rarity": 2,
+      "set": 1,
+      "name": "Rare Helm",
+      "catalog": "Rare"
+    },
+    {
+      "id": 4,
+      "rarity": 3,
+      "set": 1,
+      "name": "Epic Helm",
+      "catalog": "Epic"
+    },
+    {
+      "id": 5,
+      "rarity": 4,
+      "set": 1,
+      "name": "Legendary Helm",
+      "catalog": "Legendary"
+    },
+    {
+      "id": 6,
+      "rarity": 0,
+      "set": 2,
+      "name": "Common Helm",
+      "catalog": "Common 02"
+    },
+    {
+      "id": 7,
+      "rarity": 1,
+      "set": 2,
+      "name": "Uncommon Helm",
+      "catalog": "Uncommon 02"
+    },
+    {
+      "id": 8,
+      "rarity": 2,
+      "set": 2,
+      "name": "Rare Helm",
+      "catalog": "Rare 02"
+    },
+    {
+      "id": 9,
+      "rarity": 3,
+      "set": 2,
+      "name": "Epic Helm",
+      "catalog": "Epic 02"
+    },
+    {
+      "id": 10,
+      "rarity": 5,
+      "set": 2,
+      "name": "Mythic Helm",
+      "catalog": "Mythic 02"
+    },
+    {
+      "id": 11,
+      "rarity": 0,
+      "set": 3,
+      "name": "Common Helm",
+      "catalog": "Common 03"
+    },
+    {
+      "id": 12,
+      "rarity": 1,
+      "set": 3,
+      "name": "Uncommon Helm",
+      "catalog": "Uncommon 03"
+    },
+    {
+      "id": 13,
+      "rarity": 2,
+      "set": 3,
+      "name": "Rare Helm",
+      "catalog": "Rare 03"
+    },
+    {
+      "id": 14,
+      "rarity": 3,
+      "set": 3,
+      "name": "Epic Helm",
+      "catalog": "Epic 03"
+    },
+    {
+      "id": 15,
+      "rarity": 5,
+      "set": 3,
+      "name": "Mythic Helm",
+      "catalog": "Mythic 03"
+    },
+    {
+      "id": 16,
+      "rarity": 0,
+      "set": 6,
+      "name": "Common Helm 02",
+      "catalog": "Common C06 02",
+      "skip": [
+        "wizard"
+      ],
+      "titles": {
+        "arcane_sorcerer": "Waxwright",
+        "barbarian": "Moorland Slate-Cutter",
+        "bard": "Road Marionettist",
+        "boomerang_knight": "Ferry Deckhand",
+        "carrion_witch": "Coffin Seamstress",
+        "death_knight": "Crypt Gate Sentry",
+        "dragon_knight": "Kiln Lodge Cadet",
+        "dragoon": "Dry Well Jumper",
+        "gunner": "Powder House Porter",
+        "lancer": "Watchhouse Squire",
+        "necromancer": "Grave Ledger Porter",
+        "paladin": "Ferry Altar Guard",
+        "ranger": "Fen Tracker",
+        "slime_lord": "Spilled Sample Porter",
+        "totem_master": "Reedway Guide"
+      }
+    },
+    {
+      "id": 17,
+      "rarity": 0,
+      "set": 6,
+      "name": "Common Helm 03",
+      "catalog": "Common C06 03",
+      "skip": [
+        "wizard"
+      ],
+      "titles": {
+        "arcane_sorcerer": "Cinnabar Scribe",
+        "barbarian": "Peat Ferry",
+        "bard": "Tavern Cantor",
+        "boomerang_knight": "Dune Runner",
+        "carrion_witch": "Eaves Mourner",
+        "death_knight": "Gutter Tomb Porter",
+        "dragon_knight": "Sootscale Watch",
+        "dragoon": "Red Rooftop Scout",
+        "gunner": "Dry Forge Tallyman",
+        "lancer": "Ditch Road Outrider",
+        "necromancer": "Candle Clerk",
+        "paladin": "Silent Postulant",
+        "ranger": "Bracken Drover",
+        "slime_lord": "Glass Clerk",
+        "totem_master": "Alder Bridge Seller"
+      }
+    },
+    {
+      "id": 18,
+      "rarity": 0,
+      "set": 6,
+      "name": "Common Helm 04",
+      "catalog": "Common C06 04",
+      "skip": [
+        "wizard"
+      ],
+      "titles": {
+        "arcane_sorcerer": "Abandoned Theatre Caretaker",
+        "barbarian": "Hide Dyer",
+        "bard": "Bellows Apprentice",
+        "boomerang_knight": "Blue Harbor Lookout",
+        "carrion_witch": "Ash Carrier",
+        "death_knight": "Scab Gate Watch",
+        "dragon_knight": "Smokewood Trail Guard",
+        "dragoon": "Slate Ledge Guard",
+        "gunner": "Lantern Runner",
+        "lancer": "South Tower Militia",
+        "necromancer": "Shroud Stitcher",
+        "paladin": "Gate Chapel Sentry",
+        "ranger": "Chalk Pathfinder",
+        "slime_lord": "Blue Bottle Assistant",
+        "totem_master": "Woven Weir Keeper"
+      }
+    },
+    {
+      "id": 19,
+      "rarity": 1,
+      "set": 6,
+      "name": "Uncommon Helm 02",
+      "catalog": "Uncommon C06 02",
+      "skip": [
+        "wizard"
+      ],
+      "titles": {
+        "arcane_sorcerer": "Bronze Pawnbroker",
+        "barbarian": "Mountain Ferry Winch Guard",
+        "bard": "Dusk Choir Page",
+        "boomerang_knight": "Curvebound Surveyor",
+        "carrion_witch": "Windwake Lamp Woman",
+        "death_knight": "Rookery Bailiff",
+        "dragon_knight": "Charred Orchard Guard",
+        "dragoon": "Stone Leap Cadet",
+        "gunner": "Brass Screw Foreman",
+        "lancer": "Brass Stair Guard",
+        "necromancer": "Wax Binder",
+        "paladin": "Bell-Rope Marshal",
+        "ranger": "Blackthorn Yard Guard",
+        "slime_lord": "Containment Watch",
+        "totem_master": "Spindle Ferryman"
+      }
+    },
+    {
+      "id": 20,
+      "rarity": 1,
+      "set": 6,
+      "name": "Uncommon Helm 03",
+      "catalog": "Uncommon C06 03",
+      "skip": [
+        "wizard"
+      ],
+      "titles": {
+        "arcane_sorcerer": "Kiln Courier",
+        "barbarian": "Kiln Watch",
+        "bard": "Stag Theatre Usher",
+        "boomerang_knight": "Gullstrand Charter",
+        "carrion_witch": "Chalk Wing",
+        "death_knight": "Pale Mortuary Scout",
+        "dragon_knight": "High Hatch Keeper",
+        "dragoon": "Gable Retainer",
+        "gunner": "Smokestack Attendant",
+        "lancer": "Toll Keep Sergeant",
+        "necromancer": "Funeral Vestibule Guard",
+        "paladin": "Tithe Courier",
+        "ranger": "Willow Ferry Scout",
+        "slime_lord": "Patina Sulfur Runner",
+        "totem_master": "Birch Bank Enforcer"
+      }
+    },
+    {
+      "id": 21,
+      "rarity": 1,
+      "set": 6,
+      "name": "Uncommon Helm 04",
+      "catalog": "Uncommon C06 04",
+      "skip": [
+        "wizard"
+      ],
+      "titles": {
+        "arcane_sorcerer": "Vestigial Barrister",
+        "barbarian": "Border Ordeal",
+        "bard": "Painted Gallery Clerk",
+        "boomerang_knight": "Weathered Warden",
+        "carrion_witch": "Patch Rook",
+        "death_knight": "Book of Bones Guard",
+        "dragon_knight": "Copper Stair Lancer",
+        "dragoon": "Alpine Wingwatch",
+        "gunner": "Bellows Mill Watch",
+        "lancer": "Stone Caravan Escort",
+        "necromancer": "Gutter Ossuary Shoveler",
+        "paladin": "West Stair Templar",
+        "ranger": "Hazel Moth Keeper",
+        "slime_lord": "Vial Collector",
+        "totem_master": "Flood Sluice Journeyman"
+      }
+    },
+    {
+      "id": 22,
+      "rarity": 2,
+      "set": 6,
+      "name": "Rare Helm 02",
+      "catalog": "Rare C06 02",
+      "skip": [
+        "wizard"
+      ],
+      "titles": {
+        "arcane_sorcerer": "Selenite Surveyor",
+        "barbarian": "Shale-Pass Treaty Runner",
+        "bard": "Penitent Harmonist",
+        "boomerang_knight": "Twin Shoal Sentries",
+        "carrion_witch": "Bell Vulture",
+        "death_knight": "Interment Captain",
+        "dragon_knight": "Ember Treaty Enforcer",
+        "dragoon": "Piercing Airrunner",
+        "gunner": "Gaugehouse Keeper",
+        "lancer": "Portcullis Advance",
+        "necromancer": "Embalming Rectory",
+        "paladin": "Vesper Archivist",
+        "ranger": "Copperwood Patrol",
+        "slime_lord": "Blue Bath Custodian",
+        "totem_master": "Shellcarver"
+      }
+    },
+    {
+      "id": 23,
+      "rarity": 2,
+      "set": 6,
+      "name": "Rare Helm 03",
+      "catalog": "Rare C06 03",
+      "skip": [
+        "wizard"
+      ],
+      "titles": {
+        "arcane_sorcerer": "Cinnabar Lockmaker",
+        "barbarian": "Ramgate",
+        "bard": "Drum Court Usher",
+        "boomerang_knight": "Quayside Arbiter",
+        "carrion_witch": "Bone Ash Vicar",
+        "death_knight": "Graven Gate",
+        "dragon_knight": "Charcoal Wyrm Patrol",
+        "dragoon": "Moonroof Vaultguard",
+        "gunner": "Red Shunt Inspector",
+        "lancer": "Sill Stone Banner Guard",
+        "necromancer": "Archive of the Dead Clerk",
+        "paladin": "Priory Glazier",
+        "ranger": "Winter Hare Tracker",
+        "slime_lord": "Leached Orrery Clerk",
+        "totem_master": "Three-Fork Guardian"
+      }
+    },
+    {
+      "id": 24,
+      "rarity": 2,
+      "set": 6,
+      "name": "Rare Helm 04",
+      "catalog": "Rare C06 04",
+      "skip": [
+        "wizard"
+      ],
+      "titles": {
+        "arcane_sorcerer": "Echo Custodian",
+        "barbarian": "Obsidian Bridge",
+        "bard": "Urn Conductor",
+        "boomerang_knight": "Copper Leeward",
+        "carrion_witch": "Widow Slate",
+        "death_knight": "Knight in Strata",
+        "dragon_knight": "Splintered Nest Keeper",
+        "dragoon": "Bell Tower Courier",
+        "gunner": "Derrick Captain",
+        "lancer": "Twin Buttresses",
+        "necromancer": "Daggered Margins",
+        "paladin": "Pilgrim Bridge Custodian",
+        "ranger": "Yew Trail Marshal",
+        "slime_lord": "Bottlelock Curator",
+        "totem_master": "Reed Parable Captain"
+      }
+    },
+    {
+      "id": 25,
+      "rarity": 3,
+      "set": 6,
+      "name": "Epic Helm 02",
+      "catalog": "Epic C06 02",
+      "skip": [
+        "wizard"
+      ],
+      "titles": {
+        "arcane_sorcerer": "Lacquered Astromancer",
+        "barbarian": "Avalanche Rescue Captain",
+        "bard": "Rose Octave Proxy",
+        "boomerang_knight": "Tideway Architect",
+        "carrion_witch": "Gray Flock Arbiter",
+        "death_knight": "Oath Iron Enforcer",
+        "dragon_knight": "Coalsnake Duke",
+        "dragoon": "Vaulting Warden",
+        "gunner": "Iron Stoker Marshal",
+        "lancer": "Gate Rampart Retainer",
+        "necromancer": "Penitent Crypt Crier",
+        "paladin": "Dawn Bell Ringer",
+        "ranger": "Pinecone Warden",
+        "slime_lord": "Cracked Porcelain Vat Warden",
+        "totem_master": "Warden of Watermarks"
+      }
+    },
+    {
+      "id": 26,
+      "rarity": 3,
+      "set": 6,
+      "name": "Epic Helm 03",
+      "catalog": "Epic C06 03",
+      "skip": [
+        "wizard"
+      ],
+      "titles": {
+        "arcane_sorcerer": "Obsidian Orrery Proxy",
+        "barbarian": "Rune Quarry",
+        "bard": "Night Stage Captain",
+        "boomerang_knight": "Oriel of the Wind",
+        "carrion_witch": "Last Pallbearer",
+        "death_knight": "Brazen Ossuary",
+        "dragon_knight": "Rouge Eyrie Retainer",
+        "dragoon": "Stormspear Herald",
+        "gunner": "Silver Valve Warden",
+        "lancer": "Silver Garrison Lord",
+        "necromancer": "Night Poll Clerk",
+        "paladin": "Iron Psalm Defender",
+        "ranger": "Dusk Orchard Guardian",
+        "slime_lord": "Chemically Cleaned Plated Host",
+        "totem_master": "Drowned Canebrake Hero"
+      }
+    },
+    {
+      "id": 27,
+      "rarity": 3,
+      "set": 6,
+      "name": "Epic Helm 04",
+      "catalog": "Epic C06 04",
+      "skip": [
+        "wizard"
+      ],
+      "titles": {
+        "arcane_sorcerer": "Claret Prism Magistrate",
+        "barbarian": "Frostwake Trophy",
+        "bard": "Silent Carillon",
+        "boomerang_knight": "Ring of the Return",
+        "carrion_witch": "Censer of Tallow",
+        "death_knight": "Chisel of the Unburied",
+        "dragon_knight": "Ash Bell Hunter",
+        "dragoon": "Running Highwind",
+        "gunner": "Copper Excise Enforcer",
+        "lancer": "Bronze Custodian",
+        "necromancer": "False Funerary Abbot",
+        "paladin": "Reliquary Mason",
+        "ranger": "Silver Creek Path-Warden",
+        "slime_lord": "Pigment Collector",
+        "totem_master": "Bark of the Silver Eel"
+      }
+    },
+    {
+      "id": 28,
+      "rarity": 4,
+      "set": 6,
+      "name": "Legendary Helm 02",
+      "catalog": "Legendary C06 02",
+      "skip": [
+        "wizard"
+      ],
+      "titles": {
+        "arcane_sorcerer": "Toll of Sable Glass",
+        "barbarian": "Keeper of the Last Hearth",
+        "bard": "Choir of Porcelain",
+        "boomerang_knight": "Shoal Reliquary",
+        "carrion_witch": "Funeral Tern",
+        "death_knight": "Vault of Cinders",
+        "dragon_knight": "Iron Saurian Court",
+        "dragoon": "Sable Spire Falconer",
+        "gunner": "Furnace Magistrate",
+        "lancer": "Banner of the Last Keep",
+        "necromancer": "Book of Last Names",
+        "paladin": "Ivory Cantor",
+        "ranger": "Winter Orchard Sentinel",
+        "slime_lord": "Sovereign of the Amber Flask",
+        "totem_master": "Archive of Floods"
+      }
+    },
+    {
+      "id": 29,
+      "rarity": 4,
+      "set": 6,
+      "name": "Legendary Helm 03",
+      "catalog": "Legendary C06 03",
+      "skip": [
+        "wizard"
+      ],
+      "titles": {
+        "arcane_sorcerer": "Keeper of the Last Induction",
+        "barbarian": "Anvil Shrine",
+        "bard": "Brass Septet Host",
+        "boomerang_knight": "Last Flight Magistrate",
+        "carrion_witch": "Hearth of Carrion",
+        "death_knight": "Empty Sarcophagus Marshal",
+        "dragon_knight": "Red Ember Accord",
+        "dragoon": "Bell Alley Ascension",
+        "gunner": "Bellows Abbot",
+        "lancer": "Lord of Arched Stone",
+        "necromancer": "Reliquary of Still Fingers",
+        "paladin": "High Beacon Rectory",
+        "ranger": "Watch at the Hollow",
+        "slime_lord": "Indigo Galvanic Usher",
+        "totem_master": "Reed Crown Oathkeeper"
+      }
+    },
+    {
+      "id": 30,
+      "rarity": 4,
+      "set": 6,
+      "name": "Legendary Helm 04",
+      "catalog": "Legendary C06 04",
+      "skip": [
+        "wizard"
+      ],
+      "titles": {
+        "arcane_sorcerer": "Clock of the Comet",
+        "barbarian": "Banner of the Ridge",
+        "bard": "Curtain at the Far Gate",
+        "boomerang_knight": "Salt Temple Doubles",
+        "carrion_witch": "Silver Hearse",
+        "death_knight": "Requiem in Cold Iron",
+        "dragon_knight": "Vicar of the Opal Drake",
+        "dragoon": "Bronze Wind Chapel",
+        "gunner": "Copper Rail Rector",
+        "lancer": "Saltfort Master",
+        "necromancer": "Shriven Curator",
+        "paladin": "Vault of Matins",
+        "ranger": "Heather Seat Herald",
+        "slime_lord": "Pewter Specimen Vicar",
+        "totem_master": "Barrow of Rumbling Rivers"
+      }
+    },
+    {
+      "id": 31,
+      "rarity": 5,
+      "set": 6,
+      "name": "Mythic Helm 02",
+      "catalog": "Mythic C06 02",
+      "skip": [
+        "wizard"
+      ],
+      "titles": {
+        "arcane_sorcerer": "Crown of the Folded Hour",
+        "barbarian": "Thunder Within the Glacier",
+        "bard": "Cathedral of the Last Note",
+        "boomerang_knight": "Storm of the Thousand Returns",
+        "carrion_witch": "Carrion Empress",
+        "death_knight": "Grave Beyond Winter",
+        "dragon_knight": "Keeper of the Crystal Molt",
+        "dragoon": "Skybreak Obsidian",
+        "gunner": "Saint of the Last Furnace",
+        "lancer": "Moving Citadel",
+        "necromancer": "Unopened Tomb of the World",
+        "paladin": "Iron Dawn Incarnate",
+        "ranger": "Crown of the Dusk Stag",
+        "slime_lord": "Failed God in a Bottle",
+        "totem_master": "Brook of the First Dawn"
+      }
+    },
+    {
+      "id": 32,
+      "rarity": 5,
+      "set": 6,
+      "name": "Mythic Helm 03",
+      "catalog": "Mythic C06 03",
+      "skip": [
+        "wizard"
+      ],
+      "titles": {
+        "arcane_sorcerer": "Beating Void",
+        "barbarian": "Maw of the Mountain",
+        "bard": "The Emperor of Silence",
+        "boomerang_knight": "Apex Compass",
+        "carrion_witch": "Choir of the Drowned Crows",
+        "death_knight": "Endless Interment",
+        "dragon_knight": "Worldcoil Coronation",
+        "dragoon": "Shard Summit Cuirass",
+        "gunner": "Foundry of the Lunar Rail",
+        "lancer": "Last Portcullis of Heaven",
+        "necromancer": "The Bone Archive Ascendant",
+        "paladin": "Empyrean Scriptorium",
+        "ranger": "Ashwood Phoenix",
+        "slime_lord": "Sovereign of Translucent Iron",
+        "totem_master": "Throne Under the Estuary"
+      }
+    },
+    {
+      "id": 33,
+      "rarity": 5,
+      "set": 6,
+      "name": "Mythic Helm 04",
+      "catalog": "Mythic C06 04",
+      "skip": [
+        "wizard"
+      ],
+      "titles": {
+        "arcane_sorcerer": "Sunken Comet",
+        "barbarian": "World-Rime",
+        "bard": "Dissonant Moon",
+        "boomerang_knight": "Crown of the Remote Tide",
+        "carrion_witch": "Wormwood Soul",
+        "death_knight": "Death of the Black Aurora",
+        "dragon_knight": "Black Drake Kingfurnace",
+        "dragoon": "King in Freefall",
+        "gunner": "Heart of the Black Boiler",
+        "lancer": "Ashen Bastion",
+        "necromancer": "Funeral of the Final Moon",
+        "paladin": "Reliquary of the Hidden Sun",
+        "ranger": "Mirrorfern Monarch",
+        "slime_lord": "Ooze Inside the Winter Sun",
+        "totem_master": "Drowned Choir of Stone"
+      }
+    }
+  ],
+  "fit": {
+    "scaleX": 0.25,
+    "scaleY": 0.25,
+    "xAnchor": 65.0,
+    "baselineOffset": -12,
+    "sourceBaseline": 0
+  }
+}
