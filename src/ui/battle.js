@@ -8,7 +8,7 @@ import { startStage, finishStage, regionOf, resolveOf } from '../meta/progress.j
 import { STEP, BASTION } from '../battle/sim.js';
 import { autoBattle } from '../battle/autoplay.js';
 import { BattleView } from '../battle/render.js';
-import { loadHeroArt } from '../art/heroart.js';
+import { loadHeroArt, loadHeroHD } from '../art/heroart.js';
 import { loadMonsters } from '../art/monsterart.js';
 import { stageRoster } from '../data/waves.js';
 import { portrait } from './portrait.js';
@@ -50,6 +50,8 @@ async function enter(b, { n, L, R, m = null, arts, auto }) {
   const s = D.save;
   await Promise.all([
     ...[...new Set(b.squad.map((d) => d.cls))].map((c) => loadHeroArt(c).catch(() => {})),
+    // the painted heroes (a battle waits at most 2.5s for them; the pixel art stands in until they come)
+    Promise.race([Promise.all(b.squad.map((d) => loadHeroHD(d.look).catch(() => {}))), new Promise((r) => setTimeout(r, 2500))]),
     loadMonsters(arts).catch(() => {}),
   ]);
   preloadSfx();

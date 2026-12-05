@@ -1,14 +1,15 @@
 // Hero pictures for the menus: Velscour's composed hero (heroart.js) cropped and fitted into a canvas.
 import { makeCanvas } from '../core/util.js';
-import { heroCanvas, loadHeroArt, heroArtReady } from '../art/heroart.js';
+import { heroCanvas, loadHeroArt, heroArtReady, loadHeroHD, heroHDReady, HDK } from '../art/heroart.js';
 import { heroBaseLook, HERO_BY_ID } from '../data/heroes.js';
 
-/** A canvas showing the hero in `look`, cropped head to feet, w x h CSS px (drawn at 2x). Fills in once art loads. */
+/** A canvas showing the hero in `look`, cropped head to feet, w x h CSS px (drawn at 2x). Fills in once art loads, and
+ * again in the painted high-resolution art. */
 export function portrait(look, w, h, opts = {}) {
   const c = makeCanvas(w * 2, h * 2);
   c.style.width = w + 'px'; c.style.height = h + 'px';
   const paint = () => {
-    const img = heroCanvas(look, 3);
+    const img = heroCanvas(look, HDK);
     if (!img) return;
     const x = c.getContext('2d'), top = img.headTop - 14 * img.hd, foot = img.feet + 4 * img.hd, srcH = (opts.bust ? (foot - top) * 0.55 : foot - top);
     const k = Math.min(c.height / srcH, c.width / (img.width * 0.42)), dw = img.width * k;
@@ -18,6 +19,7 @@ export function portrait(look, w, h, opts = {}) {
     x.drawImage(img, c.width / 2 - dw / 2, (opts.bust ? 0 : c.height - foot * k) - (opts.bust ? top * k : 0), dw, img.height * k);
   };
   if (heroArtReady(look.cls)) paint(); else loadHeroArt(look.cls).then(paint).catch(() => {});
+  if (!heroHDReady(look)) loadHeroHD(look).then(paint).catch(() => {});
   return c;
 }
 export const heroPortrait = (id, w, h, opts) => portrait(heroBaseLook(HERO_BY_ID[id]), w, h, opts);

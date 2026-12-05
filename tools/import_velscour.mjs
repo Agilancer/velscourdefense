@@ -1,8 +1,9 @@
 // Copies the VELSCOUR art and sound this game uses from a checkout of the main game (github.com/Agilancer/velscour)
 // into this repo's assets/, so the game runs on its own. Only what the code can load is copied:
 //   ui        the icon and the logo
-//   gear      each class's Grim Nocturne armor frame + mask, the enclosed helmets          (src/art/heroart.js)
-//   held      the held-gear index and each class's weapon and off-hand sets             (src/art/heroart.js)
+//   gear      each class's Grim Nocturne armor frame + mask and its 512x768 high-res frames (hd/NN.webp), the
+//             enclosed helmets and the martial classes' helmets, each with its high-res atlas  (src/art/heroart.js)
+//   held      the held-gear index and each class's weapon and off-hand sets, and their 4x renderings (held/hd/)
 //   enemies   enemies.json and the sheets the art index's 690 monsters are cut from       (src/art/monsterart.js)
 //   gems      the replacements atlas (relic gems)                                         (src/cards/cardart.js)
 //   tiles     the floor/prop packs of every region theme                                  (src/art/terrain.js THEMES)
@@ -24,12 +25,20 @@ const want = (p) => (existsSync(A(p)) ? files.add(p) : missing.push(p));
 // ui
 want('assets/ui/icon.png'); want('assets/ui/logo.webp');
 // gear: armor frames per class, the helmets
-for (const cls of Object.keys(art.classes)) for (const f of ['gear.json', 'armor.webp', 'armor_mask.png']) want(`assets/sprites/gear/${cls}/${f}`);
-for (const f of ['index.json', 'atlas.webp', 'placements.json']) want(`assets/sprites/gear/helmets/${f}`);
+for (const cls of Object.keys(art.classes)) {
+  for (const f of ['gear.json', 'armor.webp', 'armor_mask.png']) want(`assets/sprites/gear/${cls}/${f}`);
+  for (let i = 1; i <= art.gear[cls].armor; i++) want(`assets/sprites/gear/${cls}/hd/${String(i).padStart(2, '0')}.webp`);
+}
+for (const d of ['helmets', 'helmets_martial']) for (const f of ['index.json', 'atlas.webp', 'atlas_hd.webp', 'placements.json']) want(`assets/sprites/gear/${d}/${f}`);
 // held gear: the index (fists) and every set a class or a card uses
 want('assets/sprites/held/index.json');
 const sets = new Set([...Object.values(art.classes).flatMap((c) => [c.weapon, c.offhand]), ...Object.keys(art.held)].filter(Boolean));
-for (const s of sets) { want(`assets/sprites/held/${s}.json`); want(`assets/sprites/held/${s}.webp`); }
+want('assets/sprites/held/hd/index.json');
+const hdIndex = json('assets/sprites/held/hd/index.json');
+for (const s of sets) {
+  want(`assets/sprites/held/${s}.json`); want(`assets/sprites/held/${s}.webp`);
+  if (hdIndex.sets[s]) for (const r of new Set(art.held[s].designs.map((d) => d[1]))) { want(`assets/sprites/held/hd/${s}_${r}.webp`); want(`assets/sprites/held/hd/${s}_${r}.png`); }
+}
 // monsters: the sheets the art index cuts them from
 const enemies = json('assets/sprites/enemies/enemies.json');
 want('assets/sprites/enemies/enemies.json');

@@ -332,6 +332,7 @@ export class Battle {
     for (const u of this.units) {
       u.anim += dt;
       if (u.cast > 0) u.cast -= dt;
+      if (u.vanish && (u.vanish.t += dt) >= u.vanish.dur) u.vanish = null;
       for (let k = u.buffs.length - 1; k >= 0; k--) if ((u.buffs[k].t -= dt) <= 0) u.buffs.splice(k, 1);
       if (u.stun > 0) { u.stun -= dt; continue; }
       const m = this.target(u), kit = u.def.kit, mods = u.def.mods;
@@ -363,6 +364,13 @@ export class Battle {
         if (fx === 'frostslash' && kit.leech) this.slowM(m, 0.25 + (mods.slow || 0), 1.5);
         if (fx === 'slimeslam') this.slowM(m, kit.slow + (mods.slow || 0), 2);
         if (mods.slow && fx !== 'slimeslam' && fx !== 'frostslash') this.slowM(m, mods.slow, 1.5);
+        this.ev({ type: 'melee', u, m, fx });
+        break;
+      }
+      case 'palm': case 'stab': { // the Monk's fists (twice with Unbroken Chain), the Rogue's daggers and their bleed
+        for (let h = 0; h < 1 + (fx === 'palm' ? mods.multihit || 0 : 0); h++) if (!m.dead) this.damage(m, atk, u, el);
+        if (fx === 'stab' && !m.dead) this.burnM(m, atk * kit.bleed * (1 + (mods.bleedP || 0)), 3);
+        if (mods.slow && !m.dead) this.slowM(m, mods.slow, 1.5);
         this.ev({ type: 'melee', u, m, fx });
         break;
       }
@@ -408,7 +416,7 @@ export class Battle {
         break;
       }
       default: { // projectiles: arrow, bullet, fireball, bonespear, crow, note, starfall
-        const speed = { arrow: 13, bullet: 22, fireball: 8, bonespear: 12, crow: 7, note: 7.5, starfall: 0 }[fx] ?? 10;
+        const speed = { arrow: 13, bullet: 22, fireball: 8, bonespear: 12, crow: 7, note: 7.5, starfall: 0, shuriken: 15 }[fx] ?? 10;
         const targets = [m, ...extraTargets()];
         for (const t of targets) {
           const bomb = mods.bombEvery && u.shots % mods.bombEvery === 0;
@@ -482,7 +490,7 @@ export class Battle {
         }
         continue;
       }
-      if (s.kind === 'bolt') {
+      if (s.kind === 'bolt' || s.kind === 'cut') {
         if (!s.done) { s.done = true; if (!s.m.dead) this.damage(s.m, s.dmg, u, s.el); }
         if (s.t > 0.18) this.shots.splice(i, 1);
         continue;
@@ -505,6 +513,7 @@ export class Battle {
         const mods = u.def.mods;
         if (s.kind === 'crow') this.poisonM(s.m, s.dmg * u.def.kit.poison * (1 + (mods.poisonP || 0)), u);
         if (mods.burn && !s.m.dead) this.burnM(s.m, s.dmg * mods.burn, 3);
+        if (s.bleed && !s.m.dead) this.burnM(s.m, s.bleed, 4);
         if (mods.slow && !s.m.dead) this.slowM(s.m, mods.slow, 1.5);
         this.ev({ type: 'impact', s, x: s.tx, y: s.ty, z: s.tz, r: s.splash });
       }
@@ -630,6 +639,31 @@ export class Battle {
         where = { x: u.x, y: u.y, z: u.z, ang: a0, r };
         break;
       }
+      case 'palms': {
+        if (!this.monsters.some((m) => !m.air && dist(m.x, m.y, u.x, u.y) < 1.5)) return false;
+        this.zones.push({ kind: 'palms', u, x: u.x, y: u.y, z: u.z, r: 1.5, t: 2.5 + (mods.skillLong || 0), tick: 0, every: 0.125, dmg: atk * 0.6 * P, el, ground: true, knock: 1 });
+        where = { x: u.x, y: u.y, z: u.z, r: 1.5 };
+        break;
+      }
+      case 'knives': {
+        const ms = this.monsters.filter((m) => dist(m.x, m.y, u.x, u.y) <= 2.6).sort((a, b) => dist(a.x, a.y, u.x, u.y) - dist(b.x, b.y, u.x, u.y)).slice(0, 14);
+        if (!ms.length) return false;
+        for (let v = 0; v < (mods.skillTwice ? 2 : 1); v++) for (const m of ms) {
+          const d = dist(u.x, u.y, m.x, m.y);
+          this.shots.push({ kind: 'knife', u, m, x: u.x, y: u.y, z: u.z + 1, sx: u.x, sy: u.y, sz: u.z + 1, t: -v * 0.35, dur: Math.max(0.06, d / 16), dmg: atk * 2.2 * P, el: 'blood',
+            bleed: atk * 0.5 * (1 + (mods.bleedP || 0)) });
+        }
+        where = { x: u.x, y: u.y, z: u.z, r: 2.6 };
+        break;
+      }
+      case 'cuts': {
+        const ms = this.monsters.filter((m) => this.inRange(u, m, 1)).sort((a, b) => b.hp - a.hp).slice(0, 6 + (mods.cuts || 0));
+        if (!ms.length) return false;
+        ms.forEach((m, k) => this.shots.push({ kind: 'cut', u, m, from: k ? ms[k - 1] : u, x: m.x, y: m.y, z: m.z, t: -0.1 - k * 0.11, dur: 0.05, dmg: atk * 3.2 * P, el: 'shadow' }));
+        u.vanish = { t: 0, dur: 0.25 + ms.length * 0.11, path: ms.map((m) => [m.x, m.y, m.z]) };
+        where = at(ms[0]);
+        break;
+      }
       default: return false;
     }
     u.cast = 0.6; this.skillsCast = (this.skillsCast || 0) + 1;
@@ -676,8 +710,16 @@ export class Battle {
           }
         }
       }
+      if (z.kind === 'palms') { z.x = z.u.x; z.y = z.u.y; }
       if (z.t <= 0) {
         if (z.holding) for (const m of z.holding) if (m.held === z) m.held = null;
+        if (z.knock) { // the closing palm: everything still in reach is thrown back down the road
+          for (const o of this.monsters.slice()) if (!o.air && dist(o.x, o.y, z.x, z.y) <= z.r) {
+            this.damage(o, z.dmg * 3, z.u, z.el);
+            if (!o.dead && !o.boss) { o.s = Math.max(0, o.s - z.knock); routeAt(o.route, o.s, this.tmp); [o.x, o.y, o.z] = this.tmp; }
+          }
+          this.ev({ type: 'palmend', x: z.x, y: z.y, z: z.z, r: z.r });
+        }
         z.dead = true; this.zones.splice(i, 1);
       }
     }

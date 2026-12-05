@@ -1,12 +1,14 @@
-// Every card the rift can give: the 64 heroes and the gear they wear. Gear is Velscour's own art: each class's held
-// weapon and off-hand sets (50 designs each), its 26 Grim Nocturne armors and 15 enclosed helmets, plus relics.
-// Card ids: h:<hero> w:<cls>:<design> o:<cls>:<design> a:<cls>:<armor 1-26> m:<cls>:<helm 1-15> r:<relic>
+// Every card the rift can give: the 76 heroes and the gear they wear. Gear is Velscour's own art: each class's held
+// weapon and off-hand sets (50 designs each), its Grim Nocturne armors (34-66, the named Collection 06 among them) and
+// enclosed helmets (33, or the martial classes' 66), plus relics.
+// Card ids: h:<hero> w:<cls>:<design> o:<cls>:<design> a:<cls>:<armor> m:<cls>:<helm> r:<relic>
 import { ART } from '../core/assets.js';
 import { RNG, hashStr } from '../core/util.js';
 import { REGIONS } from './campaign.js';
 import { HEROES } from './heroes.js';
 import { KITS, CLASS_IDS } from './kits.js';
 import { RELICS2 } from './relics2.js';
+import { helmList } from '../art/heroart.js';
 
 export const TYPES = { hero: 'Hero', weapon: 'Weapon', offhand: 'Off-hand', armor: 'Armor', helm: 'Helm', relic: 'Relic', trophy: 'Trophy' };
 export const SLOTS = ['weapon', 'offhand', 'armor', 'helm', 'relic'];
@@ -50,6 +52,7 @@ const ARMOR_WORDS = {
   barbarian: ['Wolfhide', 'Harness'], dragoon: ['Skyscale', 'Mail'], totem_master: ['Spiritbound', 'Vestments'], death_knight: ['Rimeforged', 'Warplate'],
   arcane_sorcerer: ['Starlit', 'Mantle'], carrion_witch: ['Featherhex', 'Cloak'], bard: ['Velvet', 'Doublet'], slime_lord: ['Gelatinous', 'Regalia'],
   boomerang_knight: ['Crescent', 'Cuirass'], lancer: ['Stonevow', 'Bulwark'], dragon_knight: ['Wyrmscale', 'Armor'], gunner: ['Brassbound', 'Greatcoat'],
+  monk: ['Stillwater', 'Gi'], rogue: ['Nightveil', 'Leathers'], ninja: ['Ashwind', 'Shozoku'],
 };
 const ADJ = ['Worn', 'Tarnished', 'Sturdy', 'Fine', 'Hallowed', 'Ancient', 'Gilded', 'Runed', 'Abyssal', 'Exalted', 'Riftborn', 'Nocturne', 'Sovereign'];
 const HELM_WORDS = ['Visor', 'Greathelm', 'Barbute', 'Crown-helm', 'Sallet', 'Bascinet', 'Armet', 'Warhood'];
@@ -82,14 +85,15 @@ export function buildCatalog() {
       const rng = new RNG(`armor:${cls}:${a}`), [mod, sc] = rng.pick(AFFIX);
       const mods = { atkP: +(0.04 + 0.05 * bi).toFixed(3), rateP: +(0.02 + 0.025 * bi).toFixed(3) };
       mods[mod] = +((mods[mod] || 0) + sc * (bi + 1) * 0.7).toFixed(3);
-      add({ id: `a:${cls}:${a}`, type: 'armor', cls, rarity: bi, name: `${ADJ[Math.min(ADJ.length - 1, bi * 2 + (a % 2))]} ${words[0]} ${words[1]}`, armor: a,
+      const title = ART.gear[cls].titles?.[a];
+      add({ id: `a:${cls}:${a}`, type: 'armor', cls, rarity: bi, name: title || `${ADJ[Math.min(ADJ.length - 1, bi * 2 + (a % 2))]} ${words[0]} ${words[1]}`, armor: a,
         finish: fin(bi, rng), mods, text: describe(mods), flavor: flavorFor('armor', cls, bi, rng) });
     }
-    for (const [id, r] of ART.helms) {
+    for (const [id, r, , , titles] of helmList(cls)) {
       const rng = new RNG(`helm:${cls}:${id}`), [mod, sc] = rng.pick(AFFIX);
       const mods = { range: +(0.05 + 0.04 * r).toFixed(3), skillCharge: +(0.03 + 0.03 * r).toFixed(3) };
       mods[mod] = +((mods[mod] || 0) + sc * (r + 1) * 0.6).toFixed(3);
-      add({ id: `m:${cls}:${id}`, type: 'helm', cls, rarity: r, name: `${ADJ[Math.min(ADJ.length - 1, r * 2 + (id % 2))]} ${words[0]} ${HELM_WORDS[id % HELM_WORDS.length]}`, helm: id,
+      add({ id: `m:${cls}:${id}`, type: 'helm', cls, rarity: r, name: titles?.[cls] || `${ADJ[Math.min(ADJ.length - 1, r * 2 + (id % 2))]} ${words[0]} ${HELM_WORDS[id % HELM_WORDS.length]}`, helm: id,
         finish: fin(r, rng), mods, text: describe(mods), flavor: flavorFor('helm', cls, r, rng) });
     }
   }

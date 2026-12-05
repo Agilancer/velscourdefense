@@ -1,4 +1,4 @@
-// What each of Velscour's 16 classes does on the battlefield. Stats are a Rare, level 1, 1-star hero's.
+// What each of Velscour's 19 classes does on the battlefield. Stats are a Rare, level 1, 1-star hero's.
 // post: 'road' heroes stand on the path and block (block = how many foes they hold); 'high' heroes take the raised
 // posts beside it and shoot. range in tiles, rate = seconds between attacks, cost = Valor to deploy.
 // fx: the attack's look (battle/fx.js); skill: the charge-up ability (charge = seconds of fighting to fill).
@@ -35,6 +35,13 @@ export const KITS = {
     skill: { id: 'wyrmfire', name: 'Wyrmfire', charge: 17, text: 'Cinder breathes through her: a 3.5-tile cone of dragonfire, 320% damage plus a 5s burn.' } },
   gunner: { role: 'Powder Master', post: 'high', block: 0, hp: 500, atk: 30, def: 16, res: 0.1, range: 3.8, rate: 0.36, cost: 13, dmg: 'phys', el: 'fire', fx: 'bullet', air: 1.3,
     skill: { id: 'cannonade', name: 'Cannonade', charge: 15, text: 'Lobs 5 bombs onto the biggest crowds: 260% damage in 1.1 tiles each.' } },
+  // the martial classes (VELSCOUR's Monk, Rogue and Ninja)
+  monk: { role: 'Ironpalm', post: 'road', block: 2, hp: 920, atk: 42, def: 40, res: 0.25, range: 1, rate: 0.62, cost: 13, dmg: 'phys', el: 'holy', fx: 'palm',
+    skill: { id: 'palms', name: 'Hundred Palms', charge: 15, text: 'A storm of blows on every foe within 1.5 tiles, 60% damage eight times a second for 2.5s, then a closing palm that throws them back a tile.' } },
+  rogue: { role: 'Shadowblade', post: 'road', block: 1, hp: 720, atk: 38, def: 24, res: 0.15, range: 1, rate: 0.5, cost: 12, dmg: 'phys', el: 'blood', fx: 'stab', bleed: 0.35,
+    skill: { id: 'knives', name: 'Fan of Knives', charge: 14, text: 'Knives fly at every foe within 2.6 tiles: 220% damage each and a 4s bleed for 50% a second.' } },
+  ninja: { role: 'Shadowstar', post: 'high', block: 0, hp: 520, atk: 40, def: 16, res: 0.2, range: 3.4, rate: 0.85, cost: 13, dmg: 'phys', el: 'shadow', fx: 'shuriken', pierce: 1, air: 1.3,
+    skill: { id: 'cuts', name: 'Thousand Cuts', charge: 17, text: 'Vanishes and cuts down the 6 strongest foes in reach, 320% damage each, then returns to the post.' } },
 };
 export const CLASS_IDS = Object.keys(KITS);
 
@@ -60,4 +67,4 @@ export const FRAMES = {
 };
 export const CLASS_FRAME = { paladin: 'white', lancer: 'white', arcane_sorcerer: 'blue', slime_lord: 'blue', dragoon: 'blue',
   necromancer: 'black', death_knight: 'black', carrion_witch: 'black', wizard: 'red', dragon_knight: 'red', barbarian: 'red',
-  ranger: 'green', totem_master: 'green', boomerang_knight: 'green', bard: 'gold', gunner: 'artifact' };
+  ranger: 'green', totem_master: 'green', boomerang_knight: 'green', bard: 'gold', gunner: 'artifact', monk: 'white', rogue: 'black', ninja: 'blue' };

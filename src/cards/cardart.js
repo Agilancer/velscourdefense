@@ -5,13 +5,14 @@ import { makeCanvas, shade, rgba, mixHex, RNG, hashStr } from '../core/util.js';
 import { ART, loadImage, loadAssetJSON } from '../core/assets.js';
 import { KITS, RARITIES, FRAMES, CLASS_FRAME } from '../data/kits.js';
 import { TYPES, CARDS } from '../data/cards.js';
-import { heroCanvas, heldCanvas, armorCanvas, helmCanvas, loadHeroArt, loadHeldSet, heroArtReady, ELEMENT_COL } from '../art/heroart.js';
+import { heroCanvas, heldCanvas, heldCanvasHD, gearIconCanvas, loadHeroArt, loadHeldSet, heroArtReady, loadHeroHD, loadHeldHD, loadGearHD, heroHDReady, armorCanvasHD, helmCanvas, ELEMENT_COL, HDK } from '../art/heroart.js';
 import { heroBaseLook } from '../data/heroes.js';
 import { loadMonsters, monsterImage } from '../art/monsterart.js';
 
 export const CARD_W = 630, CARD_H = 880;
 let gems = null;
-export async function ensureCardArt(card) {
+/** Load what a card face shows; hd: the painted high-resolution hero, weapon, armor or helmet too (not for thumbnails). */
+export async function ensureCardArt(card, hd = true) {
   if (card.type === 'relic') {
     if (!gems) { const [meta, img] = await Promise.all([loadAssetJSON('assets/sprites/replacements/atlas.json'), loadImage('assets/sprites/replacements/atlas.webp')]); gems = { meta, img }; }
     return;
@@ -19,6 +20,19 @@ export async function ensureCardArt(card) {
   if (card.type === 'trophy') return loadMonsters([card.monster]);
   if (!heroArtReady(card.cls)) await loadHeroArt(card.cls);
   if (card.set) await loadHeldSet(card.set);
+  if (!hd) return;
+  if (card.type === 'hero') await loadHeroHD(heroBaseLook(card.hero));
+  else if (card.set) await loadHeldHD(card.set, card.design);
+  else if (card.type === 'armor') await loadGearHD('armor', card.cls, card.armor);
+  else if (card.type === 'helm') await loadGearHD('helm', card.cls, card.helm);
+}
+/** Whether the card's painted art is in (part of the face cache key, so a face drawn before it arrives is redrawn). */
+function hdIn(card, entry) {
+  if (card.type === 'hero') return heroHDReady(entry?.look || heroBaseLook(card.hero));
+  if (card.set) return !!heldCanvasHD(card.set, card.design, card.finish, card.el);
+  if (card.type === 'armor') return !!armorCanvasHD(card.cls, card.armor, card.finish);
+  if (card.type === 'helm') return !!helmCanvas(card.cls, card.helm, card.finish, true);
+  return false;
 }
 
 const rr = (x, ctx, X, Y, W, H, r) => { ctx.beginPath(); ctx.moveTo(X + r, Y); ctx.arcTo(X + W, Y, X + W, Y + H, r); ctx.arcTo(X + W, Y + H, X, Y + H, r); ctx.arcTo(X, Y + H, X, Y, r); ctx.arcTo(X, Y, X + W, Y, r); ctx.closePath(); };
@@ -81,28 +95,23 @@ function drawArt(ctx, card, entry, X, Y, W, H) {
   ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.beginPath(); ctx.ellipse(X + W / 2, Y + H * 0.93, W * 0.34, H * 0.06, 0, 0, Math.PI * 2); ctx.fill();
   ctx.imageSmoothingEnabled = false;
   if (card.type === 'hero') {
-    const look = entry?.look || heroBaseLook(card.hero), img = heroCanvas(look, 3);
+    const look = entry?.look || heroBaseLook(card.hero), img = heroCanvas(look, wantHD ? HDK : 3);
+    if (wantHD && img && !img.hdArt) loadHeroHD(look).catch(() => {});
     if (img) { const s = (H * 0.86) / (img.feet - img.headTop * 0.75), w = img.width * s; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(img, X + W / 2 - w / 2, Y + H * 0.95 - img.feet * s, w, img.height * s); }
   } else if (card.type === 'weapon' || card.type === 'offhand') {
-    const s = heldCanvas(card.set, card.design, card.finish, card.el, 'icon');
+    const big = heldCanvasHD(card.set, card.design, card.finish, card.el), s = big?.img || heldCanvas(card.set, card.design, card.finish, card.el, 'icon');
     if (s) {
-      const k = Math.floor(Math.min(W * 0.75 / s.width, H * 0.78 / s.height));
+      const k = big ? Math.min(W * 0.8 / s.width, H * 0.8 / s.height) : Math.floor(Math.min(W * 0.75 / s.width, H * 0.78 / s.height));
+      ctx.imageSmoothingEnabled = !!big; ctx.imageSmoothingQuality = 'high';
       ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.6;
       const eg = ctx.createRadialGradient(X + W / 2, Y + H / 2, 4, X + W / 2, Y + H / 2, W * 0.4); eg.addColorStop(0, rgba(ELEMENT_COL[card.el] || accent, 0.7)); eg.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = eg; ctx.fillRect(X, Y, W, H); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
       ctx.drawImage(s, X + W / 2 - s.width * k / 2, Y + H * 0.48 - s.height * k / 2, s.width * k, s.height * k);
     }
   } else if (card.type === 'armor' || card.type === 'helm') {
-    const src = card.type === 'armor' ? armorCanvas(card.cls, card.armor, card.finish) : helmCanvas(card.cls, card.helm, card.finish)?.img;
-    const meta = card.type === 'armor' ? null : helmCanvas(card.cls, card.helm, card.finish);
-    if (src) {
-      let bx = 0, by = 0, bw = src.width, bh = src.height;
-      if (meta) [bx, by, bw, bh] = [meta.box[0], meta.box[1], meta.box[2] - meta.box[0], meta.box[3] - meta.box[1]];
-      else { bx = 24; by = 40; bw = 80; bh = 152; }
-      const k = Math.min(W * 0.8 / bw, H * 0.86 / bh);
-      ctx.imageSmoothingEnabled = !!meta; ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(src, bx, by, bw, bh, X + W / 2 - bw * k / 2, Y + H * 0.5 - bh * k / 2, bw * k, bh * k);
-    }
+    const fit = card.type === 'armor' ? [W * 0.86, H * 0.92] : [W * 0.8, H * 0.8];   // the armor whole, the helm cropped to itself
+    const src = gearIconCanvas(card.type === 'armor' ? 'armor' : 'helm', card.cls, card.type === 'armor' ? card.armor : card.helm, card.finish, Math.round(fit[0]), Math.round(fit[1]));
+    if (src) { ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(src, X + W / 2 - src.width / 2, Y + H * 0.5 - src.height / 2); }
   } else if (card.type === 'trophy') {   // the monster itself, painted, on a blood-red ground
     const img = monsterImage(card.monster, card.rarity >= 3 ? 'elite' : 'base', 420);
     if (img) { const k = Math.min(W * 0.84 / img.width, H * 0.86 / img.height); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(img, X + W / 2 - img.width * k * img.fx, Y + H * 0.95 - img.height * k, img.width * k, img.height * k); }
@@ -117,13 +126,15 @@ function drawArt(ctx, card, entry, X, Y, W, H) {
 }
 
 const cache = new Map();
+let wantHD = true;   // a face big enough for the painted art (thumbnails keep the pixel art: cheaper to recolour)
 /**
  * A card face. entry: the save's copy ({ lvl, stars, refine, foil }) or null for the plain card. scale 1 = 630x880.
  * stats: optional { atk, range, cost } for heroes (the unit's numbers with gear), else the card's base.
  */
 export function renderCard(card, entry = null, scale = 0.5, stats = null) {
-  const key = `${card.id}|${scale}|${entry ? [entry.lvl, entry.stars, entry.refine, entry.foil].join(',') : '-'}|${stats ? Math.round(stats.atk) + ',' + stats.range.toFixed(1) : ''}|${entry?.look ? Object.values(entry.look).join(',') : ''}`;
+  const key = `${card.id}|${scale}|${entry ? [entry.lvl, entry.stars, entry.refine, entry.foil].join(',') : '-'}|${stats ? Math.round(stats.atk) + ',' + stats.range.toFixed(1) : ''}|${entry?.look ? Object.values(entry.look).join(',') : ''}|${hdIn(card, entry) ? 'p' : ''}`;
   if (cache.has(key)) return cache.get(key);
+  wantHD = scale >= 0.45;
   const c = makeCanvas(CARD_W * scale, CARD_H * scale), ctx = c.getContext('2d');
   ctx.scale(scale, scale);
   const F = frameOf(card), rar = RARITIES[card.rarity], hero = card.type === 'hero';

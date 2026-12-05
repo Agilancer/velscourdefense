@@ -2,7 +2,7 @@
 // diorama of tile columns, heroes on their posts, the horde on the road, the rift tears and the Bastion Heart.
 import { TAU, clamp, rgba, rand, makeCanvas, drawFiltered } from '../core/util.js';
 import { isoX, isoY, HW, HH, HZ, TW, dressMap, loadTheme, THEMES } from '../art/terrain.js';
-import { heroCanvas, ELEMENT_COL } from '../art/heroart.js';
+import { heroCanvas, ELEMENT_COL, HDK, lookKey } from '../art/heroart.js';
 import { monsterImage } from '../art/monsterart.js';
 import { ART } from '../core/assets.js';
 import { D } from '../state.js';
@@ -13,6 +13,30 @@ const grey = new WeakMap();
 function stunned(img) {
   let c = grey.get(img);
   if (!c) { c = makeCanvas(img.width, img.height); drawFiltered(c.getContext('2d'), 'grayscale(0.7) brightness(0.8)', img, 0, 0); grey.set(img, c); }
+  return c;
+}
+
+// A hero on the field: the painted 4x art (or the pixel art until it loads) stepped down by halves to about twice its
+// on-screen size once, so it neither shimmers nor costs a 512x768 draw a frame.
+const unitCache = new Map();
+function unitSprite(look) {
+  const big = heroCanvas(look, HDK);
+  if (!big) return null;
+  const key = lookKey(look) + (big.hdArt ? 'p' : '');
+  let c = unitCache.get(key);
+  if (c) return c;
+  let src = big;
+  const want = 150 / (big.feet - big.headTop);   // head to feet ~150 px
+  while (src.width * want < src.width / 2 - 1) {
+    const h = makeCanvas(Math.ceil(src.width / 2), Math.ceil(src.height / 2)), hx = h.getContext('2d');
+    hx.imageSmoothingEnabled = true; hx.imageSmoothingQuality = 'high'; hx.drawImage(src, 0, 0, h.width, h.height);
+    h.k = (src.k || 1) * 0.5; src = h;
+  }
+  c = src === big ? big : src;
+  const k = src.k || 1;
+  c.feet = big.feet * k; c.headTop = big.headTop * k; c.hdArt = big.hdArt;
+  if (unitCache.size > 60) unitCache.delete(unitCache.keys().next().value);
+  unitCache.set(key, c);
   return c;
 }
 
@@ -223,7 +247,7 @@ export class BattleView {
     ctx.globalAlpha = 1;
   }
   drawUnit(ctx, u, t) {
-    const img = heroCanvas(u.def.look, 2);
+    const img = unitSprite(u.def.look);
     let x = isoX(u.x, u.y), y = isoY(u.x, u.y, u.z), lift = 0;
     if (u.leap) { // the Dragoon's leap: up, over to the foe, back to the post
       const k = u.leap.t / u.leap.dur, f = k < 0.5 ? k * 2 : 2 - k * 2, tx = isoX(u.leap.x, u.leap.y), ty = isoY(u.leap.x, u.leap.y, u.z);

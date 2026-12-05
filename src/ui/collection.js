@@ -93,7 +93,7 @@ export const heroScreen = {
     for (const slot of SLOTS) {
       const gid = e.equip?.[slot], g = gid && CARDS[gid], opts = wearable(s, id, slot);
       const box = el('div', 'card-slot' + (!g && opts.length ? ' dot' : ''));
-      if (g) { const c = renderCard(g, s.cards[gid], 0.2); const cc = el('canvas'); cc.width = c.width; cc.height = c.height; cc.getContext('2d').drawImage(c, 0, 0); box.appendChild(cc); ensureCardArt(g).then(() => { const c2 = renderCard(g, s.cards[gid], 0.2); cc.getContext('2d').drawImage(c2, 0, 0); }); }
+      if (g) { const c = renderCard(g, s.cards[gid], 0.2); const cc = el('canvas'); cc.width = c.width; cc.height = c.height; cc.getContext('2d').drawImage(c, 0, 0); box.appendChild(cc); ensureCardArt(g, false).then(() => { const c2 = renderCard(g, s.cards[gid], 0.2); cc.getContext('2d').drawImage(c2, 0, 0); }); }
       else box.innerHTML = `${TYPES[slot]}<br>${opts.length ? `<small>${opts.length} to wear</small>` : '<small>none owned</small>'}`;
       box.onclick = () => pickGear(id, slot);
       slots.appendChild(box);

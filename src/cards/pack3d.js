@@ -5,7 +5,7 @@ import { RARITIES } from '../data/kits.js';
 import { ART } from '../core/assets.js';
 import { makeCanvas, shade, rgba } from '../core/util.js';
 import { renderCard, renderBack, ensureCardArt, CARD_W, CARD_H } from './cardart.js';
-import { heroCanvas, loadHeroArt } from '../art/heroart.js';
+import { heroCanvas, loadHeroArt, loadHeroHD, HDK } from '../art/heroart.js';
 import { heroBaseLook, HEROES } from '../data/heroes.js';
 import { sfx } from '../core/audio.js';
 
@@ -156,7 +156,7 @@ async function packTexture(pack) {
   // crimped ends
   x.fillStyle = shade(col, -0.6); for (const y of [0, 880]) { x.fillRect(0, y, 600, 40); x.fillStyle = rgba('#000000', 0.35); for (let i = 0; i < 600; i += 12) x.fillRect(i, y, 6, 40); x.fillStyle = shade(col, -0.6); }
   const cls = pack.art, hero = HEROES.find((h) => h.cls === cls && h.core);
-  try { await loadHeroArt(cls); const img = heroCanvas(heroBaseLook(hero), 3); if (img) { const k = 620 / (img.feet - img.headTop * 0.7); x.globalAlpha = 0.95; x.drawImage(img, 300 - img.width * k / 2, 860 - img.feet * k, img.width * k, img.height * k); x.globalAlpha = 1; } } catch { /* art optional */ }
+  try { await loadHeroHD(heroBaseLook(hero)); const img = heroCanvas(heroBaseLook(hero), HDK); if (img) { const k = 620 / (img.feet - img.headTop * 0.7); x.globalAlpha = 0.95; x.drawImage(img, 300 - img.width * k / 2, 860 - img.feet * k, img.width * k, img.height * k); x.globalAlpha = 1; } } catch { /* art optional */ }
   const v = x.createLinearGradient(0, 520, 0, 900); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.85)'); x.fillStyle = v; x.fillRect(0, 520, 600, 380);
   x.textAlign = 'center'; x.fillStyle = '#fff'; x.shadowColor = col; x.shadowBlur = 20;
   x.font = '900 34px Cinzel, serif'; x.fillText('VELSCOUR DEFENSE', 300, 100);

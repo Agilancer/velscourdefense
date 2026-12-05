@@ -1,9 +1,10 @@
-// The 64 named heroes you can draw from the rift: four per class. The Bastion Sixteen (cast.js) are the Legendary
+// The 76 named heroes you can draw from the rift: four per class. The Bastion Sixteen (cast.js) are the Legendary
 // one of each class; the others are Rare, Epic and Mythic echoes. trait.mods are read by the battle sim (battle/sim.js).
 import { CAST } from './cast.js';
 import { RNG } from '../core/util.js';
 import { ART } from '../core/assets.js';
 import { ROWS2 } from './heroes2.js';
+import { helmList } from '../art/heroart.js';
 
 const T = (name, text, mods) => ({ name, text, mods });
 // [cls, rarity, id, name, title, trait, flavor]
@@ -71,6 +72,18 @@ const ROWS = [
   ['gunner', 2, 'dot', 'Dot Sparkwick', 'Powder Monkey', T('Light Load', 'Costs 3 less Valor.', { cost: -3 }), 'Flint\'s youngest crewmate, rescued from the Rusted Dredge. She loads faster than he does. Do not tell him.'],
   ['gunner', 3, 'cogsworth', 'Marshal Cogsworth Hale', 'Inventor of the Clockwork Volley', T('Calibrated', '20% chance to crit for double damage.', { crit: 0.2 }), 'He measures twice and shoots eleven times.'],
   ['gunner', 4, 'flint', null, null, T('Powder and Brass', 'Every 8th shot is a bomb: 200% damage in 1 tile.', { bombEvery: 8 }), '"Magic? Bah. Magic doesn\'t come with a warranty."'],
+  ['monk', 2, 'tobin', 'Brother Tobin Ashfoot', 'Novice of the Cinder Steps', T('Hard Palms', '+15% attack speed.', { rateP: 0.15 }), 'He climbed the monastery\'s nine thousand cinder steps on his knuckles. Then he climbed back down to fetch his sandals.'],
+  ['monk', 3, 'meilin', 'Sister Mei-Lin Quietwater', 'The Still Pool', T('Flowing Strike', 'Hundred Palms lasts 1s longer and hits 20% harder.', { skillLong: 1, skillPower: 0.2 }), '"Water does not fight the stone. It simply outlasts it. I am faster than water."'],
+  ['monk', 4, 'orsolya', 'Master Orsolya Thunderfist', 'Abbess of the Storm Monastery', T('Thunder Palm', '+25% attack, and never stunned.', { atkP: 0.25, steadfast: 1 }), 'Her monastery stands on a peak that lightning hits nine times a day. She considers it sparring.'],
+  ['monk', 5, 'ankhar', 'Grandmaster Ankhar the Unbowed', 'Who Walked Through the Rift', T('Unbroken Chain', 'Every blow strikes twice; +20% attack.', { multihit: 1, atkP: 0.2 }), 'He walked into the first rift to see what was on the other side. He walked out with an answer and has not shared it.'],
+  ['rogue', 2, 'pip', 'Pip Lightfingers', 'Cutpurse of Herrington', T('Quick Hands', 'Costs 3 less Valor.', { cost: -3 }), 'She stole Halvard\'s spoon during his vow of silence. He has not said a word about it, which is the problem.'],
+  ['rogue', 3, 'vesper', 'Vesper Nightshade', 'The Velvet Knife', T('Envenomed Edge', 'Bleeds cut 40% deeper.', { bleedP: 0.4 }), 'She brews her own poisons and names them after old lovers. The shelf is long.'],
+  ['rogue', 4, 'corvina', 'Corvina Blackthorn', 'Mistress of the Thieves\' Guild', T('Twist the Knife', '25% chance to strike for double; +15% attack.', { crit: 0.25, atkP: 0.15 }), '"Everything has a price, Commander. Velscour\'s horde simply has not paid it yet."'],
+  ['rogue', 5, 'shade', 'The Nameless Shade', 'Who Stole a Day from Velscour', T('Thousand Knives', 'Fan of Knives hits 50% harder and is thrown twice.', { skillPower: 0.5, skillTwice: 1 }), 'Somewhere in Velscour\'s calendar there is a Tuesday missing. The Shade will not say where it went.'],
+  ['ninja', 2, 'kenji', 'Kenji Mothwing', 'Initiate of the Paper Lantern', T('Light Step', '+0.4 range.', { range: 0.4 }), 'He can cross a rice-paper floor without tearing it. The monastery has run out of rice paper.'],
+  ['ninja', 3, 'akane', 'Akane of the Falling Ash', 'The Ash Wind', T('Spread Stars', 'Every throw strikes a second foe.', { multishot: 1 }), 'She learned to throw in the Ashen Wastes, where the targets blow away if you are slow.'],
+  ['ninja', 4, 'hayate', 'Hayate Kurokaze', 'The Black Wind', T('Silent Death', '+25% attack; Thousand Cuts strikes 3 more foes.', { atkP: 0.25, cuts: 3 }), '"You heard nothing. That was me."'],
+  ['ninja', 5, 'oboro', 'Oboro the Unseen', 'Shadow of the First Night', T('Unseen Blade', 'Thousand Cuts charges 30% faster and hits 40% harder; +20% attack.', { skillCharge: 0.3, skillPower: 0.4, atkP: 0.2 }), 'No painter has ever finished her portrait. They look up from the canvas and she is gone.'],
   ['gunner', 5, 'blackpowder', 'Admiral Thaddeus Blackpowder', 'Scourge of the Glass Flats', T('Broadside', 'Shots explode for 60% in 0.6 tiles; +20% attack.', { splash: 0.6, atkP: 0.2 }), 'He sank a desert. Nobody is sure how.'],
 ];
 
@@ -104,7 +117,7 @@ export function heroBaseLook(h) {
       offhand: heldPick(cl.offhand, 3), offFin: 0, element: null };
   } else {
     const band = ART.gear[cls].bands[BANDS[h.rarity]] || [1], fin = tierFin(h.rarity);
-    const helms = ART.helms.filter(([, rar]) => rar === h.rarity || (h.rarity === 4 && rar === 3)).map(([id]) => id);
+    const helms = helmList(cls).filter(([, rar]) => rar === h.rarity || (h.rarity === 4 && rar === 3)).map(([id]) => id);
     L = { cls, armor: r.pick(band), armorFin: fin, helm: r.chance(0.55) && helms.length ? r.pick(helms) : 0, helmFin: fin,
       weapon: heldPick(cl.weapon, h.rarity), weaponFin: r.chance(0.5) ? fin : 0, offhand: heldPick(cl.offhand, Math.max(0, h.rarity - 1)), offFin: fin, element: null };
   }

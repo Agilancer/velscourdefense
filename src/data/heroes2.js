@@ -1,4 +1,4 @@
-// 32 more heroes from the rift, drawn from Acts II-III: one Epic and one Legendary per class. Same row shape as
+// 38 more heroes from the rift, drawn from Acts II-III: one Epic and one Legendary per class. Same row shape as
 // heroes.js ROWS; trait.mods are only the ones battle/sim.js and meta/power.js read.
 const T = (name, text, mods) => ({ name, text, mods });
 // [cls, rarity, id, name, title, trait, flavor]
@@ -33,6 +33,12 @@ export const ROWS2 = [
   ['lancer', 4, 'oswin', 'Marshal Oswin Greyhaft', 'The Iron Gate of Ironcrown', T('Charge of the Gate', 'Phalanx Charge hits 40% harder; +15% attack.', { skillPower: 0.4, atkP: 0.15 }), 'He held Ironcrown\'s gate for nine days and complained about the draught on every one of them.'],
   ['dragon_knight', 3, 'branwen', 'Dame Branwen Cinderfall', 'Rider of the Caldera', T('Caldera Hatchling', 'Wyrmfire hits 30% harder; +20% burn.', { skillPower: 0.3, burnP: 0.2 }), 'Her wyrm hatched in Emberfall. It sulks whenever the volcano is quiet.'],
   ['dragon_knight', 4, 'valdis', 'Ser Valdis Embermaw', 'The Obsidian Rider', T('Obsidian Lung', '+25% attack; +30% burn.', { atkP: 0.25, burnP: 0.3 }), 'His dragon swallowed a lake of Emberfall glass and now breathes it. He is not invited to many dinners.'],
+  ['monk', 3, 'bao', 'Bao Stonebelly', 'Bell-Breaker of the Sunken Temple', T('Iron Belly', 'Never stunned; +12% attack.', { steadfast: 1, atkP: 0.12 }), 'He rang the Sunken Temple\'s bell with his forehead every dawn for thirty years. The bell cracked first.'],
+  ['monk', 4, 'yuki', 'Yuki Ninefold', 'The Frost Lotus of Hoarfrost', T('Frozen Lotus', 'Blows slow foes 25%; Hundred Palms charges 25% faster.', { slow: 0.25, skillCharge: 0.25 }), 'She meditated through the Hoarfrost Citadel\'s long freeze and woke annoyed that it was over.'],
+  ['rogue', 3, 'rook', 'Rook Saltwhistle', 'Smuggler of the Drowned Sewers', T('Sewer Rat', '+20% attack speed.', { rateP: 0.2 }), 'He knows every pipe under Herrington and charges by the turn.'],
+  ['rogue', 4, 'ilse', 'Ilse Redveil', 'The Courtesan of Knives', T('Red Veil', '+30% attack; bleeds cut 20% deeper.', { atkP: 0.3, bleedP: 0.2 }), 'She has danced with three barons and a duke. Two of the barons are still looking for their rings.'],
+  ['ninja', 3, 'suzu', 'Suzu Bellsilence', 'Bell-Thief of the Abbey', T('Muffled Bell', '20% chance to strike for double.', { crit: 0.2 }), 'She stole the Weeping Abbey\'s bell clapper so the monks could sleep. They have not forgiven her, but they are rested.'],
+  ['ninja', 4, 'rendo', 'Rendo Ironstar', 'Smith of the Hidden Forge', T('Iron Stars', 'Stars pass through 2 more foes; +20% attack.', { pierce: 2, atkP: 0.2 }), 'He forges his stars from Velscour\'s own broken gate-bolts and throws them back where they came from.'],
   ['gunner', 3, 'prudence', 'Prudence Gearwhistle', 'Riveter of the Clockwork Foundry', T('Hot Rivets', 'Shots burn their target for 25% of the hit a second for 3s.', { burn: 0.25 }), 'She walked out of Velscour\'s foundry with a pocketful of red-hot rivets and a grudge. Flint wants the rivets.'],
   ['gunner', 4, 'mollie', 'Mollie Quickmatch', 'Outlaw Queen of the Glass Flats', T('Brace of Pistols', 'Every shot strikes a second foe; 8% chance to strike for double.', { multishot: 1, crit: 0.08 }), 'Wanted in six provinces, mostly for winning arguments with a pistol in each hand.'],
 ];

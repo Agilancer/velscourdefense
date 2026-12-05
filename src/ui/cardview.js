@@ -16,7 +16,7 @@ export function cardView(card, opts = {}) {
   v.appendChild(inner);
   inner.innerHTML = '<div class="shine"></div><div class="glare"></div>';
   const paint = async () => {
-    await ensureCardArt(card).catch(() => {});
+    await ensureCardArt(card, (opts.scale || 0.34) >= 0.45).catch(() => {});
     const c = renderCard(card, opts.entry, opts.scale || 0.34, opts.stats);
     const img = el('canvas'); img.width = c.width; img.height = c.height; img.getContext('2d').drawImage(c, 0, 0);
     inner.prepend(img);
