@@ -18,6 +18,7 @@ import { sfx, preloadSfx, preloadPiano, playAmbience, playMusic } from '../core/
 import { ART } from '../core/assets.js';
 import { startMode, finishMode, bestWave } from '../meta/modes.js';
 import { seals } from '../meta/seals.js';
+import { skillGlyph } from './kit.js';
 
 const SKILL_NAMES = {};
 let ctl = null;
@@ -61,6 +62,15 @@ async function enter(b, { n, L, R, m = null, arts, auto }) {
   playMusic(null); playAmbience(view.theme.amb, 0.55);
   ctl = { n, b, view, L, R, mode: m, sel: null, slot: null, preview: null, speed: s.settings.speed || 1, paused: true, acc: 0, done: false, auto: !!auto || s.settings.autoBattle };
   document.getElementById('ui').innerHTML = '';
+  // wave banners and skill callouts over the field (a skill's kit glyph and name, stacked when several fire at once)
+  let pops = 0;
+  view.onBanner = (t, col) => { const e = el('div', 'banner' + (/^#ff[3-5]/i.test(col || '') ? ' red' : ''), escapeHtml(t)); document.getElementById('ui').appendChild(e); setTimeout(() => e.remove(), 1850); };
+  view.onSkill = (u, id) => {
+    if (pops >= 3 || !u?.def?.skill) return;
+    const e = el('div', 'skillpop', skillGlyph(id) + `<span>${escapeHtml(u.def.skill.name)}</span>`);
+    e.style.top = `calc(22% + ${pops * 54}px)`; e.style.color = u.def.ally ? '#ffd890' : '#bcd6ff'; pops++;
+    document.getElementById('ui').appendChild(e); setTimeout(() => { e.remove(); pops--; }, 1300);
+  };
   view.fit();
 }
 function begin(banner) {
@@ -112,7 +122,7 @@ function buildHud() {
     const c = el('div', 'tcard' + (d.ally ? ' ally' : ''));
     c.dataset.slot = i;
     c.appendChild(portrait(d.look, 70, 98, { bust: true }));
-    c.insertAdjacentHTML('beforeend', `<div class="cost">${d.cost}</div><div class="nm">${escapeHtml(d.name)}</div><div class="cd hidden"></div>`);
+    c.insertAdjacentHTML('beforeend', `${d.skill ? skillGlyph(d.skill.id, 'sk') : ''}<div class="cost">${d.cost}</div><div class="nm">${escapeHtml(d.name)}</div><div class="cd hidden"></div>`);
     c.onclick = () => pickSlot(i);
     tray.appendChild(c);
   });

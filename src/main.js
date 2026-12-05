@@ -17,6 +17,7 @@ import * as modes from './ui/modes.js';
 import * as rewards from './ui/rewards.js';
 import * as settings from './ui/settings.js';
 import { initAudio, applyVolumes } from './core/audio.js';
+import { watchGlyphs } from './ui/kit.js';
 
 const cv = document.getElementById('bf'), ctx = cv.getContext('2d', { alpha: false });
 function resize() {
@@ -57,6 +58,7 @@ async function boot() {
   D.touch = matchMedia('(pointer: coarse)').matches || ('ontouchstart' in window && navigator.maxTouchPoints > 0);
   if (D.touch) document.body.classList.add('touch');
   load();
+  watchGlyphs();
   resize(); addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 200));
   requestAnimationFrame(loop);
   const bar = document.querySelector('.ld-bar i'), set = (f) => { if (bar) bar.style.width = Math.round(f * 100) + '%'; };

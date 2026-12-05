@@ -5,14 +5,15 @@ import { el, fmt, escapeHtml } from '../core/util.js';
 import { badges } from '../meta/badges.js';
 import { seals, SEAL_MAX } from '../meta/seals.js';
 import { initAudio, sfx } from '../core/audio.js';
+import { icon } from './kit.js';
 
 const screens = {};
 export const app = { cur: null, args: null };
 export function registerScreen(name, mod) { screens[name] = mod; }
 
 const NAV = [
-  ['hub', 'Bastion', '🏰'], ['campaign', 'Campaign', '⚔'], ['squad', 'Squad', '🛡'], ['summon', 'Summon', '✦'],
-  ['collection', 'Cards', '🂠'], ['modes', 'Modes', '∞'], ['rewards', 'Rewards', '🎁'],
+  ['hub', 'Bastion', 'home'], ['campaign', 'Campaign', 'map'], ['squad', 'Squad', 'guard'], ['summon', 'Summon', 'cast'],
+  ['collection', 'Cards', 'book'], ['modes', 'Modes', 'rotate'], ['rewards', 'Rewards', 'sort'],
 ];
 const TITLES = { hub: 'The Bastion', campaign: 'Campaign', squad: 'Squad', summon: 'Summoning Altar', collection: 'Rift Cards', works: 'Bastion Works', modes: 'Modes', rewards: 'Rewards', settings: 'Settings', hero: 'Hero' };
 
@@ -50,7 +51,7 @@ function topbar(title) {
 function navbar(cur) {
   const n = el('div', 'navbar'), dots = badges(D.save);
   for (const [k, label, ico] of NAV) {
-    const btn = el('button', (k === cur ? 'on' : '') + (dots[k] ? ' dot' : ''), `<span class="ico">${ico}</span>${label}`);
+    const btn = el('button', (k === cur ? 'on' : '') + (dots[k] ? ' dot' : ''), `<span class="ico">${icon(ico)}</span>${label}`);
     btn.onclick = () => { sfx('door_open', 0.35); show(k); };
     n.appendChild(btn);
   }
