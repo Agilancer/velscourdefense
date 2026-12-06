@@ -289,6 +289,10 @@ function paintMatch(d, w, h, mask, set = '', pi = 0) {
     const f = (glow ? 0.5 + (1 - core) * 0.45 + fine * 0.15 : lit * (1 + fine * 0.42 + broad * 0.3) * (1.04 - core * 0.1)) * edge * grain;
     const sp = glow ? 0 : (Math.max(0, fine - 0.3) * 130 + Math.max(0, broad - 0.55) * 60) * edge;   // the glint on the lit bevel
     d[i] = Math.min(255, (r + (l - r) * k) * f + sp); d[i + 1] = Math.min(255, (g + (l - g) * k) * f + sp); d[i + 2] = Math.min(255, (b + (l - b) * k) * f * 1.02 + sp);
+    if (!glow) {   // no pastel lavender or mint: saturation at most 45% (and less the lighter it is)
+      const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]), sat = mx ? (mx - mn) / mx : 0, cap = 0.45 - mx / 255 * 0.15;
+      if (sat > cap) { const ll = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11, t = 1 - cap / sat; for (let c = 0; c < 3; c++) d[i + c] += (ll - d[i + c]) * t; }
+    }
   }
 }
 /** The same piece's 4x rendering, recoloured: { img, ox, oy } (where it lies from the pixel sprite's corner, art px), or null. */

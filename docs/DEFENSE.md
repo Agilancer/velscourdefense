@@ -177,7 +177,7 @@ how fast a squad grows, so playing all day helps far less than playing every day
 (`tests/commander.mjs`: 60 battles a day, Seals by the clock, the login calendar, bounty, quests, free pack, the side
 modes, packs bought with what it earns, a third of its gold on the Works, the squad upgraded by the auto-pilot). By the
 end of day d it has cleared the stages `SCHEDULE` says (day 1: 40, day 3: 70, day 7: 100, day 14: 130, day 28: 165,
-day 42: 195, day 56: 225, day 70: 250, day 90: 275, day 120: 300), farming with its Seals the rest of each day. Each
+day 42: 195, day 56: 225, day 70: 250, day 90: 275, day 120: 300, day 150: 330, day 180: 360), farming with its Seals the rest of each day. Each
 time it first reaches a stage it measures, on two seeds, the biggest horde multiplier its squad still beats solidly
 (90% destroyed, auto-play), and the stage's target is 90% of their geometric mean (eased for stages 1-50: the quick
 start). The targets become:
@@ -187,22 +187,25 @@ start). The targets become:
   `^0.35` of it).
 
 Both go to `data/curve.js`; the raw margins go to `tests/margins.json`, so `calibrate.mjs 0.9 --refit` redoes the
-fit in a second without the battles (about 12 minutes otherwise).
+fit in a second without the battles (about 20 minutes otherwise).
 
 `node tests/balance.mjs [profiles] [days]` checks it with **real battles**: a casual (20 battles a day),
-dedicated (60) and grinder (all day) Commander each play every day from a fresh save. Last run:
+dedicated (60) and grinder (all day) Commander each play every day from a fresh save. Last run (360 stages, 180 days):
 
-| Day | 1 | 3 | 7 | 14 | 28 | 42 | 56 | 70 | 84 | end |
-|---|---|---|---|---|---|---|---|---|---|---|
-| calendar | 40 | 70 | 100 | 130 | 165 | 195 | 225 | 250 | 268 | 300 on day 120 |
-| casual | 18 | 37 | 59 | 94 | 158 | 201 | 231 | 259 | 277 | **won on day 104** |
-| dedicated | 29 | 80 | 128 | 161 | 187 | 225 | 240 | 259 | 267 | 280 on day 89, not won by 120 |
-| grinder | 20 | 59 | 134 | 172 | 230 | 259 | | | | (run to day 45) |
+| Day | 1 | 3 | 7 | 14 | 28 | 42 | 56 | 70 | 84 | 120 | 150 | end |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| calendar | 40 | 70 | 100 | 130 | 165 | 195 | 225 | 250 | 268 | 300 | 330 | 360 on day 180 |
+| casual | 21 | 37 | 59 | 86 | 146 | 188 | 214 | 228 | 255 | 268 | 318 | not won by 180 |
+| dedicated | 29 | 73 | 116 | 155 | 188 | 212 | 244 | 259 | 267 | 318 | 357 | **won on day 156** |
+| grinder | 29 | 75 | 133 | 171 | 197 | 204 | 225 | 244 | 244 | 267 | 357 | **won on day 152** |
 
-Nobody gets near the end in a day (18-29 of 300) or a week (59-134); the first days run fast, the acts after the
-first get harder, and from about stage 220 a squad stalls for a few days at a time and has to grow (Awakening, the
+Nobody gets near the end in a day (21-29 of 360) or a week (59-133); the first days run fast, the acts after the
+first get harder, and from about stage 200 a squad stalls for a few days at a time and has to grow (Awakening, the
 Forge of Valor, trophies, better cards) to go on. Which stages stall depends on which heroes you pulled; Bastion's
-Resolve (+4% a defeat, to +60%) breaks a wall in a few days.
+Resolve (+4% a defeat, to +60%) breaks a wall in a few days. Every Commander stalled on some of the same stages
+(204, 217, 244, 259, 267, 295): keeping more of each stage's measured dip in TERRAIN (exponent 0.75 below the
+curve) ran the dedicated Commander far ahead of the calendar and still walled it at 295 (Eclipse Wyrm, a matchup
+wall the fit already eases), so the fit keeps 0.35 both ways.
 
 What the balancing found and fixed: a squad that maxed out by day 25 with essence piling up (fixed by Awakening to 10
 stars and the Forge of Valor to level 120 as the gold sink); armour that grew with every wave so physical heroes did

@@ -113,7 +113,7 @@ export class BattleView {
   // world <-> screen (CSS px)
   toScreen(x, y, z = 0) { return [(isoX(x, y) - this.cx) * this.zoom + this.ox, (isoY(x, y, z) - this.cy) * this.zoom + this.oy]; }
   postAt(sx, sy) {
-    let best = null, bd = 30 * Math.max(0.7, this.zoom);
+    let best = null, bd = Math.max(26, 30 * this.zoom);   // a finger's width at least, however small the post is drawn
     for (const p of this.b.map.posts) { const [x, y] = this.toScreen(p.x + 0.5, p.y + 0.5, p.h); const d = Math.hypot(sx - x, (sy - y + 12 * this.zoom) * 0.8); if (d < bd) { bd = d; best = p; } }
     return best;
   }
@@ -206,7 +206,8 @@ export class BattleView {
     ctx.globalAlpha = 1;
     if (this.sel) this.drawRange(ctx, this.sel.post, this.sel.def, '#9ad0ff');
     if (this.deployPreview) this.drawRange(ctx, this.deployPreview.post, this.deployPreview.def, '#ffd060');
-    FX.drawTexts(ctx);
+    const T = ctx.getTransform();   // labels stay below the top HUD (world y of its lower edge)
+    FX.drawTexts(ctx, ((this.margins.top + 6) * dpr - T.f) / T.d);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     for (const f of FX.flashes) if (f.kind === 'flash') { ctx.globalAlpha = 0.35 * (1 - f.t / f.dur); ctx.fillStyle = f.col; ctx.fillRect(0, 0, D.W, D.H); }
     ctx.drawImage(this.vignette(), 0, 0, D.W, D.H);

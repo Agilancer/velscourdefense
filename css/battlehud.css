@@ -107,3 +107,9 @@
   .result .loot { margin: 4px 0; }
   .result h1 { white-space: nowrap; }
 }
+/* phones: one skill callout at a time, smaller; the boss bar's plate is solid so the boss can't show through it */
+@media (max-height: 500px) {
+  #skillcalls { transform: scale(.82); transform-origin: left top; }
+  #skillcalls .skillcall:not(:last-child) { display: none; }
+}
+.bossbar { background: rgba(5,9,22,.94); background-clip: padding-box; }
