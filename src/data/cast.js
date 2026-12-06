@@ -33,6 +33,13 @@ export const CAST = [
     voice: 'Hot-headed and fearless; bonded to the spirit of a red dragon, Cinder, whom she argues with out loud ("Cinder says..."); rivals Kestrel.' },
   { id: 'flint', cls: 'gunner', name: 'Captain Barnaby Flint', short: 'Flint', title: 'Master of Powder and Brass', color: '#d0a060',
     voice: 'Gruff engineer with a pipe; grumbles about magic; loves gadgets and bombs; ran a desert salvage rig in the Sea of Sand.' },
+  // Act VI's newcomers (City State Phobos), one for each class the Sixteen lack
+  { id: 'sable', cls: 'rogue', name: 'Sable Quickwick', short: 'Sable', title: 'Queen of the Rookeries', color: '#e05a7a',
+    voice: 'A Phobos native and the company\'s guide; fast-talking, bargaining, light-fingered; knows every rooftop and lies about half of them; respects Mortimer, teases Jasper.' },
+  { id: 'kaede', cls: 'ninja', name: 'Kaede Ashveil', short: 'Kaede', title: 'The Unlit Lantern', color: '#9a8aff',
+    voice: 'Quiet, precise, dry; counts everything (steps, guards, seconds); appears mid-sentence; keeps a kill tally to rival Wren\'s.' },
+  { id: 'ilo', cls: 'monk', name: 'Ilo Cindersole', short: 'Ilo', title: 'The Barefoot Abbot', color: '#f0b850',
+    voice: 'Serene and cheerful, untroubled by heat or pain; speaks in short koans that turn out to be jokes; walks barefoot over coals; fascinated by Brakka.' },
 ];
 
 export const CAST_BY_ID = Object.fromEntries(CAST.map((c) => [c.id, c]));

@@ -13,7 +13,7 @@ export function render(root) {
     <span class="dim">Soul Shards come from battles, the daily login, the hourly bounty, quests and achievements. Odds are shown on every pack.
     Hero pity: ${s.pity.hero}/50 summons since your last Legendary.</span></div><div class="packs" data-k="packs"></div>`;
   const grid = root.querySelector('[data-k=packs]');
-  for (const p of PACKS) {
+  for (const p of [...PACKS].sort((a, b) => !!b.daily - !!a.daily)) { // the free daily pack first
     const box = el('div', 'pack panel');
     const how = canOpen(s, p), ten = p.ten && canOpen(s, p, true);
     const credit = s.freePacks?.[p.id] || 0;
@@ -23,7 +23,7 @@ export function render(root) {
       <div class="row" style="justify-content:center"></div>`;
     packPreview(p).then((c) => box.querySelector('[data-k=art]').appendChild(c));
     const row = box.querySelector('.row');
-    const btn = el('button', 'btn ' + (how ? 'green dot' : ''), p.daily ? (how ? 'Open free ✦' : 'Opened today') : how === 'legend' ? 'Use Legend Ticket ★' : how === 'ticket' ? `Use Hero Ticket (${s.tickets.hero})` : how === 'credit' ? `Open free (${credit})` : `Open · ◆${p.price}`);
+    const btn = el('button', 'btn ' + (how ? 'green' : '') + (how && how !== 'shards' ? ' dot' : ''), p.daily ? (how ? 'Open free ✦' : 'Opened today') : how === 'legend' ? 'Use Legend Ticket ★' : how === 'ticket' ? `Use Hero Ticket (${s.tickets.hero})` : how === 'credit' ? `Open free (${credit})` : `Open · ◆${p.price}`);
     btn.disabled = !how;
     btn.onclick = () => go(p, false);
     row.appendChild(btn);

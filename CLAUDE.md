@@ -25,6 +25,8 @@ Serve the repo root first. The browser tests take `BASE_URL` (default http://loc
 ```bash
 node tests/defense.js [mobile]       # menus, stages of all five acts on auto, modes, wheel zoom, 3D packs, inspector
 node tests/iphone.js [portrait|landscape]   # every view fits an iPhone-sized touch screen (cards, packs, battle HUD)
+node tests/packtear.js [mobile]      # a pack torn by hand, by a tap, and Reveal all; fps while tearing
+node tests/spellfx.js [stage] [mobile]   # every class's skill forced and photographed; fps with all of them firing
 node tests/perf.js [stages] [orient] # battle frame cost on a slowed phone-sized screen + CPU profile
 node tests/maps.mjs                  # the 300 stage maps: routes, spare posts by the road (no browser)
 node tests/modes_smoke.mjs [days]    # endless and challenge modes after N days (no browser)

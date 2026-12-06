@@ -1,7 +1,7 @@
-// The campaign map: five acts, 30 regions of ten stages on 40 battlefields; each stage opens when the one before it is won.
+// The campaign map: six acts, 36 regions of ten stages on 60 battlefields; each stage opens when the one before it is won.
 import { D } from '../state.js';
 import { el, escapeHtml, makeCanvas } from '../core/util.js';
-import { LEVELS, REGIONS, TOTAL_WAVES, ACTS } from '../data/campaign.js';
+import { LEVELS, REGIONS, ACTS } from '../data/campaign.js';
 import { seals, SEAL_MAX } from '../meta/seals.js';
 import { buildMap, K } from '../battle/map.js';
 import { stageRoster, deployLimit, heartBase, ROLES } from '../data/waves.js';
@@ -37,7 +37,7 @@ export function render(root, args = {}) {
   root.append(acts, tabs);
   const R = REGIONS[region], seenMaps = new Set(LEVELS.filter((L) => L.n < s.frontier).map((L) => stageMapRef(L.n).map));
   root.insertAdjacentHTML('beforeend', `<div class="region-head"><h2>${escapeHtml(R.name)}</h2><div class="dim">${escapeHtml(R.blurb)}</div>
-    <div class="dim" style="font-size:12px;margin-top:4px">Battlefields unlocked: ${Math.min(MAPS.length, seenMaps.size + (s.frontier <= LEVELS.length ? 1 : 0))} of ${MAPS.length} · best wave ${s.stats.bestWave} of ${TOTAL_WAVES}</div></div>`);
+    <div class="dim" style="font-size:12px;margin-top:4px">Battlefields unlocked: ${Math.min(MAPS.length, seenMaps.size + (s.frontier <= LEVELS.length ? 1 : 0))} of ${MAPS.length} · best wave ${s.stats.bestWave}</div></div>`);
   const grid = el('div', 'stages');
   for (let k = 0; k < 10; k++) {
     const n = region * 10 + k + 1, L = LEVELS[n - 1], P = s.progress[n], open = stageUnlocked(s, n);
@@ -82,7 +82,7 @@ export async function brief(n) {
   box.innerHTML = `<button class="btn ghost close" data-k="x">✕</button><div class="dim cinzel">${escapeHtml(R.name)} · Stage ${n}${L.boss ? ' · BOSS' : L.lieutenant ? ' · LIEUTENANT' : L.warlord ? ' · WARLORD' : ''}</div><h2 class="cinzel">${escapeHtml(L.name)}</h2>
     <p class="dim" style="margin:4px 0 10px">${escapeHtml(L.blurb)}</p>
     <div class="brief"><div><div data-k="map"></div><div class="dim" style="font-size:12px;margin-top:4px">Battlefield: ${escapeHtml(MAPS[ref.map].name)}${ref.tf ? ' (turned)' : ''}</div></div>
-    <div><div class="kv"><span>Waves</span><b>${L.waves} (${L.wave0 + 1}-${L.wave0 + L.waves} of ${TOTAL_WAVES})</b>
+    <div><div class="kv"><span>Waves</span><b>${L.waves} (waves ${L.wave0 + 1}-${L.wave0 + L.waves})</b>
       <span>Deploy Limit</span><b>${deployLimit(n) + researchBonus(s).deploy}</b><span>Heart</span><b>${heartBase(n) + researchBonus(s).heart}</b>
       <span>Best</span><b>${P ? `${'★'.repeat(P.stars)}${'☆'.repeat(3 - P.stars)} · ${P.best}%` : 'not yet cleared'}</b>
       <span>First clear</span><b>${P?.clears ? '—' : `◆ ${40 + 2 * n + (L.boss ? 120 : L.lieutenant ? 40 : 0)}, gold ×2.5`}</b>

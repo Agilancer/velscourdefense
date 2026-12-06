@@ -2,22 +2,24 @@
 // speed and AUTO), the closing dialogs and the result. Fantasica's flow: tap a hero, tap a post, confirm.
 import { D, save } from '../state.js';
 import { el, escapeHtml, clamp, fmt } from '../core/util.js';
-import { LEVELS, REGIONS, TOTAL_WAVES } from '../data/campaign.js';
+import { LEVELS, REGIONS } from '../data/campaign.js';
 import { CARDS } from '../data/cards.js';
 import { startStage, finishStage, regionOf, resolveOf } from '../meta/progress.js';
 import { STEP, BASTION } from '../battle/sim.js';
 import { autoBattle } from '../battle/autoplay.js';
 import { BattleView } from '../battle/render.js';
-import { loadHeroArt } from '../art/heroart.js';
+import { loadHeroArt, loadHeroHD } from '../art/heroart.js';
 import { loadMonsters } from '../art/monsterart.js';
 import { stageRoster } from '../data/waves.js';
 import { portrait } from './portrait.js';
 import { playStageDialogs } from './dialog.js';
 import { show, toast, modal } from './app.js';
-import { sfx, preloadSfx, preloadPiano, playAmbience, playMusic } from '../core/audio.js';
+import { sfx, foley, preloadSfx, preloadPiano, playAmbience, playMusic } from '../core/audio.js';
 import { ART } from '../core/assets.js';
 import { startMode, finishMode, bestWave } from '../meta/modes.js';
 import { seals } from '../meta/seals.js';
+import { skillGlyph } from './kit.js';
+import { RARITIES } from '../data/kits.js';
 
 const SKILL_NAMES = {};
 let ctl = null;
@@ -50,6 +52,8 @@ async function enter(b, { n, L, R, m = null, arts, auto }) {
   const s = D.save;
   await Promise.all([
     ...[...new Set(b.squad.map((d) => d.cls))].map((c) => loadHeroArt(c).catch(() => {})),
+    // the painted heroes (a battle waits at most 2.5s for them; the pixel art stands in until they come)
+    Promise.race([Promise.all(b.squad.map((d) => loadHeroHD(d.look).catch(() => {}))), new Promise((r) => setTimeout(r, 2500))]),
     loadMonsters(arts).catch(() => {}),
   ]);
   preloadSfx();
@@ -59,7 +63,27 @@ async function enter(b, { n, L, R, m = null, arts, auto }) {
   playMusic(null); playAmbience(view.theme.amb, 0.55);
   ctl = { n, b, view, L, R, mode: m, sel: null, slot: null, preview: null, speed: s.settings.speed || 1, paused: true, acc: 0, done: false, auto: !!auto || s.settings.autoBattle };
   document.getElementById('ui').innerHTML = '';
+  // wave banners and skill callouts over the field (a skill's kit glyph and name, stacked when several fire at once)
+  view.onBanner = (t, col) => { const e = el('div', 'banner' + (/^#ff[3-5]/i.test(col || '') ? ' red' : ''), escapeHtml(t)); document.getElementById('ui').appendChild(e); setTimeout(() => e.remove(), 1850); };
+  calls.live = 0; calls.q.length = 0;
+  view.onSkill = skillCall;
   view.fit();
+}
+// skill callouts: a lane down the left under the HUD, the hero's bust and the skill on a dark plate, two at a time, the
+// rest queued (a crowd of casts never piles names over the field)
+const calls = { live: 0, q: [] };
+function skillCall(u, id) {
+  if (!ctl || !u?.def?.skill) return;
+  if (calls.live >= 2) { if (calls.q.length < 3) calls.q.push([u, id]); return; }
+  calls.live++;
+  let lane = document.getElementById('skillcalls');
+  if (!lane) { lane = el('div', ''); lane.id = 'skillcalls'; document.getElementById('ui').appendChild(lane); }
+  const e = el('div', 'skillcall' + (u.def.ally ? ' ally' : ''));
+  e.appendChild(portrait(u.def.look, 50, 58, { bust: true }));
+  e.insertAdjacentHTML('beforeend', `${skillGlyph(id, 'gl')}<div class="tx"><b>${escapeHtml(u.def.skill.name)}</b><small>${escapeHtml(u.def.name)}</small></div>`);
+  lane.appendChild(e);
+  setTimeout(() => e.classList.add('out'), 1150);
+  setTimeout(() => { e.remove(); calls.live = Math.max(0, calls.live - 1); const n = calls.q.shift(); if (n) skillCall(...n); }, 1450);
 }
 function begin(banner) {
   buildHud();
@@ -72,7 +96,8 @@ function begin(banner) {
 export function battleFrame(dt) {
   if (!ctl) return;
   const { b, view } = ctl;
-  if (!ctl.paused && !b.done) {
+  if (view.stopT > 0) view.stopT -= dt;   // a hit-stop: the effects run on, the battle holds its breath
+  else if (!ctl.paused && !b.done) {
     ctl.acc += dt * ctl.speed;
     let n = 0;
     while (ctl.acc >= STEP && n++ < 12) { if (ctl.auto) autoBattle(b, STEP); b.step(STEP); ctl.acc -= STEP; }
@@ -109,8 +134,9 @@ function buildHud() {
   b.squad.forEach((d, i) => {
     const c = el('div', 'tcard' + (d.ally ? ' ally' : ''));
     c.dataset.slot = i;
-    c.appendChild(portrait(d.look, 70, 98, { bust: true }));
-    c.insertAdjacentHTML('beforeend', `<div class="cost">${d.cost}</div><div class="nm">${escapeHtml(d.name)}</div><div class="cd hidden"></div>`);
+    const big = innerWidth >= 1100 && innerHeight >= 700, pc = c.appendChild(portrait(d.look, big ? 88 : 70, big ? 122 : 98, { bust: true }));
+    pc.style.width = pc.style.height = '100%';
+    c.insertAdjacentHTML('beforeend', `${d.skill ? skillGlyph(d.skill.id, 'sk') : ''}<div class="cost">${d.cost}</div><div class="nm">${escapeHtml(d.name)}</div><div class="cd hidden"></div>`);
     c.onclick = () => pickSlot(i);
     tray.appendChild(c);
   });
@@ -211,8 +237,8 @@ function updateHud(force) {
   const { b, hud, L } = ctl;
   const q = (k) => hud.top.querySelector(`[data-k=${k}]`);
   const wave = Math.max(1, Math.min(b.waveI, b.waves.length)), M = ctl.mode;
-  q('wave').textContent = !M ? `Wave ${wave}/${b.waves.length} · ${L.wave0 + wave} of ${TOTAL_WAVES}` : M.kind === 'endless' ? `Wave ${wave} · best ${bestWave(D.save, M.id)}${b.mutations ? ` · ${b.mutations} mutation${b.mutations > 1 ? 's' : ''}` : ''}` : `Wave ${wave}/${b.waves.length}`;
-  q('heart').innerHTML = `❤ ${b.heart}/${b.heartMax}`;
+  q('wave').textContent = !M ? `Wave ${wave}/${b.waves.length}` : M.kind === 'endless' ? `Wave ${wave} · best ${bestWave(D.save, M.id)}${b.mutations ? ` · ${b.mutations} mutation${b.mutations > 1 ? 's' : ''}` : ''}` : `Wave ${wave}/${b.waves.length}`;
+  q('heart').innerHTML = `❤ ${b.heart}/${b.heartMax}`; q('heart').classList.toggle('low', b.heart > 0 && b.heart / b.heartMax < 0.3);
   q('valor').textContent = `${Math.floor(b.valor)} / ${b.valorCap}`;
   q('vbar').style.width = (b.valor / b.valorCap * 100).toFixed(1) + '%';
   q('foes').textContent = `☠ ${b.monsters.length + b.queue.length} · ${b.kills} slain`;
@@ -275,32 +301,55 @@ async function endBattle() {
   save(true);
   document.getElementById('ui').innerHTML = '';
   const endless = mode?.kind === 'endless';
-  ctl.view.banner(endless ? `${res.held} WAVES HELD` : b.won ? (b.stars === 3 ? 'COMPLETE VICTORY!' : 'QUEST CLEAR') : 'THE HEART BREAKS', b.won || endless ? '#ffdf9a' : '#ff5040');
+  ctl.view.banner(endless ? `${res.held} ${res.held === 1 ? 'WAVE' : 'WAVES'} HELD` : b.won ? (b.stars === 3 ? 'COMPLETE VICTORY!' : 'QUEST CLEAR') : 'THE HEART BREAKS', b.won || endless ? '#ffdf9a' : '#ff5040');
   sfx(b.won || (endless && res.held) ? 'chest_open' : 'sword_blocked', 0.8);
   await new Promise((r) => setTimeout(r, 1600));
   if (b.won && !mode) await playStageDialogs(n, 'end', { title: `Stage ${n} · ${L.name}` });
   if (!ctl) return;
   resultScreen(res);
 }
-const lootRow = (res) => `<div class="loot"><div class="cur gold"><i>◉</i>+${fmt(res.gold)}</div><div class="cur shard"><i>◆</i>+${fmt(res.shards)}</div><div class="cur essence"><i>✧</i>+${fmt(res.essence)}</div>
+const lootRow = (res) => `<div class="loot"><div class="cur gold"><i>◉</i>+<b data-n="${res.gold}">${fmt(res.gold)}</b></div><div class="cur shard"><i>◆</i>+<b data-n="${res.shards}">${fmt(res.shards)}</b></div><div class="cur essence"><i>✧</i>+<b data-n="${res.essence}">${fmt(res.essence)}</b></div>
   ${res.tickets ? `<div class="cur ticket"><i>🎟</i>+${res.tickets}</div>` : ''}${res.legend ? `<div class="cur ticket legend"><i>🎟</i>+${res.legend} Legend</div>` : ''}${res.first ? '<div class="cur"><b style="color:#9ad0ff">FIRST CLEAR</b></div>' : ''}</div>
   ${res.trophies?.length ? `<div class="trophy-drops">${res.trophies.map((t) => `<span class="${t.dup ? 'dim' : ''}">🏆 ${escapeHtml(t.card.name)}${t.dup ? ' (dupe: essence)' : ' <b>NEW</b>'}</span>`).join('')}</div>` : ''}`;
 function resultScreen(res) {
   const { b, n, L, mode } = ctl, s = D.save, ui = document.getElementById('ui');
   const pct = Math.round((b.pct || 0) * 100), endless = mode?.kind === 'endless';
-  const title = endless ? `${res.held} waves held` : b.won ? (b.stars === 3 ? 'Complete Victory!' : 'Quest Clear') : 'Defeat';
+  const title = endless ? `${res.held} ${res.held === 1 ? 'wave' : 'waves'} held` : b.won ? (b.stars === 3 ? 'Complete Victory!' : 'Quest Clear') : 'Defeat';
   const seal = res.sealed === false || b.sealed === false ? `<div class="seal-note">No Rift Seal: ${mode ? 'a training run paid a fraction' : 'only a seventh of the gold'}. Seals refill one every 30 minutes (${seals(s)} now).</div>` : '';
+  // the MVP: whoever dealt the most damage, full figure on the left of the panel
+  let mvp = -1; (b.dealt || []).forEach((v, i) => { if (v > (b.dealt[mvp] || 0)) mvp = i; });
+  const md = mvp >= 0 && b.won ? b.squad[mvp] : null;
   const box = el('div', 'modal-bg');
-  box.innerHTML = `<div class="modal result">
+  box.innerHTML = `<div class="modal result${md ? ' has-mvp' : ''}">
+    ${md ? `<div class="mvp"><div class="mvp-tag">MVP</div><div class="mvp-nm">${escapeHtml(md.name)}</div><div class="mvp-d">${fmt(Math.round(b.dealt[mvp]))} damage</div></div>` : ''}
     <div class="dim cinzel">${mode ? `${mode.icon} ${escapeHtml(mode.name)}` : `Stage ${n} · ${escapeHtml(L.name)}`}</div>
     <h1 class="cinzel" style="color:${b.won || endless ? '#ffdf9a' : '#ff6a50'}">${title}</h1>
-    ${endless ? `<div class="dim">Best: ${bestWave(s, mode.id)} waves${b.mutations ? ` · ${b.mutations} mutations (+${b.mutations * 15}% pay)` : ''}</div>` : `<div class="big-stars">${[1, 2, 3].map((k) => `<span class="${k <= b.stars ? '' : 'off'}">★</span>`).join('')}</div>`}
-    <div class="dim">Enemy ${pct}% destroyed · ${b.kills} slain · ${b.leaked} reached the Heart${mode ? '' : ` · waves ${L.wave0 + 1}-${L.wave0 + L.waves} of ${TOTAL_WAVES}`}</div>
+    ${endless ? `<div class="dim">Best: ${bestWave(s, mode.id)} ${bestWave(s, mode.id) === 1 ? 'wave' : 'waves'}${b.mutations ? ` · ${b.mutations} mutations (+${b.mutations * 15}% pay)` : ''}</div>` : `<div class="big-stars">${[1, 2, 3].map((k) => `<span class="stamp${k <= b.stars ? '' : ' off'}" style="animation-delay:${0.45 + (k - 1) * 0.34}s">★</span>`).join('')}</div>`}
+    <div class="dim">${b.won || endless ? '' : `Enemy ${pct}% destroyed · `}${b.kills} slain · ${b.leaked ? `${b.leaked} reached the Heart` : 'the Heart untouched'}</div>
     ${lootRow(res)}${seal}
     ${res.recruit ? `<div class="panel" style="margin:8px auto;max-width:420px"><b style="color:#ffdf9a">${escapeHtml(res.recruit.name)}</b> joins the Bastion! <div class="dim">Their Rift Card is in your collection and squad.</div></div>` : ''}
     ${!b.won && !mode ? `<div class="dim" style="margin:8px 0">Bastion's Resolve: your heroes strike ${Math.round(resolveOf(s, n) * 100)}% harder here until you win. Level heroes, ascend them with essence, equip gear, or play the Modes for more.</div>` : ''}
     <div class="row" style="justify-content:center;margin-top:12px" data-k="btns"></div></div>`;
   ui.appendChild(box);
+  const panel = box.querySelector('.result');
+  if (md) { const ph = innerHeight < 520 ? 170 : innerWidth < 600 ? 150 : 330; const mv = box.querySelector('.mvp'); mv.prepend(portrait(md.look, Math.round(ph * 0.72), ph)); mv.style.setProperty('--mvp-glow', (RARITIES[md.rarity]?.color || '#6ea0ff') + '66'); }
+  // the rewards roll up from nothing, ticking; each star won lands with a thump and a jolt of the panel
+  const nums = [...box.querySelectorAll('[data-n]')], t0 = performance.now(), dur = 900;
+  for (const e of nums) e.textContent = '0';
+  let lastTick = 0;
+  const roll = (t) => {
+    if (!box.isConnected) return;
+    const k = Math.min(1, (t - t0 - 250) / dur), e2 = k <= 0 ? 0 : 1 - (1 - k) ** 3;
+    for (const e of nums) e.textContent = fmt(Math.round(+e.dataset.n * e2));
+    if (k > 0 && k < 1 && t - lastTick > 70) { lastTick = t; foley('tick', 0.5); }
+    if (k < 1) requestAnimationFrame(roll);
+  };
+  if (nums.some((e) => +e.dataset.n > 0)) requestAnimationFrame(roll); else for (const e of nums) e.textContent = fmt(+e.dataset.n);
+  if (!endless) for (let k = 0; k < b.stars; k++) setTimeout(() => {
+    if (!box.isConnected) return;
+    sfx('sword_impact_hit', 0.55); foley('snap', 0.6);
+    panel.classList.remove('shake'); void panel.offsetWidth; panel.classList.add('shake');
+  }, 450 + k * 340 + 180);
   const btns = box.querySelector('[data-k=btns]');
   const go = (fn) => { leaveBattle(); fn(); };
   const add = (label, cls, fn) => { const x = el('button', 'btn ' + cls, label); x.onclick = () => go(fn); btns.appendChild(x); };

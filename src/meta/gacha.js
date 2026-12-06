@@ -6,7 +6,7 @@ import { monstersUpTo } from '../data/waves.js';
 import { ownedHeroes } from './power.js';
 
 export const PACKS = [
-  { id: 'heroes', name: 'Rift Summons', sub: 'Named heroes of the Sixteen classes', price: 120, ten: 1080, count: 1, kind: 'hero', color: '#3a6cff', art: 'paladin',
+  { id: 'heroes', name: 'Rift Summons', sub: 'Named heroes of all nineteen classes', price: 120, ten: 1080, count: 1, kind: 'hero', color: '#3a6cff', art: 'paladin',
     odds: [0, 0, 72, 22, 5, 1], pity: 50, text: '1 hero. Ten at once: an Epic or better guaranteed. Every 50 summons without a Legendary brings one.' },
   { id: 'armory', name: 'Armory Booster', sub: 'Weapons and off-hands', price: 80, count: 5, types: ['weapon', 'offhand'], color: '#d8853a', art: 'barbarian',
     odds: [36, 28, 20, 10, 5, 1], last: [0, 0, 60, 28, 10, 2], text: '5 cards, the last Rare or better. Most fit heroes you own.' },
@@ -86,16 +86,16 @@ export function openPack(save, pack, ten = false, rng = new RNG(Date.now() ^ (sa
   return out.map((card) => grant(save, card, rng.chance(FOIL[card.rarity])));
 }
 
-/** Put a card in the collection: new, or a duplicate that ascends a hero / adds a copy of gear. */
+/** Put a card in the collection: new, or a duplicate that ascends a hero / adds a copy of gear. gain: the Essence a duplicate gave. */
 export function grant(save, card, foil = false) {
-  let e = save.cards[card.id], dup = !!e && e.n > 0;
+  let e = save.cards[card.id], dup = !!e && e.n > 0, gain = 0;
   if (!e) e = save.cards[card.id] = card.type === 'hero' ? { n: 0, lvl: 1, stars: 1, equip: {} } : card.type === 'trophy' ? { n: 0 } : { n: 0, refine: 0 };
   if (card.type === 'hero') {
-    if (dup) save.essence += DUPE_ESSENCE[card.rarity];
+    if (dup) save.essence += (gain = DUPE_ESSENCE[card.rarity]);
     else e.n = 1;
-  } else if (card.type === 'trophy') { if (dup) save.essence += 1 + card.rarity; else e.n = 1; }
+  } else if (card.type === 'trophy') { if (dup) save.essence += (gain = 1 + card.rarity); else e.n = 1; }
   else e.n++;
   if (foil) e.foil = true;
   if (!dup) { save.newCards.push(card.id); save.stats.cards++; }
-  return { card, foil, dup, entry: e };
+  return { card, foil, dup, entry: e, gain };
 }

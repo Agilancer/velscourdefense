@@ -1,11 +1,12 @@
-// Every stage's battle map (300 stages over the 40 layouts, turned and flipped): it builds, every rift has a route to
+// Every stage's battle map (360 stages over the 60 layouts, turned and flipped): it builds, every rift has a route to
 // the Heart that steps tile to tile along the road, the routes are not long detours of the shortest road, and the
 // stage gets the posts it needs beside the road. No browser: node tests/maps.mjs
 import { buildMap, K } from '../src/battle/map.js';
 import { deployLimit } from '../src/data/waves.js';
+import { LEVELS } from '../src/data/campaign.js';
 let bad = 0, short = 0, tight = [], worstDetour = 0, worstMs = 0, worstAt = 0, routes = 0;
 const fail = (n, m) => { bad++; console.log(`stage ${n}: ${m}`); };
-for (let n = 1; n <= 300; n++) {
+for (let n = 1; n <= LEVELS.length; n++) {
   const t = performance.now();
   let m;
   try { m = buildMap(n); } catch (e) { fail(n, e.message); continue; }
@@ -33,6 +34,6 @@ for (let n = 1; n <= 300; n++) {
   else if (near === lim) tight.push(n);
   else if (near < Math.min(14, lim + 3)) short++;
 }
-console.log(`${routes} routes over 300 stages; worst detour ${(worstDetour * 100 - 100).toFixed(0)}%, slowest build ${worstMs.toFixed(0)} ms (stage ${worstAt}); ${short} stages with one or two spare posts, not three; no spare post: stages ${tight.join(', ') || 'none'}`);
+console.log(`${routes} routes over ${LEVELS.length} stages; worst detour ${(worstDetour * 100 - 100).toFixed(0)}%, slowest build ${worstMs.toFixed(0)} ms (stage ${worstAt}); ${short} stages with one or two spare posts, not three; no spare post: stages ${tight.join(', ') || 'none'}`);
 console.log(bad ? `${bad} PROBLEMS` : 'DEFENSE MAPS OK');
 process.exitCode = bad ? 1 : 0;

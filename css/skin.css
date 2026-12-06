@@ -1,0 +1,208 @@
+/* The skin: the Bellmourn interface kit (hand-painted iron, filigree and cabochons) palette-swapped into moon-silver
+   and sapphire by tools/uikit_blue.py, laid over defense.css's layout. Frames are border-images; slice numbers follow
+   the kit's own (bm src/ui/hud.css): panel 72, button 24/44, tab 34/36, slot 40, paper 56, bar frame 0/56. */
+:root {
+  --k-panel: url(../assets/ui/kit/panel.webp); --k-button: url(../assets/ui/kit/button.webp); --k-button-on: url(../assets/ui/kit/button_on.webp);
+  --k-tab: url(../assets/ui/kit/tab.webp); --k-tab-on: url(../assets/ui/kit/tab_on.webp); --k-slot: url(../assets/ui/kit/slot_item.webp);
+  --k-round: url(../assets/ui/kit/btn_round.webp); --k-round-on: url(../assets/ui/kit/btn_round_on.webp); --k-rule: url(../assets/ui/kit/rule.webp);
+  --k-medal: url(../assets/ui/kit/medallion.webp); --k-barframe: url(../assets/ui/kit/bar_frame.webp); --k-mana: url(../assets/ui/kit/bar_mana.webp);
+  --k-foe: url(../assets/ui/kit/bar_foe.webp); --k-life: url(../assets/ui/kit/bar_life.webp); --k-frost: url(../assets/ui/kit/bar_stamina.webp);
+  --k-map: url(../assets/ui/kit/frame_map.webp); --k-spellslot: url(../assets/ui/kit/slot_spell.webp); --k-spellslot-on: url(../assets/ui/kit/slot_spell_on.webp);
+  --gold: #9fc4ff; --gold2: #e2ecff; --ink: #e4eaf6; --dim: #8d9ab6; --line: #26324e;
+  --silver: #c9d8f2; --silver2: #f4f8ff; --sapph: #3f7bff; --glow: #6aa8ff;
+  --title-grad: linear-gradient(180deg, #ffffff 0%, #dbe7ff 38%, #8fa9d8 62%, #c9d9f6 100%);
+}
+html, body { background: #03050b; }
+body { font-feature-settings: 'lnum' 1; text-rendering: optimizeLegibility; }
+::selection { background: rgba(63,123,255,.45); }
+* { scrollbar-width: thin; scrollbar-color: #4a5f8c #070a14; }
+::-webkit-scrollbar { width: 8px; height: 8px; } ::-webkit-scrollbar-track { background: #070a14; }
+::-webkit-scrollbar-thumb { background: linear-gradient(#6c84b8, #33456e); border-radius: 4px; border: 1px solid #0b1020; }
+
+/* engraved titles: silver gradient lettering, a faint blue bloom */
+.topbar .title, .region-head h2, .modal h2, .next-card .stage-name, .pack h3, .mode-h, .result h1, .hero-detail h2, .sec-h, .sq-title {
+  background: var(--title-grad); -webkit-background-clip: text; background-clip: text; color: transparent !important;
+  filter: drop-shadow(0 1px 0 #000) drop-shadow(0 0 8px rgba(80,140,255,.35)); }
+.sec-h { font-family: 'Cinzel', serif; font-weight: 700; letter-spacing: .08em; font-size: 15px; margin: 4px 0 2px; display: inline-block; }
+.rule, .kit-rule { height: 14px; margin: 6px auto 8px; width: 92%; background: var(--k-rule) center / 100% 100% no-repeat; opacity: .9; border: 0; }
+
+/* painted icons: inline in text (the glyph watcher's <img class="cg">) and in buttons (.ki) */
+img.cg { width: 1.25em; height: 1.25em; vertical-align: -0.28em; object-fit: contain; margin: 0 .06em; filter: drop-shadow(0 1px 1px rgba(0,0,0,.8)); }
+img.cg.gold, img.cg.shard, img.cg.essence { width: 1.35em; height: 1.35em; vertical-align: -0.33em; }
+img.ki { width: 26px; height: 26px; object-fit: contain; filter: drop-shadow(0 2px 2px rgba(0,0,0,.8)); flex: none; }
+
+/* the frame: an iron rail on top with a filigree rule beneath, a medallion rail below */
+.topbar { background: linear-gradient(180deg, rgba(10,15,32,.97), rgba(5,8,18,.94)); border-bottom: 0; box-shadow: 0 6px 18px rgba(0,0,0,.55); }
+.topbar::after { content: ''; position: absolute; left: 0; right: 0; bottom: -7px; height: 14px; background: var(--k-rule) center / 100% 100% no-repeat; pointer-events: none; }
+.topbar .title { font-size: 19px; font-weight: 900; letter-spacing: .1em; }
+.cur { border: solid transparent; border-width: 4px 10px 4px 8px; border-image: var(--k-button) 24 44 fill / 6px 12px / 1px stretch; background: none; border-radius: 0; padding: 0 4px 0 0; gap: 3px;
+  color: var(--silver2); font-size: 14px; letter-spacing: .02em; text-shadow: 0 1px 0 #000; }
+.cur i { display: contents; }
+.cur img.cg { width: 22px; height: 22px; vertical-align: middle; margin: 0 2px 0 -2px; }
+.topbar .btn.ghost[data-k=settings] { width: 38px; height: 38px; padding: 0; border: 0; border-image: none; background: var(--k-round) center / 100% 100% no-repeat; }
+.topbar .btn.ghost[data-k=settings] img.cg { width: 20px; height: 20px; margin: 0; }
+.topbar .btn.ghost[data-k=settings]:hover { background-image: var(--k-round-on); }
+
+.navbar { background: linear-gradient(180deg, rgba(6,9,20,.9), rgba(3,5,12,.98)); border-top: 0; box-shadow: 0 -6px 18px rgba(0,0,0,.5); gap: 0; }
+.navbar::before { content: ''; position: absolute; left: 0; right: 0; top: -7px; height: 14px; background: var(--k-rule) center / 100% 100% no-repeat; transform: scaleY(-1); pointer-events: none; }
+.navbar button { gap: 1px; letter-spacing: .04em; font-family: 'Cinzel', serif; font-size: 11px; color: #8d9ab6; background: none !important; }
+.navbar button .ico { width: 42px; height: 42px; display: grid; place-items: center; background: var(--k-round) center / 100% 100% no-repeat; filter: saturate(.8) brightness(.9); transition: transform .15s, filter .15s; }
+.navbar button .ico img { width: 24px; height: 24px; object-fit: contain; filter: drop-shadow(0 1px 1px #000); }
+.navbar button:hover .ico { filter: none; transform: translateY(-1px); }
+.navbar button.on { color: var(--silver2); text-shadow: 0 0 8px rgba(106,168,255,.8); }
+.navbar button.on .ico { background-image: var(--k-round-on); filter: drop-shadow(0 0 10px rgba(80,150,255,.7)); transform: translateY(-3px) scale(1.06); }
+.dot::after { background: radial-gradient(#ffb0a0, #ff2a3a 60%); box-shadow: 0 0 0 2px #05070f, 0 0 10px #ff2a3a; }
+.navbar button.dot::after { top: 2px; right: calc(50% - 24px); }
+.screen { background: radial-gradient(ellipse at 50% -10%, rgba(30,54,120,.42) 0%, rgba(8,12,26,.72) 52%, rgba(3,4,10,.9) 100%); }
+
+/* buttons: the kit's iron plaque with sapphire end-gems; lit (button_on) on hover, for the main call and when on */
+.btn { border: solid transparent; border-width: 7px 14px; border-image: var(--k-button) 24 44 fill / 8px 15px / 1px stretch; background: none; border-radius: 0; box-shadow: none;
+  padding: 4px 10px; color: var(--silver2); font-weight: 800; letter-spacing: .02em; text-shadow: 0 1px 0 #000, 0 0 6px rgba(0,0,0,.6); filter: drop-shadow(0 3px 4px rgba(0,0,0,.55)); transition: filter .12s, transform .08s; }
+.btn, .btn.green, .btn.blue, .btn.red, .btn.ghost { background: none; }
+.btn:hover { border-image-source: var(--k-button-on); filter: drop-shadow(0 3px 4px rgba(0,0,0,.55)) brightness(1.08); }
+.btn.green, .btn.blue { border-image-source: var(--k-button-on); color: #fff; text-shadow: 0 0 10px rgba(120,180,255,.95), 0 1px 0 #000; }
+.btn.green:hover, .btn.blue:hover { filter: drop-shadow(0 0 12px rgba(80,150,255,.6)) brightness(1.12); }
+.btn.red { color: #ffd4cc; text-shadow: 0 0 8px rgba(255,70,50,.8), 0 1px 0 #000; }
+.btn.red:hover { border-image-source: var(--k-button); filter: drop-shadow(0 0 10px rgba(255,60,40,.5)); }
+.btn.ghost { border-width: 5px 10px; border-image-width: 6px 11px; color: var(--ink); opacity: .92; }
+.btn.big { border-width: 10px 22px; border-image-width: 12px 22px; padding: 6px 18px; font-size: 21px; letter-spacing: .1em; }
+.btn.big.green { animation: callGlow 2.4s ease-in-out infinite; }
+@keyframes callGlow { 50% { filter: drop-shadow(0 0 16px rgba(90,160,255,.75)) brightness(1.1); } }
+.btn:disabled { opacity: .5; filter: grayscale(.7) brightness(.8); animation: none; }
+.btn small { color: #a9badb; opacity: 1; }
+.btn img.ki { width: 24px; height: 24px; margin: -4px 0; }
+
+/* panels: the kit's framed iron plate (studs and corner gems) */
+.panel { border: 14px solid transparent; border-image: var(--k-panel) 72 fill / 30px / 5px round; background: none; border-radius: 0; padding: 6px 8px; box-shadow: none; filter: drop-shadow(0 10px 22px rgba(0,0,0,.55)); }
+.modal { border: 18px solid transparent; border-image: var(--k-panel) 72 fill / 36px / 6px round; background: none; border-radius: 0; padding: 10px 14px; box-shadow: none; filter: drop-shadow(0 20px 60px rgba(0,0,0,.8)) drop-shadow(0 0 30px rgba(40,90,220,.18)); }
+.modal-bg { background: radial-gradient(ellipse at 50% 40%, rgba(6,12,32,.62), rgba(1,2,6,.86)); backdrop-filter: blur(4px) saturate(.8); }
+.toast { border: 8px solid transparent; border-image: var(--k-button) 24 44 fill / 10px 18px / 2px stretch; background: none; border-radius: 0; padding: 2px 10px; color: var(--silver2); filter: drop-shadow(0 6px 14px rgba(0,0,0,.7)); box-shadow: none; }
+
+/* tabs */
+.tab, .region-tab, .act-tab { border: solid transparent; border-width: 5px 12px; border-image: var(--k-tab) 34 36 fill / 8px 11px / 1px stretch; background: none !important; border-radius: 0; padding: 3px 6px; color: var(--dim); font-family: 'Cinzel', serif; letter-spacing: .04em; }
+.tab.on, .region-tab.on, .act-tab.on { border-image-source: var(--k-tab-on); color: #fff; text-shadow: 0 0 8px rgba(110,170,255,.9); }
+.tab:hover:not(.on), .region-tab:hover:not(.on), .act-tab:hover:not(.on) { color: var(--silver); }
+
+/* slots: card slots, stat cells, calendar days, quests, stage tiles */
+.card-slot { border: 6px solid transparent; border-image: var(--k-slot) 40 fill / 9px stretch; background: none; border-radius: 0; color: #7f8fb0; }
+.card-slot canvas { border-radius: 4px; }
+.statgrid div, .day, .quest, .foes .foe, .mode-ico { border: 4px solid transparent; border-image: var(--k-slot) 40 fill / 7px stretch; background: none; border-radius: 0; }
+.statgrid b { color: var(--silver2); }
+.day.today { box-shadow: none; filter: drop-shadow(0 0 10px rgba(90,160,255,.7)); border-image-source: var(--k-spellslot-on); border-image-slice: 64 fill; }
+.day .rw img.cg { width: 30px; height: 30px; }
+.quest { padding: 6px 8px; }
+.quest .pbar, .bh-valor .bar { height: 10px; border: 1px solid #44587e; background: #060a16; border-radius: 5px; box-shadow: inset 0 1px 3px #000; }
+.quest .pbar i, .bh-valor .bar i { background: var(--k-mana) 0 50% / auto 100% repeat-x; box-shadow: 0 0 8px rgba(80,150,255,.7); }
+.stage { border: 5px solid transparent; border-image: var(--k-slot) 40 fill / 8px stretch; background: none; border-radius: 0; filter: drop-shadow(0 6px 10px rgba(0,0,0,.6)); transition: transform .12s, filter .12s; }
+.stage:hover:not(.locked) { transform: translateY(-2px); filter: drop-shadow(0 8px 14px rgba(0,0,0,.7)) drop-shadow(0 0 8px rgba(80,140,255,.35)); }
+.stage canvas { border-radius: 3px; }
+.stage .st-name { color: var(--silver2); }
+.stage.frontier { box-shadow: none; filter: drop-shadow(0 0 12px rgba(80,150,255,.85)); animation: frontierPulse 2.2s ease-in-out infinite; }
+@keyframes frontierPulse { 50% { filter: drop-shadow(0 0 20px rgba(110,180,255,1)); } }
+.stage.boss { box-shadow: none; filter: drop-shadow(0 0 10px rgba(255,60,40,.45)); }
+.stage .tag { border-radius: 3px; letter-spacing: .06em; box-shadow: 0 1px 3px #000; }
+.stage .tag.new { background: linear-gradient(#3f7bff, #1c43c8); color: #fff; }
+
+/* switch: a sapphire set in silver */
+.switch { background: linear-gradient(#0a0f1e, #141c32); border: 1px solid #56688f; box-shadow: inset 0 1px 3px #000; }
+.switch::after { background: radial-gradient(circle at 40% 35%, #e8eef8, #7d8aa6 70%); box-shadow: 0 1px 2px #000; }
+.switch.on { background: linear-gradient(#0c2470, #2a62ff); border-color: #9cc6ff; }
+.switch.on::after { background: radial-gradient(circle at 40% 35%, #fff, #9cc6ff 70%); box-shadow: 0 0 10px #6aa8ff; }
+
+/* the Bastion */
+.hub-stage { border: 16px solid transparent; border-image: var(--k-map) 64 fill / 30px / 4px stretch; border-radius: 0; background: radial-gradient(ellipse at 50% 55%, rgba(58,108,255,.16) 0%, rgba(6,10,26,.15) 50%, rgba(2,3,8,.55) 90%); }
+.hub-stage::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 28%; background: linear-gradient(transparent, rgba(2,4,10,.75)); pointer-events: none; }
+.hub-heroes { z-index: 1; }
+.hub-heroes canvas { filter: drop-shadow(0 8px 8px rgba(0,0,0,.75)) drop-shadow(0 0 14px rgba(60,120,255,.18)); }
+.next-card { padding: 8px 10px 12px; }
+.next-card .stage-name { font-size: 22px; font-weight: 900; letter-spacing: .05em; margin: 2px 0; }
+.next-card .waves { color: #9cc6ff; }
+.next-card .btn { margin-top: 2px; min-width: 62%; font-family: 'Cinzel', serif; letter-spacing: .05em; }
+/* the call to battle: the lit plaque, larger, breathing light; a glint crosses it now and then */
+.btn.cta { border-width: 14px 34px; border-image: var(--k-button-on) 24 44 fill / 16px 36px / 2px stretch; color: #fff;
+  text-shadow: 0 0 14px rgba(120,180,255,.95), 0 2px 0 #000; animation: ctaPulse 2.2s ease-in-out infinite; }
+.btn.cta:hover { animation-play-state: paused; filter: drop-shadow(0 4px 6px rgba(0,0,0,.6)) drop-shadow(0 0 26px rgba(110,180,255,.95)) brightness(1.15); }
+.btn.cta:active { transform: scale(.98); }
+.btn.cta::before { content: ''; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen;
+  background: linear-gradient(105deg, transparent 42%, rgba(200,225,255,.38) 50%, transparent 58%) no-repeat; background-size: 260% 100%; animation: ctaGlint 4.4s ease-in-out infinite; }
+.btn.cta img.cg { width: 1.05em; height: 1.05em; vertical-align: -0.12em; }
+@keyframes ctaPulse { 0%, 100% { transform: scale(1); filter: drop-shadow(0 4px 6px rgba(0,0,0,.6)) drop-shadow(0 0 8px rgba(80,150,255,.45)); }
+  50% { transform: scale(1.035); filter: drop-shadow(0 4px 6px rgba(0,0,0,.6)) drop-shadow(0 0 24px rgba(110,180,255,.95)) brightness(1.1); } }
+@keyframes ctaGlint { 0%, 55% { background-position: 130% 0; } 85%, 100% { background-position: -30% 0; } }
+.hub-side .toggle { border-bottom: 1px solid rgba(120,150,210,.14); }
+.hub-side .toggle:last-child { border-bottom: 0; }
+.mini-rewards .btn { padding: 6px 2px; gap: 2px; font-family: 'Cinzel', serif; letter-spacing: .03em; }
+.btn small, .mini-rewards .btn small { font-family: 'Alegreya Sans', sans-serif; letter-spacing: 0; text-transform: none; font-weight: 600; }
+.mini-rewards .btn > img.cg:first-child { width: 30px; height: 30px; margin: -2px 0 0; display: block; }
+
+/* cards */
+.cardv .inner { box-shadow: 0 6px 16px rgba(0,0,0,.7), 0 0 0 1px rgba(160,190,240,.18); }
+.cardv .sel { border-color: #9cc6ff; box-shadow: 0 0 14px #3f7bff, inset 0 0 8px rgba(63,123,255,.5); }
+.cardv .count { background: linear-gradient(#141c32, #070a14); border-color: #6c84b8; color: var(--silver2); }
+.pack h3 { font-size: 17px; letter-spacing: .05em; }
+.cardv.locked .inner { border: 7px solid transparent; border-image: var(--k-slot) 40 fill / 10px stretch; border-radius: 0; box-shadow: 0 6px 16px rgba(0,0,0,.6);
+  background: radial-gradient(ellipse at 50% 40%, rgba(40,70,150,.28), transparent 62%); }
+.sq-empty { border: 7px solid transparent; border-image: var(--k-slot) 40 fill / 10px stretch; border-radius: 0; opacity: .78; transition: opacity .15s, filter .15s; }
+.sq-empty:hover { opacity: 1; filter: drop-shadow(0 0 10px rgba(80,140,255,.4)); }
+
+/* battle HUD: plaques and bars from the kit */
+.bh-box { border: solid transparent; border-width: 6px 12px; border-image: var(--k-button) 24 44 fill / 8px 14px / 1px stretch; background: none; border-radius: 0; padding: 0 2px; color: var(--silver2); filter: drop-shadow(0 3px 5px rgba(0,0,0,.6)); }
+.bh-stage .n { font-weight: 900; }
+.bh-valor .lbl { color: var(--silver); }
+.bh-btn { border: solid transparent; border-width: 5px 10px; border-image: var(--k-button) 24 44 fill / 7px 12px / 1px stretch; background: none; border-radius: 0; padding: 2px 4px; color: var(--silver); filter: drop-shadow(0 2px 4px rgba(0,0,0,.6)); }
+.bh-btn.on, .bh-btn.auto.on { border-image-source: var(--k-button-on); background: none; color: #fff; text-shadow: 0 0 8px #6aa8ff; box-shadow: none; }
+.bossbar .nm { color: #ffd0c4; letter-spacing: .1em; }
+.bossbar .bar { height: 14px; border-radius: 0; border: solid transparent; border-width: 0 16px; border-image: var(--k-barframe) 0 56 fill / 0 16px stretch; background: none; padding: 3px 0; overflow: visible; }
+.bossbar .bar i { background: var(--k-foe) 0 50% / auto 100% repeat-x; border-radius: 2px; box-shadow: 0 0 10px rgba(255,60,30,.55); }
+.tcard { border: 2px solid #3c4d72; border-radius: 6px; box-shadow: 0 4px 10px rgba(0,0,0,.6); transition: transform .12s; }
+.tcard .cost { background: url(../assets/ui/kit/goods/gem_sapphire_3.webp) center / 120% 120% no-repeat; border: 0; color: #fff; text-shadow: 0 0 3px #000, 0 0 2px #000; font-size: 13px; width: 26px; height: 26px; min-width: 0; }
+.tcard.sel { border-color: #9cc6ff; box-shadow: 0 0 14px #3f7bff; }
+.tcard.ally { border-color: #b59a5a; }
+.tcard .sk { position: absolute; top: 2px; left: 2px; width: 22px; height: 22px; filter: drop-shadow(0 1px 2px #000); }
+.work { border: 4px solid transparent; border-image: var(--k-slot) 40 fill / 7px stretch; background: none; border-radius: 0; padding: 1px 5px; color: var(--silver2); filter: drop-shadow(0 2px 4px rgba(0,0,0,.6)); }
+.work .c { color: #9cc6ff; }
+.skillpop { display: flex; align-items: center; gap: 8px; }
+.skillpop img { width: 44px; height: 44px; filter: drop-shadow(0 0 10px currentColor); }
+.banner { background: var(--title-grad); -webkit-background-clip: text; background-clip: text; color: transparent !important; text-shadow: none; filter: drop-shadow(0 3px 0 #000) drop-shadow(0 0 18px rgba(90,150,255,.85)); }
+.banner.red { background: linear-gradient(#fff, #ffb0a0 45%, #ff4a3a); -webkit-background-clip: text; background-clip: text; filter: drop-shadow(0 3px 0 #000) drop-shadow(0 0 18px rgba(255,60,40,.85)); }
+
+/* dialogue: a panel box, the speaker on a lit tab */
+.dlg .box { border: 16px solid transparent; border-image: var(--k-panel) 72 fill / 32px / 4px round; background: none; border-radius: 0; padding: 8px 10px 4px; box-shadow: none; filter: drop-shadow(0 10px 30px rgba(0,0,0,.8)); }
+.dlg .who { top: -30px; left: 6px; border: solid transparent; border-width: 6px 16px; border-image: var(--k-tab-on) 34 36 fill / 9px 14px / 1px stretch; background: none; border-radius: 0; padding: 0 4px; }
+.dlg .next-ind { color: var(--glow); }
+
+/* result */
+.result h1 { font-weight: 900; letter-spacing: .12em; }
+
+@media (max-width: 760px), (max-height: 500px) {
+  .navbar button { font-size: 9px; } .navbar button .ico { width: 34px; height: 34px; } .navbar button .ico img { width: 19px; height: 19px; }
+  .panel { border-width: 11px; border-image-width: 24px; padding: 3px 5px; }
+  .modal { border-width: 13px; border-image-width: 28px; padding: 6px 8px; }
+  .btn { border-width: 6px 12px; border-image-width: 7px 13px; }
+  .btn.big { border-width: 8px 16px; border-image-width: 10px 18px; font-size: 18px; padding: 4px 12px; }
+  .cur { font-size: 12px; border-width: 3px 8px 3px 6px; border-image-width: 5px 10px; }
+  .cur img.cg { width: 18px; height: 18px; }
+  .topbar .btn.ghost[data-k=settings] { width: 32px; height: 32px; }
+  .hub-stage { border-width: 12px; border-image-width: 22px; }
+  .btn.cta { border-width: 10px 24px; border-image-width: 12px 26px; }
+  .cardv.locked .inner, .sq-empty { border-width: 5px; border-image-width: 8px; }
+  .bh-box { border-width: 4px 9px; border-image-width: 6px 11px; }
+  .bh-btn { border-width: 4px 8px; border-image-width: 6px 10px; }
+  .dlg .box { border-width: 12px; border-image-width: 24px; }
+}
+
+/* narrow phones held upright: five currencies and the settings seal must share 390px */
+@media (max-width: 480px) {
+  .topbar { gap: 3px; justify-content: space-between; padding-left: max(6px, env(safe-area-inset-left)); padding-right: max(6px, env(safe-area-inset-right)); }
+  .topbar .cur { padding: 0 3px 0 0; gap: 2px; border-width: 3px 6px 3px 5px; border-image-width: 5px 8px; font-size: 12px; min-width: 0; }
+  .topbar .cur img.cg { width: 18px; height: 18px; margin: 0 1px 0 -1px; }
+  .topbar .btn.ghost[data-k=settings] { width: 30px; height: 30px; flex: none; }
+}
+
+/* pack opening: the swipe hint that runs along the seam until the Commander grabs it */
+#pack3d .p3-swipe { position: absolute; height: 6px; pointer-events: none; border-radius: 3px; background: linear-gradient(90deg, transparent, #e2ecff 45%, #fff 50%, #e2ecff 55%, transparent) no-repeat;
+  background-size: 34% 100%; animation: p3swipe 1.5s cubic-bezier(.5,0,.4,1) infinite; filter: drop-shadow(0 0 6px #6aa8ff) drop-shadow(0 0 2px #fff); opacity: .9; }
+#pack3d .p3-swipe::after { content: ''; position: absolute; top: -5px; width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(#fff, #9fc4ff 60%, transparent 70%);
+  animation: p3dot 1.5s cubic-bezier(.5,0,.4,1) infinite; }
+@keyframes p3swipe { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+@keyframes p3dot { from { left: -8px; opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } to { left: calc(100% - 8px); opacity: 0; } }

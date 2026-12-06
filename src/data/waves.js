@@ -60,6 +60,13 @@ const TASTE = {
   hooks: { els: ['poison', 'shadow'], arches: ['spider', 'shroom', 'wraith', 'abomination', 'hound'] },
   rampart: { els: ['cold'], arches: ['golem', 'knight', 'archer', 'gargoyle', 'abomination'] },
   hall: { els: ['shadow', 'fire', 'blood'], demon: true, arches: ['demon', 'wraith', 'knight', 'eye', 'abomination'] },
+  // Act VI: City State Phobos' own horde (the x6 monsters)
+  rookeries: { arches: ['cultist', 'knight', 'hound', 'spider', 'abomination'] },
+  boneyards: { undead: true, arches: ['skeleton', 'zombie', 'wraith', 'spider', 'gargoyle'] },
+  towerring: { els: ['cold', 'poison'], arches: ['worm', 'spider', 'golem', 'knight', 'zombie'] },
+  cinder: { els: ['fire'], arches: ['golem', 'knight', 'elemental', 'abomination', 'demon'] },
+  summit: { els: ['cold', 'light'], arches: ['knight', 'golem', 'wraith', 'gargoyle', 'elemental'] },
+  phobos: { els: ['shadow', 'arcane'], arches: ['knight', 'cultist', 'abomination', 'wraith', 'gargoyle'] },
 };
 
 /**
@@ -90,10 +97,14 @@ export const defMul = (g) => (g <= 1000 ? 1 + (g - 1) / 120 : 1 + 999 / 120 + (g
 let rosters = null;
 function buildRosters() {
   const rng = new RNG('rosters'), uses = new Map(), use = (m) => uses.set(m.id, (uses.get(m.id) || 0) + 1), used = (m) => uses.get(m.id) || 0;
-  const regular = ART.monsters.filter((m) => !m.lone && !m.boss), captains = ART.monsters.filter((m) => m.boss && !m.lone), giants = ART.monsters.filter((m) => m.lone);
+  // stages 1-300 march the monsters they always did; Act VI (301+) only City State Phobos' own (x6), whose painted
+  // bosses are captains and giants both
+  const pools = (x6) => { const M = ART.monsters.filter((m) => !!m.x6 === x6); return { regular: M.filter((m) => !m.lone && !m.boss), captains: M.filter((m) => m.boss && (x6 || !m.lone)), giants: M.filter((m) => m.lone) }; };
+  const P0 = pools(false), P6 = pools(true);
   const named = (name) => ART.monsters.find((m) => m.name === name);
   const out = [];
   for (const L of LEVELS) {
+    const { regular, captains, giants } = L.n > 300 ? P6 : P0;
     const R = REGIONS.find((r) => r.id === L.region), taste = TASTE[L.region] || {}, roster = {}, inStage = new Set();
     const score = (m) => ((taste.arches || []).includes(m.arch) ? 2 : 0) + (taste.els && taste.els.includes(m.el) ? 1.2 : 0)
       + (taste.undead && m.undead ? 0.8 : 0) + (taste.demon && m.demon ? 0.8 : 0) + rng.next() * 1.5 - used(m) * 1.6;

@@ -8,7 +8,7 @@ import { Commander, LEVELS } from './commander.mjs';
 import { SCHEDULE, targetFrontier } from './calibrate.mjs';
 
 const profiles = (process.argv[2] || 'casual,dedicated,grinder').split(','), DAYS = +(process.argv[3] || 120);
-const marks = [1, 2, 3, 5, 7, 10, 14, 21, 28, 35, 42, 56, 70, 84, 100, 120, 150].filter((d) => d <= DAYS);
+const marks = [1, 2, 3, 5, 7, 10, 14, 21, 28, 35, 42, 56, 70, 84, 100, 120, 150, 180].filter((d) => d <= DAYS);
 const t0 = Date.now(), table = {};
 for (const p of profiles) {
   const c = new Commander(p, 'balance:' + p), row = {}, stuck = [];
@@ -24,7 +24,7 @@ for (const p of profiles) {
     if (marks.includes(d) || wonAt) {
       const sq = c.save.squad.slice(0, 10).map((id) => c.save.cards['h:' + id]);
       row[d] = f;
-      console.log(`${p.padEnd(9)} day ${String(d).padStart(3)}: frontier ${String(Math.min(f, 300)).padStart(3)} (calendar ${String(targetFrontier(d)).padStart(3)}) · ${c.battles} battles · lv ${Math.min(...sq.map((e) => e.lvl))}-${Math.max(...sq.map((e) => e.lvl))} ★${Math.min(...sq.map((e) => e.stars))}-${Math.max(...sq.map((e) => e.stars))} · ${Object.keys(c.save.cards).filter((k) => k.startsWith('x:')).length} trophies · essence ${c.save.essence} · gold ${Math.round(c.save.gold / 1000)}k · ${((Date.now() - t0) / 1000).toFixed(0)}s`);
+      console.log(`${p.padEnd(9)} day ${String(d).padStart(3)}: frontier ${String(Math.min(f, LEVELS.length)).padStart(3)} (calendar ${String(targetFrontier(d)).padStart(3)}) · ${c.battles} battles · lv ${Math.min(...sq.map((e) => e.lvl))}-${Math.max(...sq.map((e) => e.lvl))} ★${Math.min(...sq.map((e) => e.stars))}-${Math.max(...sq.map((e) => e.stars))} · ${Object.keys(c.save.cards).filter((k) => k.startsWith('x:')).length} trophies · essence ${c.save.essence} · gold ${Math.round(c.save.gold / 1000)}k · ${((Date.now() - t0) / 1000).toFixed(0)}s`);
     }
   }
   table[p] = { row, wonAt, stuck };

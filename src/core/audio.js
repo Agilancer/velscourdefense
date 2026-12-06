@@ -43,6 +43,34 @@ export function sfx(name, vol = 1) {
   src.buffer = b; src.playbackRate.value = 0.94 + Math.random() * 0.12; g.gain.value = vol;
   src.connect(g); g.connect(sfxBus); src.start();
 }
+/** Foley made from noise, for what the samples lack: 'tear' (foil ripping, a crackle of grains), 'crinkle', 'whoosh', 'snap' (a card flicked). */
+let noiseBuf = null;
+export function foley(kind, vol = 1, dur = 0.25) {
+  if (!ac) return;
+  if (!noiseBuf) { noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const now = ac.currentTime, grain = (t, len, f, q, g) => {
+    const s = ac.createBufferSource(), bp = ac.createBiquadFilter(), e = ac.createGain();
+    s.buffer = noiseBuf; s.playbackRate.value = 0.8 + Math.random() * 0.4; bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q;
+    e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(g * vol, t + 0.002); e.gain.exponentialRampToValueAtTime(0.0008, t + len);
+    s.connect(bp); bp.connect(e); e.connect(sfxBus); s.start(t, Math.random() * 0.8, len + 0.02);
+  };
+  if (kind === 'tear') { // a rip is dozens of tiny fractures: dense grains, bright, uneven
+    const n = Math.round(dur * 140);
+    for (let i = 0; i < n; i++) grain(now + Math.random() * dur, 0.006 + Math.random() * 0.02, 2200 + Math.random() * 5200, 2 + Math.random() * 5, 0.5 + Math.random() * 0.7);
+    grain(now, dur, 1400, 0.7, 0.18);
+  } else if (kind === 'crinkle') {
+    for (let i = 0; i < 9; i++) grain(now + Math.random() * dur, 0.01 + Math.random() * 0.03, 3000 + Math.random() * 6000, 3, 0.35 + Math.random() * 0.3);
+  } else if (kind === 'whoosh') {
+    const s = ac.createBufferSource(), lp = ac.createBiquadFilter(), e = ac.createGain();
+    s.buffer = noiseBuf; lp.type = 'bandpass'; lp.Q.value = 1.2; lp.frequency.setValueAtTime(300, now); lp.frequency.exponentialRampToValueAtTime(1800, now + dur * 0.6); lp.frequency.exponentialRampToValueAtTime(500, now + dur);
+    e.gain.setValueAtTime(0, now); e.gain.linearRampToValueAtTime(0.5 * vol, now + dur * 0.4); e.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    s.connect(lp); lp.connect(e); e.connect(sfxBus); s.start(now, 0, dur + 0.05);
+  } else if (kind === 'tick') { // a counter rolling over
+    grain(now, 0.012, 5200, 8, 0.45); grain(now + 0.002, 0.03, 1800, 4, 0.12);
+  } else if (kind === 'snap') {
+    grain(now, 0.03, 2600, 1.5, 0.9); grain(now + 0.004, 0.08, 900, 1, 0.35);
+  }
+}
 /** Warm the samples a battle uses so the first shots are not silent. */
 export function preloadSfx() {
   if (!ac) return;

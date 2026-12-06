@@ -2,17 +2,58 @@
 // diorama of tile columns, heroes on their posts, the horde on the road, the rift tears and the Bastion Heart.
 import { TAU, clamp, rgba, rand, makeCanvas, drawFiltered } from '../core/util.js';
 import { isoX, isoY, HW, HH, HZ, TW, dressMap, loadTheme, THEMES } from '../art/terrain.js';
-import { heroCanvas, ELEMENT_COL } from '../art/heroart.js';
+import { heroCanvas, heroHDReady, loadHeroHD, ELEMENT_COL, HDK, lookKey } from '../art/heroart.js';
 import { monsterImage } from '../art/monsterart.js';
 import { ART } from '../core/assets.js';
 import { D } from '../state.js';
 import * as FX from './fx.js';
+import * as SF from './spellfx.js';
 
 // a stunned hero, greyed once per picture (a canvas filter every frame is a slow path, and missing in some browsers)
 const grey = new WeakMap();
 function stunned(img) {
   let c = grey.get(img);
   if (!c) { c = makeCanvas(img.width, img.height); drawFiltered(c.getContext('2d'), 'grayscale(0.7) brightness(0.8)', img, 0, 0); grey.set(img, c); }
+  return c;
+}
+
+// A hero on the field: the painted 4x art (or the pixel art until it loads) stepped down by halves to about twice its
+// on-screen size once, so it neither shimmers nor costs a 512x768 draw a frame.
+const unitCache = new Map(), UNIT_H = 78;   // a hero head to feet on the field, in world px (a tile is 64 wide)
+
+// a monster's warm rim: the picture dilated by 2px in a pale amber under the picture, so foes read on the darkest ground
+const rims = new WeakMap();
+function rimmed(img) {
+  let c = rims.get(img);
+  if (c) return c;
+  const P = 2, x = (c = makeCanvas(img.width + P * 2, img.height + P * 2)).getContext('2d');
+  for (const [dx, dy] of [[-P, 0], [P, 0], [0, -P], [0, P], [-1.4, -1.4], [1.4, -1.4], [-1.4, 1.4], [1.4, 1.4]]) x.drawImage(img, P + dx, P + dy);
+  x.globalCompositeOperation = 'source-in'; x.fillStyle = 'rgba(255,214,160,0.55)'; x.fillRect(0, 0, c.width, c.height);
+  x.globalCompositeOperation = 'source-over'; x.drawImage(img, P, P);
+  c.fx = img.fx; c.P = P;
+  rims.set(img, c);
+  return c;
+}
+function unitSprite(look) {
+  // kept per look and per whether all its paintings are in (armour and weapons): a stand-in is drawn again once they land
+  const ready = heroHDReady(look), key = lookKey(look) + (ready ? 'p' : '');
+  let c = unitCache.get(key);
+  if (c) return c;
+  const big = heroCanvas(look, HDK);
+  if (!big) return null;
+  if (!ready) loadHeroHD(look).catch(() => {});
+  let src = big;
+  const want = big.width * 150 / (big.feet - big.headTop);   // the width at which head to feet is ~150 px
+  while (src.width / 2 >= want) {
+    const h = makeCanvas(Math.ceil(src.width / 2), Math.ceil(src.height / 2)), hx = h.getContext('2d');
+    hx.imageSmoothingEnabled = true; hx.imageSmoothingQuality = 'high'; hx.drawImage(src, 0, 0, h.width, h.height);
+    h.k = (src.k || 1) * 0.5; src = h;
+  }
+  c = src === big ? big : src;
+  const k = src.k || 1;
+  c.feet = big.feet * k; c.headTop = big.headTop * k; c.hdArt = big.hdArt;
+  if (unitCache.size > 60) unitCache.delete(unitCache.keys().next().value);
+  unitCache.set(key, c);
   return c;
 }
 
@@ -34,14 +75,21 @@ export class BattleView {
     this.sky = null;
   }
   fit() {
-    const [x0, y0, x1, y1] = this.dress.bounds, portrait = D.H > D.W * 1.1;
-    const m = this.margins = portrait ? { top: 92, bottom: 128, left: 4, right: 4 } : D.H < 500 ? { top: 38, bottom: 58, left: 6, right: 6 } : { top: 62, bottom: 118, left: 10, right: 10 };
+    const [x0, y0, x1, y1] = this.dress.bounds, portrait = D.H > D.W * 1.1, map = this.b.map;
+    const m = this.margins = portrait ? { top: 92, bottom: 128, left: 4, right: 4 } : D.H < 500 ? { top: 40, bottom: 88, left: 6, right: 6 } : { top: 58, bottom: 148, left: 10, right: 10 };
     const W = D.W - m.left - m.right, H = D.H - m.top - m.bottom, fitW = W / (x1 - x0), fitH = H / (y1 - y0);
-    // the whole field on one screen (Fantasica); upright phones show it a little larger than their width and pan
-    this.baseZoom = (portrait ? Math.min(fitW * 1.65, fitH) : Math.min(fitW, fitH)) * 0.97;
+    // what must never sit under the HUD or the tray: every post with its hero, the Heart and the rift tears
+    let kx0 = Infinity, kx1 = -Infinity, ky0 = Infinity, ky1 = -Infinity;
+    const keep = (x, y, z, up, down) => { const px = isoX(x, y), py = isoY(x, y, z); kx0 = Math.min(kx0, px - 34); kx1 = Math.max(kx1, px + 34); ky0 = Math.min(ky0, py - up); ky1 = Math.max(ky1, py + down); };
+    for (const p of map.posts) keep(p.x + 0.5, p.y + 0.5, map.H(p.x, p.y), UNIT_H + 18, 16);
+    keep(map.heart[0] + 0.5, map.heart[1] + 0.5, map.H(map.heart[0], map.heart[1]), 84, 26);
+    for (const [sx, sy] of map.spawns) keep(sx + 0.5, sy + 0.5, map.H(sx, sy), 76, 22);
+    // the field as wide as the screen (upright phones: up to half as wide again), the bare edges of the board free to run
+    // under the HUD or off the side, the things that matter inside the clear band between them
+    this.baseZoom = portrait ? Math.min(fitW * 1.45, H / (ky1 - ky0), (D.W - 8) / (kx1 - kx0)) : Math.min(fitW * 1.02, H / (ky1 - ky0), (D.W - 12) / (kx1 - kx0));
     this.minZoom = Math.min(1, fitW * 0.97 / this.baseZoom);   // pinched all the way out, the whole field shows
     this.userZoom = Math.max(this.minZoom, this.userZoom ?? 1); this.panX ??= 0; this.panY ??= 0;
-    this.mcx = (x0 + x1) / 2; this.mcy = (y0 + y1) / 2; this.mw = x1 - x0; this.mh = y1 - y0;
+    this.mcx = (kx0 + kx1) / 2; this.mcy = (ky0 + ky1) / 2; this.mw = x1 - x0; this.mh = y1 - y0;
     this.ox = m.left + W / 2; this.oy = m.top + H / 2; this.vw = W; this.vh = H;
     this.applyView();
     this.sky = null;
@@ -65,20 +113,22 @@ export class BattleView {
   // world <-> screen (CSS px)
   toScreen(x, y, z = 0) { return [(isoX(x, y) - this.cx) * this.zoom + this.ox, (isoY(x, y, z) - this.cy) * this.zoom + this.oy]; }
   postAt(sx, sy) {
-    let best = null, bd = 30 * Math.max(0.7, this.zoom);
+    let best = null, bd = Math.max(26, 30 * this.zoom);   // a finger's width at least, however small the post is drawn
     for (const p of this.b.map.posts) { const [x, y] = this.toScreen(p.x + 0.5, p.y + 0.5, p.h); const d = Math.hypot(sx - x, (sy - y + 12 * this.zoom) * 0.8); if (d < bd) { bd = d; best = p; } }
     return best;
   }
   unitAt(sx, sy) {
-    for (const u of this.b.units) { const [x, y] = this.toScreen(u.x, u.y, u.z); if (Math.abs(sx - x) < 22 * this.zoom && sy < y + 8 * this.zoom && sy > y - 64 * this.zoom) return u; }
+    for (const u of this.b.units) { const [x, y] = this.toScreen(u.x, u.y, u.z); if (Math.abs(sx - x) < 28 * this.zoom && sy < y + 8 * this.zoom && sy > y - 88 * this.zoom) return u; }
     return null;
   }
   shake(a) { this.shakeA = Math.max(this.shakeA, a); }
+  /** A beat of stillness on a big blow: the battle (not the effects) holds for s seconds. */
+  hitStop(s) { this.stopT = Math.max(this.stopT || 0, s); }
   heartHit() { this.heartFlash = 0.6; }
   banner(text, col) { this.onBanner?.(text, col); }
   skillName(u, id) { this.onSkill?.(u, id); }
   corpse(m) { const img = monsterImage(m.art, m.elite ? 'elite-corpse' : 'corpse'); if (img) this.corpses.push({ img, x: m.x, y: m.y, z: m.z, h: this.mH(m), face: m.face, t: 0, air: m.air }); if (this.corpses.length > 40) this.corpses.shift(); }
-  mH(m) { return (ART.byId[m.art]?.h || 50) * (m.R.h || 1) * (m.boss ? 1.6 : m.lt ? 1.35 : m.elite ? 1.1 : 1) * (m.child ? 0.7 : 1) * 0.82; }
+  mH(m) { return (ART.byId[m.art]?.h || 50) * (m.R.h || 1) * (m.boss ? 1.85 : m.lt ? 1.45 : m.elite ? 1.12 : 1) * (m.child ? 0.7 : 1) * 0.92; }
 
   update(dt) {
     this.time += dt;
@@ -95,6 +145,7 @@ export class BattleView {
       if (s.kind === 'note' && Math.random() < 0.25) FX.spawn({ x: s.x, y: s.y, z: s.z, vz: 0.6, life: 0.5, size: 2, size1: 0, color: '#ff8ab0', add: true });
     }
     for (const m of this.b.monsters) {
+      if (m.barT > 0) m.barT -= dt;
       if (m.burnT > 0 && Math.random() < 0.4) FX.spawn({ x: m.x + rand(-0.2, 0.2), y: m.y + rand(-0.2, 0.2), z: m.z + rand(0.3, 1.2), vz: 1.6, life: 0.4, size: 3, size1: 0.5, color: '#ff7a2a', add: true });
       if (m.poison.length && Math.random() < 0.25) FX.spawn({ x: m.x + rand(-0.2, 0.2), y: m.y + rand(-0.2, 0.2), z: m.z + rand(0.5, 1.4), vz: 0.8, life: 0.6, size: 2, size1: 3, color: '#8ae04a', add: true });
     }
@@ -121,6 +172,7 @@ export class BattleView {
     // water shimmer and the posts' daises
     for (const c of cols) if (c.water) { const [x, y] = [isoX(c.x + 0.5, c.y + 0.5), isoY(c.x + 0.5, c.y + 0.5, c.h)]; ctx.strokeStyle = 'rgba(200,240,255,0.25)'; ctx.lineWidth = 1; ctx.beginPath(); const o = Math.sin(t * 2 + c.x + c.y * 1.3) * 6; ctx.moveTo(x - 14 + o, y - 2); ctx.lineTo(x - 2 + o, y - 2); ctx.stroke(); }
     for (const p of b.map.posts) this.drawPost(ctx, p, t);
+    SF.drawGround(ctx);   // scorches, cracks, shock fronts: under the bodies
     // the depth pass: sprites in front-to-back order with raised columns cutting in front of what stands behind them
     const list = [];
     for (const c of cols) if (c.occl) list.push([c.key, 0, c]);
@@ -145,15 +197,37 @@ export class BattleView {
     FX.drawOverlays(ctx, b, t);
     FX.drawShots(ctx, b, t);
     FX.drawParticles(ctx);
-    // bars over everything
-    for (const m of b.monsters) this.drawBar(ctx, m);
+    SF.drawTop(ctx);
+    // bars over everything: the big foes always, the rest only for a moment after they are hit, six at most
+    const hurt = [];
+    for (const m of b.monsters) if (m.boss || m.lt) this.drawBar(ctx, m, 1); else if (m.barT > 0 && m.hp < m.maxHp) hurt.push(m);
+    if (hurt.length > 6) hurt.sort((p, q) => q.barT - p.barT).length = 6;
+    for (const m of hurt) this.drawBar(ctx, m, Math.min(1, m.barT / 0.4));
+    ctx.globalAlpha = 1;
     if (this.sel) this.drawRange(ctx, this.sel.post, this.sel.def, '#9ad0ff');
     if (this.deployPreview) this.drawRange(ctx, this.deployPreview.post, this.deployPreview.def, '#ffd060');
-    FX.drawTexts(ctx);
+    const T = ctx.getTransform();   // labels stay below the top HUD (world y of its lower edge)
+    FX.drawTexts(ctx, ((this.margins.top + 6) * dpr - T.f) / T.d);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     for (const f of FX.flashes) if (f.kind === 'flash') { ctx.globalAlpha = 0.35 * (1 - f.t / f.dur); ctx.fillStyle = f.col; ctx.fillRect(0, 0, D.W, D.H); }
+    ctx.drawImage(this.vignette(), 0, 0, D.W, D.H);
+    const low = b.heart / b.heartMax;
+    if (low < 0.3 && b.heart > 0 && !b.done) { ctx.globalAlpha = (0.3 - low) / 0.3 * 0.5 + 0.25 * Math.max(0, Math.sin(t * 5.2)) ** 6; ctx.drawImage(this.vignette('#a00010'), 0, 0, D.W, D.H); ctx.globalAlpha = 1; }
     if (this.heartFlash > 0) { ctx.globalAlpha = this.heartFlash * 0.5; const g = ctx.createRadialGradient(D.W / 2, D.H / 2, D.H * 0.3, D.W / 2, D.H / 2, D.H); g.addColorStop(0, 'rgba(255,0,0,0)'); g.addColorStop(1, 'rgba(255,0,0,0.9)'); ctx.fillStyle = g; ctx.fillRect(0, 0, D.W, D.H); }
     ctx.globalAlpha = 1;
+  }
+  /** A soft dark (or coloured) edge round the screen, drawn once per size. */
+  vignette(col = '#000') {
+    this.vig ??= {};
+    let v = this.vig[col];
+    if (!v || v.w !== D.W || v.h !== D.H) {
+      const c = makeCanvas(Math.ceil(D.W / 2), Math.ceil(D.H / 2)), x = c.getContext('2d'), r = Math.hypot(c.width, c.height) / 2;
+      const g = x.createRadialGradient(c.width / 2, c.height / 2, r * 0.45, c.width / 2, c.height / 2, r);
+      g.addColorStop(0, rgba(col, 0)); g.addColorStop(0.7, rgba(col, col === '#000' ? 0.16 : 0.45)); g.addColorStop(1, rgba(col, col === '#000' ? 0.42 : 0.9));
+      x.fillStyle = g; x.fillRect(0, 0, c.width, c.height);
+      v = this.vig[col] = { c, w: D.W, h: D.H };
+    }
+    return v.c;
   }
   drawSky(ctx) {
     if (!this.sky || this.sky.w !== D.W || this.sky.h !== D.H) {
@@ -202,14 +276,16 @@ export class BattleView {
     const bob = walking ? Math.abs(Math.sin(m.anim * 9)) * 2 : 0, sq = walking ? 1 + Math.sin(m.anim * 18) * 0.03 : 1;
     ctx.save(); ctx.translate(x, y - bob); ctx.scale(m.face < 0 ? -1 : 1, 1);
     if (m.boss || m.lt || m.elite) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5 + Math.sin(t * 5) * 0.2; ctx.drawImage(FX.glow(m.boss ? '#ff2020' : m.lt ? '#ff8020' : '#c02040'), -w * 0.7, -h * 1.1, w * 1.4, h * 1.25); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
-    ctx.drawImage(img, -w * img.fx, -h * sq, w, h * sq);
+    const rim = m.hitT > 0 ? null : rimmed(img), k = w / img.width;
+    if (rim) ctx.drawImage(rim, -w * img.fx - rim.P * k, -h * sq - rim.P * k * sq, rim.width * k, rim.height * k * sq);
+    else ctx.drawImage(img, -w * img.fx, -h * sq, w, h * sq);
     if (m.slowT > 0 && m.slow > 0.05) { ctx.globalCompositeOperation = 'source-atop'; }
     ctx.restore();
     if (m.slowT > 0 && m.slow > 0.05) { ctx.globalAlpha = 0.35; ctx.drawImage(FX.glow('#7ad8ff'), x - w * 0.5, y - h, w, h); ctx.globalAlpha = 1; }
     if (m.stun > 0) this.stars(ctx, x, y - h - 6, t);
   }
-  drawBar(ctx, m) {
-    if (m.hp >= m.maxHp && !m.boss && !m.lt) return;
+  drawBar(ctx, m, a = 1) {
+    ctx.globalAlpha = a;
     const h = this.mH(m), x = isoX(m.x, m.y), y = isoY(m.x, m.y, m.z) - h - (m.air ? 22 : 6), w = m.boss ? 60 : m.lt ? 44 : 26, f = clamp(m.hp / m.maxHp, 0, 1);
     ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(x - w / 2 - 1, y - 1, w + 2, m.boss ? 6 : 4);
     ctx.fillStyle = m.boss ? '#ff3020' : m.lt ? '#ff8a20' : m.elite ? '#ff5060' : '#e04030'; ctx.fillRect(x - w / 2, y, w * f, m.boss ? 4 : 2);
@@ -223,31 +299,36 @@ export class BattleView {
     ctx.globalAlpha = 1;
   }
   drawUnit(ctx, u, t) {
-    const img = heroCanvas(u.def.look, 2);
+    const img = unitSprite(u.def.look);
     let x = isoX(u.x, u.y), y = isoY(u.x, u.y, u.z), lift = 0;
     if (u.leap) { // the Dragoon's leap: up, over to the foe, back to the post
       const k = u.leap.t / u.leap.dur, f = k < 0.5 ? k * 2 : 2 - k * 2, tx = isoX(u.leap.x, u.leap.y), ty = isoY(u.leap.x, u.leap.y, u.z);
       x += (tx - x) * f; y += (ty - y) * f; lift = Math.sin(f * Math.PI / 2) * (u.leap.big ? 90 : 46) * (1 - f * 0.3);
       if (Math.random() < 0.7) FX.spawn({ x: u.x + (u.leap.x - u.x) * f, y: u.y + (u.leap.y - u.y) * f, z: u.z + lift / HZ + 1, life: 0.3, size: 3, size1: 0, color: '#9ad0ff', add: true });
     }
-    ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.beginPath(); ctx.ellipse(x, y, 14, 6, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.beginPath(); ctx.ellipse(x, y, 19, 8, 0, 0, TAU); ctx.fill();
     const el = ELEMENT_COL[u.def.kit.el] || '#fff';
     if (u.lvl > 1 || u.cast > 0 || u.buffs.length) { // empowered heroes glow brighter
       ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(0.85, 0.12 * u.lvl + (u.cast > 0 ? 0.6 : 0) + (u.buffs.length ? 0.2 : 0));
-      ctx.drawImage(FX.glow(u.cast > 0 ? '#ffffff' : u.buffs.some((b) => b.song) ? '#ff8ab0' : el), x - 30, y - 74 - lift, 60, 86); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+      ctx.drawImage(FX.glow(u.cast > 0 ? '#ffffff' : u.buffs.some((b) => b.song) ? '#ff8ab0' : el), x - 40, y - 102 - lift, 80, 118); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     }
     if (!img) return;
-    const s = 56 / (img.feet - img.headTop), w = img.width * s, h = img.height * s;
+    const s = UNIT_H / (img.feet - img.headTop), w = img.width * s, h = img.height * s;
     const atk = u.anim < 0.16 ? Math.sin(u.anim / 0.16 * Math.PI) : 0, breathe = Math.sin(t * 2.4 + u.id) * 0.012;
     ctx.save(); ctx.translate(x + atk * 4 * u.face, y - lift); ctx.scale(u.face < 0 ? -1 : 1, 1); ctx.scale(1 - breathe, 1 + breathe);
+    if (u.vanish) ctx.globalAlpha = 0.15;   // the Ninja is out along his dash
     ctx.drawImage(u.stun > 0 ? stunned(img) : img, -w / 2, -img.feet * s, w, h);
     ctx.restore();
     // empower pips, the skill charge ring and stars when stunned
     for (let i = 1; i < u.lvl; i++) { ctx.fillStyle = '#ffd060'; ctx.beginPath(); ctx.arc(x - (u.lvl - 2) * 4 + (i - 1) * 8, y + 7, 2.4, 0, TAU); ctx.fill(); }
     const ch = clamp(u.charge / u.def.skill.charge, 0, 1);
-    ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x + 15, y - 60 - lift, 5, 0, TAU); ctx.stroke();
-    ctx.strokeStyle = ch >= 1 ? '#ffffff' : el; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x + 15, y - 60 - lift, 5, -Math.PI / 2, -Math.PI / 2 + ch * TAU); ctx.stroke();
-    if (u.stun > 0) this.stars(ctx, x, y - 64, t);
+    // the skill charge: a small gem over the shoulder that fills with the hero's element and flares when ready
+    const gx = x + 20, gy = y - UNIT_H + 4 - lift;
+    if (ch >= 1) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.55 + 0.35 * Math.sin(t * 6 + u.id); ctx.drawImage(FX.glow(el), gx - 13, gy - 13, 26, 26); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
+    ctx.fillStyle = 'rgba(6,10,22,0.75)'; ctx.beginPath(); ctx.arc(gx, gy, 5.5, 0, TAU); ctx.fill();
+    if (ch > 0) { ctx.fillStyle = ch >= 1 ? '#ffffff' : rgba(el, 0.85); ctx.beginPath(); ctx.moveTo(gx, gy); ctx.arc(gx, gy, ch >= 1 ? 3 : 4.2, -Math.PI / 2, -Math.PI / 2 + ch * TAU); ctx.fill(); }
+    ctx.strokeStyle = ch >= 1 ? el : 'rgba(170,195,240,0.55)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(gx, gy, 5.5, 0, TAU); ctx.stroke();
+    if (u.stun > 0) this.stars(ctx, x, y - UNIT_H - 8, t);
     if (u.def.ally) { ctx.fillStyle = '#ffd060'; ctx.font = 'bold 9px "Alegreya Sans", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('ALLY', x, y + 18); }
   }
   stars(ctx, x, y, t) { for (let i = 0; i < 3; i++) { const a = t * 5 + i * 2.1; ctx.fillStyle = '#ffe680'; ctx.beginPath(); ctx.arc(x + Math.cos(a) * 9, y + Math.sin(a) * 3, 2, 0, TAU); ctx.fill(); } }
