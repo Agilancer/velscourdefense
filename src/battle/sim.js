@@ -30,7 +30,7 @@ export class Battle {
     this.t = 0; this.valor = 20 + (b.startValor || 0); this.valorCap = 60 + (b.valorCap || 0); this.valorRate = 1 + (b.valorRate || 0);
     this.heartMax = opt.heart + (b.heart || 0); this.heart = this.heartMax;
     this.deployLimit = opt.deployLimit + (b.deploy || 0);
-    this.monsters = []; this.units = []; this.shots = []; this.zones = []; this.summons = []; this.events = [];
+    this.monsters = []; this.units = []; this.dealt = []; this.shots = []; this.zones = []; this.summons = []; this.events = [];
     this.waveI = 0; this.nextWaveAt = 6; this.queue = []; this.waveDone = true; this.lastSpawn = 0;
     this.total = opt.waves.reduce((a, w) => a + w.groups.reduce((s, g) => s + g.count, 0), 0);
     this.spawned = 0; this.kills = 0; this.leaked = 0; this.splits = 0;
@@ -278,6 +278,7 @@ export class Battle {
       m.hitT = 0.12;
       this.ev({ type: 'hit', m, d, el, u });
     }
+    if (u) this.dealt[u.slot] = (this.dealt[u.slot] || 0) + Math.min(d, m.hp);   // per squad slot, for the MVP
     m.hp -= d;
     if (m.hp <= 0) this.kill(m, u);
     return d;

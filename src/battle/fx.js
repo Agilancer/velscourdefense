@@ -34,15 +34,23 @@ export function burst(x, y, z, col, n = 10, sp = 2, o = {}) {
 }
 export function ring(x, y, z, r0, r1, dur, col, w = 3) { rings.push({ x, y, z, r0, r1, dur, col, w, t: 0 }); }
 export function float(x, y, z, text, col, size = 13) { if (texts.length > 70) texts.shift(); texts.push({ x, y, z, text, col, size, t: 0, dx: 0 }); }
-// Damage numbers: hits on one foe within a quarter second add up into one number (it pops again as it grows), so a
-// crowd under a storm of blows shows a few big readable numbers instead of a pile. Big hits are bigger.
+// Damage numbers. One attacker's blows landing on three foes or more in a frame (an area skill, a cleave, a chain)
+// show as one total over the middle of them, half again as big; every other hit falls in a 64x40 px cell of the field,
+// where hits within 0.3s add up into one number (it pops again as it grows). A packed crowd shows a few numbers, never
+// a ladder. Big hits (against the foe's life) are bigger.
 const fmtN = (v) => v >= 1e6 ? (v / 1e6).toFixed(v >= 1e7 ? 0 : 1) + 'M' : v >= 1e4 ? (v / 1e3).toFixed(v >= 1e5 ? 0 : 1) + 'k' : String(Math.round(v));
+const cellOf = (x, y, z) => { const [px, py] = P(x, y, z); return Math.floor(px / 64) + ',' + Math.floor(py / 40); };
+function pushNum(o) { if (texts.length > 24) { const i = texts.findIndex((q) => q.v !== undefined); texts.splice(i < 0 ? 0 : i, 1); } texts.push(o); }
 function dmgNum(m, d, col) {
-  const f = texts.find((o) => o.m === m && o.col === col && o.t < 0.25 && o.a < 0.6);
-  const big = Math.min(1, d / Math.max(1, m.maxHp) * 2.5);
-  if (f) { f.v += d; f.text = fmtN(f.v); f.t = Math.min(f.t, 0.05); f.x = m.x; f.y = m.y; f.size = Math.min(22, Math.max(f.size, 11 + big * 9) + 0.6); return; }
-  if (texts.length > 26) texts.shift();
-  texts.push({ x: m.x, y: m.y, z: m.z + 2.2, m, v: d, text: fmtN(d), col, size: 11 + big * 9, t: 0, a: 0, dx: rand(-0.35, 0.35) });
+  const cell = cellOf(m.x, m.y, m.z + 2.2), big = Math.min(1, d / Math.max(1, m.maxHp) * 2.5);
+  const f = texts.find((o) => o.cell === cell && o.col === col && o.a < 0.3);
+  if (f) { f.v += d; f.text = fmtN(f.v); f.t = Math.min(f.t, 0.05); f.size = Math.min(22, Math.max(f.size, 11 + big * 9) + 0.5); return; }
+  pushNum({ x: m.x, y: m.y, z: m.z + 2.2, cell, v: d, text: fmtN(d), col, size: 11 + big * 9, t: 0, a: 0, dx: rand(-0.3, 0.3) });
+}
+function aoeNum(u, d, x, y, z, col) {
+  const f = texts.find((o) => o.aoe === u && o.a < 0.6);
+  if (f) { f.v += d; f.text = fmtN(f.v); f.t = Math.min(f.t, 0.05); f.size = Math.min(30, f.size + 0.7); return; }
+  pushNum({ x, y, z: z + 2.8, aoe: u, v: d, text: fmtN(d), col, size: 21, t: 0, a: 0, dx: 0 });
 }
 
 export function updateFx(dt) {
@@ -62,12 +70,14 @@ export function updateFx(dt) {
 // ------------------------------------------------------------------ the sim's events become bursts and sounds
 export function handleEvents(b, R) {
   SF.bindHost({ shake: (a) => R.shake(a), flash: (col, dur) => { if (!R.settings.noFlash) flashes.push({ kind: 'flash', col, t: 0, dur: dur * 0.8 }); }, low: LOW });
+  const hits = new Map();
   for (const e of b.events) {
     switch (e.type) {
       case 'hit': {
         const m = e.m, col = EL(e.el);
         if (chance(0.7)) burst(m.x, m.y, m.z + 0.9, col, 4, 1.4, { size: 2 });
-        if (R.settings.numbers && e.d >= 1) dmgNum(m, e.d, e.u?.def?.kit?.dmg === 'magic' ? '#c8a8ff' : '#ffe8c0');
+        m.barT = 1.5;
+        if (R.settings.numbers && e.d >= 1) { let g = hits.get(e.u || 0); if (!g) hits.set(e.u || 0, (g = { foes: new Set(), list: [] })); g.foes.add(m); g.list.push(e); }
         break;
       }
       case 'kill': {
@@ -107,6 +117,14 @@ export function handleEvents(b, R) {
       case 'palmend': SF.implode(e.x, e.y, e.z, e.r + 0.6, SF.IMPLODE.holy, 18); SF.groundSlam(e.x, e.y, e.z, e.r + 0.2, { ring: '#ffe0a0', glow: '#ffd060' }); sfx('rock_wall', 0.8); break;
       case 'crows': for (const m of e.ts.slice(0, 6)) spawn({ x: m.x + rand(-0.4, 0.4), y: m.y + rand(-0.4, 0.4), z: m.z + rand(1, 2), vx: rand(-2, 2), vy: rand(-2, 2), vz: rand(-1, 1), life: 0.5, size: 3, size1: 2, color: '#1a1418', add: false, kind: 'crow' }); break;
     }
+  }
+  for (const [u, g] of hits) {
+    if (g.foes.size >= 3) {
+      let x = 0, y = 0, z = 0, d = 0;
+      for (const m of g.foes) { x += m.x; y += m.y; z = Math.max(z, m.z); }
+      for (const e of g.list) d += e.d;
+      aoeNum(u, d, x / g.foes.size, y / g.foes.size, z, SF.mixHex(EL(g.list[0].el), '#ffffff', 0.35));
+    } else for (const e of g.list) dmgNum(e.m, e.d, e.u?.def?.kit?.dmg === 'magic' ? '#c8a8ff' : '#ffe8c0');
   }
   b.events.length = 0;
 }

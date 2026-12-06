@@ -42,9 +42,18 @@ played at https://agilancer.github.io/velscourdefense/. Until December 2026 it l
   chunks, light pillars, cross flares, shock fronts, weapon smears, cuts, thrusts, flame cones, frost bursts and shadow
   dashes, on a ground layer (under the bodies) and a top layer, with an additive budget (lower on touch screens).
   Every class's attacks and skills draw through it; big skills and boss kills get a beat of hit-stop.
-- **The battle view** fills the screen (the HUD may overlap the board's far tips), with a vignette, warm rims on the
-  monsters so they read on the darkest ground, damage numbers that add up per foe, skill callouts in a lane with the
-  caster's bust, a charge gem over each hero, a centred tray, and a beating Heart chip and red edge when the Heart is low.
+- **The battle view** is framed by what matters: in landscape the camera fits every post (with its hero), the Heart and
+  the rift tears into the clear band between the top HUD and the tray (`fit()` in `battle/render.js`); only the board's
+  bare edges may run under them. A vignette, warm rims on the monsters so they read on the darkest ground, life bars
+  only on bosses, lieutenants and the six foes hit last (fading), damage numbers that merge per spot on the ground and
+  one total for a skill that hits three or more, skill callouts in a lane with the caster's bust, a charge gem over
+  each hero, the boss bar on a plate in the HUD strip, a centred tray, and a beating Heart chip and red edge when the
+  Heart is low. Phones get a wave banner half the size that is gone within a second.
+- **The result screen** names an MVP (the squad slot that dealt the most damage, `b.dealt` in `battle/sim.js`) and shows
+  them full figure; the rewards roll up from nothing with a ticking counter and each star won stamps down with a jolt.
+- **Weapons** are shaped as if forged before they are drawn: a fine bevel and a broad swell from the blurred alpha, lit
+  from the upper left with a glint, grain, and crystal that burns lower and brighter at its rim (`paintMatch`).
+  On cards the pieces sit on a glow of their rarity's colour with a light outline and a streak across the metal.
 
 ## What Fantasica gave it (research: 5 gameplay videos, the Fantasica wiki, Gamezebo, Siliconera)
 - One fixed screen per battle, a visible road, monsters entering from rift tears and walking to what you defend.

@@ -34,13 +34,14 @@ export function render(root) {
   const all = !!state.all[state.type], has = (c) => s.cards[c.id]?.n > 0;
   const own = el('button', 'tab' + (all ? '' : ' on'), all ? 'All cards' : 'Owned'); own.onclick = () => { state.all[state.type] = !all; refresh(); };
   tabs.append(cls, own);
-  root.appendChild(tabs);
+  const bar = el('div', 'coll-bar'); bar.appendChild(tabs); root.appendChild(bar);
   const pool = POOLS[state.type].filter((c) => (state.cls === 'all' || !c.cls || c.cls === state.cls) && (all || has(c)));
   pool.sort((a, b) => has(b) - has(a) || b.rarity - a.rarity || (a.cls || '').localeCompare(b.cls || '') || a.name.localeCompare(b.name));
   const owned = POOLS[state.type].filter(has).length, total = POOLS[state.type].length;
-  root.insertAdjacentHTML('beforeend', `<div class="coll-head"><div class="coll-count"><b>${owned}</b> of ${total} ${state.type === 'trophy' ? 'trophies' : TYPES[state.type].toLowerCase() + ' cards'} collected
-    <span class="pbar"><i style="width:${(100 * owned / Math.max(1, total)).toFixed(1)}%"></i></span></div>
-    <div class="dim">${state.type === 'hero' ? 'Tap a hero to level, ascend and equip. Locked heroes come from Rift Summons and the story.' : state.type === 'trophy' ? 'Dropped by monsters in battles fought with a Rift Seal, and found in Bestiary packs.' : 'Essence refines gear (up to +5); spare copies salvage into essence.'}</div></div>`);
+  // the count rides the tab row; the hint goes under it (and away on short screens)
+  bar.insertAdjacentHTML('beforeend', `<div class="coll-count"><span><b>${owned}</b>/${total}<span class="cc-lbl"> ${state.type === 'trophy' ? 'trophies' : TYPES[state.type].toLowerCase() + ' cards'} collected</span></span>
+    <span class="pbar"><i style="width:${(100 * owned / Math.max(1, total)).toFixed(1)}%"></i></span></div>`);
+  root.insertAdjacentHTML('beforeend', `<div class="coll-hint dim">${state.type === 'hero' ? 'Tap a hero to level, ascend and equip. Locked heroes come from Rift Summons and the story.' : state.type === 'trophy' ? 'Dropped by monsters in battles fought with a Rift Seal, and found in Bestiary packs.' : 'Essence refines gear (up to +5); spare copies salvage into essence.'}</div>`);
   if (state.type === 'trophy') { const tb = trophyBonus(s), fam = Object.entries(tb).sort((a, b) => b[1] - a[1]); root.insertAdjacentHTML('beforeend', `<div class="trophy-sum">${fam.length ? fam.map(([a, v]) => `<span class="${v >= TROPHY_CAP ? 'maxed' : ''}">${escapeHtml(a)} +${+(v * 100).toFixed(1)}%</span>`).join('') : '<span class="dim">No trophies yet: each adds damage against its monster family, up to +25%.</span>'}</div>`); }
   const grid = el('div', 'cards big'), scale = bigScale();
   for (const c of pool.slice(0, 400)) {

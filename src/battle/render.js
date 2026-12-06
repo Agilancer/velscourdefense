@@ -73,16 +73,22 @@ export class BattleView {
     this.sky = null;
   }
   fit() {
-    const [x0, y0, x1, y1] = this.dress.bounds, portrait = D.H > D.W * 1.1;
-    const m = this.margins = portrait ? { top: 92, bottom: 128, left: 4, right: 4 } : D.H < 500 ? { top: 30, bottom: 40, left: 6, right: 6 } : { top: 44, bottom: 60, left: 10, right: 10 };
-    // the bounds keep 70px over the back row for the heroes standing there: they may overlap the HUD, the field may not
-    const W = D.W - m.left - m.right, H = D.H - m.top - m.bottom, fitW = W / (x1 - x0), fitH = H / (y1 - y0 - (portrait ? 0 : 56));
-    // the whole field on one screen, as large as it goes; upright phones show it a little larger than their width and pan
-    this.baseZoom = (portrait ? Math.min(fitW * 1.65, fitH) : Math.min(fitW, fitH)) * 0.985;
+    const [x0, y0, x1, y1] = this.dress.bounds, portrait = D.H > D.W * 1.1, map = this.b.map;
+    const m = this.margins = portrait ? { top: 92, bottom: 128, left: 4, right: 4 } : D.H < 500 ? { top: 40, bottom: 88, left: 6, right: 6 } : { top: 58, bottom: 148, left: 10, right: 10 };
+    const W = D.W - m.left - m.right, H = D.H - m.top - m.bottom, fitW = W / (x1 - x0), fitH = H / (y1 - y0);
+    // what must never sit under the HUD or the tray: every post with its hero, the Heart and the rift tears
+    let kx0 = Infinity, kx1 = -Infinity, ky0 = Infinity, ky1 = -Infinity;
+    const keep = (x, y, z, up, down) => { const px = isoX(x, y), py = isoY(x, y, z); kx0 = Math.min(kx0, px - 34); kx1 = Math.max(kx1, px + 34); ky0 = Math.min(ky0, py - up); ky1 = Math.max(ky1, py + down); };
+    for (const p of map.posts) keep(p.x + 0.5, p.y + 0.5, map.H(p.x, p.y), UNIT_H + 18, 16);
+    keep(map.heart[0] + 0.5, map.heart[1] + 0.5, map.H(map.heart[0], map.heart[1]), 84, 26);
+    for (const [sx, sy] of map.spawns) keep(sx + 0.5, sy + 0.5, map.H(sx, sy), 76, 22);
+    // landscape: the field as wide as the screen, the edges of the board free to run under the HUD, the things that
+    // matter inside the clear band between them; upright phones show the whole board across their width (pinch to zoom)
+    this.baseZoom = portrait ? Math.min(fitW, fitH) * 0.985 : Math.min(fitW * 1.02, H / (ky1 - ky0), (D.W - 12) / (kx1 - kx0));
     this.minZoom = Math.min(1, fitW * 0.97 / this.baseZoom);   // pinched all the way out, the whole field shows
     this.userZoom = Math.max(this.minZoom, this.userZoom ?? 1); this.panX ??= 0; this.panY ??= 0;
-    this.mcx = (x0 + x1) / 2; this.mcy = (y0 + y1) / 2; this.mw = x1 - x0; this.mh = y1 - y0;
-    this.ox = m.left + W / 2; this.oy = m.top + H / 2 + (portrait ? 0 : 16); this.vw = W; this.vh = H;
+    this.mcx = portrait ? (x0 + x1) / 2 : (kx0 + kx1) / 2; this.mcy = portrait ? (y0 + y1) / 2 : (ky0 + ky1) / 2; this.mw = x1 - x0; this.mh = y1 - y0;
+    this.ox = m.left + W / 2; this.oy = m.top + H / 2; this.vw = W; this.vh = H;
     this.applyView();
     this.sky = null;
   }
@@ -137,6 +143,7 @@ export class BattleView {
       if (s.kind === 'note' && Math.random() < 0.25) FX.spawn({ x: s.x, y: s.y, z: s.z, vz: 0.6, life: 0.5, size: 2, size1: 0, color: '#ff8ab0', add: true });
     }
     for (const m of this.b.monsters) {
+      if (m.barT > 0) m.barT -= dt;
       if (m.burnT > 0 && Math.random() < 0.4) FX.spawn({ x: m.x + rand(-0.2, 0.2), y: m.y + rand(-0.2, 0.2), z: m.z + rand(0.3, 1.2), vz: 1.6, life: 0.4, size: 3, size1: 0.5, color: '#ff7a2a', add: true });
       if (m.poison.length && Math.random() < 0.25) FX.spawn({ x: m.x + rand(-0.2, 0.2), y: m.y + rand(-0.2, 0.2), z: m.z + rand(0.5, 1.4), vz: 0.8, life: 0.6, size: 2, size1: 3, color: '#8ae04a', add: true });
     }
@@ -189,8 +196,12 @@ export class BattleView {
     FX.drawShots(ctx, b, t);
     FX.drawParticles(ctx);
     SF.drawTop(ctx);
-    // bars over everything
-    for (const m of b.monsters) this.drawBar(ctx, m);
+    // bars over everything: the big foes always, the rest only for a moment after they are hit, six at most
+    const hurt = [];
+    for (const m of b.monsters) if (m.boss || m.lt) this.drawBar(ctx, m, 1); else if (m.barT > 0 && m.hp < m.maxHp) hurt.push(m);
+    if (hurt.length > 6) hurt.sort((p, q) => q.barT - p.barT).length = 6;
+    for (const m of hurt) this.drawBar(ctx, m, Math.min(1, m.barT / 0.4));
+    ctx.globalAlpha = 1;
     if (this.sel) this.drawRange(ctx, this.sel.post, this.sel.def, '#9ad0ff');
     if (this.deployPreview) this.drawRange(ctx, this.deployPreview.post, this.deployPreview.def, '#ffd060');
     FX.drawTexts(ctx);
@@ -270,8 +281,8 @@ export class BattleView {
     if (m.slowT > 0 && m.slow > 0.05) { ctx.globalAlpha = 0.35; ctx.drawImage(FX.glow('#7ad8ff'), x - w * 0.5, y - h, w, h); ctx.globalAlpha = 1; }
     if (m.stun > 0) this.stars(ctx, x, y - h - 6, t);
   }
-  drawBar(ctx, m) {
-    if (m.hp >= m.maxHp && !m.boss && !m.lt) return;
+  drawBar(ctx, m, a = 1) {
+    ctx.globalAlpha = a;
     const h = this.mH(m), x = isoX(m.x, m.y), y = isoY(m.x, m.y, m.z) - h - (m.air ? 22 : 6), w = m.boss ? 60 : m.lt ? 44 : 26, f = clamp(m.hp / m.maxHp, 0, 1);
     ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(x - w / 2 - 1, y - 1, w + 2, m.boss ? 6 : 4);
     ctx.fillStyle = m.boss ? '#ff3020' : m.lt ? '#ff8a20' : m.elite ? '#ff5060' : '#e04030'; ctx.fillRect(x - w / 2, y, w * f, m.boss ? 4 : 2);

@@ -47,3 +47,55 @@
 .banner { left: 50%; right: auto; width: max-content; max-width: 86vw; white-space: nowrap; font-size: clamp(22px, 4.6vw, 56px); animation-name: bannerIn2; }
 @keyframes bannerIn2 { 0% { opacity: 0; transform: translateX(-50%) scale(1.12); letter-spacing: .2em; } 15% { opacity: 1; transform: translateX(-50%) scale(1); letter-spacing: .12em; }
   80% { opacity: 1; transform: translateX(-50%); } 100% { opacity: 0; transform: translateX(-50%) translateY(-20px); } }
+
+/* the boss bar on a solid plate; on a wide screen it sits in the top strip between the chips and the speed buttons */
+.bossbar { padding: 4px 18px 6px; border: solid transparent; border-width: 6px 14px; border-image: var(--k-button) 24 44 fill / 8px 16px / 1px stretch;
+  filter: drop-shadow(0 4px 8px rgba(0,0,0,.75)); z-index: 5; }
+.bossbar .nm { font-size: 13px; margin-bottom: 2px; }
+@media (min-width: 1300px) and (min-height: 700px) {
+  .bossbar { top: 4px; left: 620px; right: 270px; width: auto; max-width: 640px; margin: 0 auto; transform: none; }
+}
+
+/* phones: the wave banner half the size, higher up and gone within a second */
+@media (max-height: 500px) {
+  .banner { top: 24%; font-size: clamp(16px, 3vw, 26px); letter-spacing: .1em; animation-duration: 1.1s; animation-fill-mode: forwards; }
+}
+
+/* the result panel: the MVP's full figure slides in on the left, stars stamp down one by one */
+.result.has-mvp { position: relative; padding-left: 276px; min-height: 420px; }
+.result .mvp { position: absolute; left: 6px; bottom: 6px; width: 254px; text-align: center; animation: mvpIn .55s cubic-bezier(.2,1.25,.4,1) .15s both;
+  background: radial-gradient(ellipse 46% 40% at 50% 52%, var(--mvp-glow, rgba(110,160,255,.38)), transparent 72%); }
+.result .mvp canvas { display: block; margin: 0 auto 2px; filter: drop-shadow(0 8px 14px rgba(0,0,0,.85)) drop-shadow(0 0 20px rgba(110,160,255,.35)); }
+.result .mvp-tag { display: inline-block; padding: 1px 12px; font-family: 'Cinzel', serif; font-weight: 900; font-size: 13px; letter-spacing: .24em; color: #1a1200;
+  background: linear-gradient(#ffe9a0, #f0b040); border-radius: 2px; box-shadow: 0 0 14px rgba(255,190,60,.55); }
+.result .mvp-nm { font-family: 'Cinzel', serif; font-weight: 700; font-size: 16px; color: #e8f0ff; margin-top: 3px; text-shadow: 0 2px 0 #000; }
+.result .mvp-d { font-size: 12px; color: #9fb2d8; }
+@keyframes mvpIn { from { opacity: 0; transform: translateX(-90px); } to { opacity: 1; transform: none; } }
+.result .big-stars span { display: inline-block; }
+.result .big-stars .stamp { opacity: 0; animation: starStamp .34s cubic-bezier(.3,1.5,.5,1) forwards; }
+.result .big-stars .stamp.off { animation-name: starOff; }
+@keyframes starStamp { 0% { opacity: 0; transform: scale(2.9) rotate(-14deg); } 55% { opacity: 1; transform: scale(.88) rotate(2deg); } 100% { opacity: 1; transform: none; } }
+@keyframes starOff { from { opacity: 0; } to { opacity: 1; } }
+.modal.result.shake { animation: resShake .24s ease-out; }
+@keyframes resShake { 0%, 100% { transform: none; } 20% { transform: translate(-5px, 3px); } 45% { transform: translate(4px, -2px); } 70% { transform: translate(-2px, 1px); } }
+.result .loot b[data-n] { font-variant-numeric: tabular-nums; }
+@media (max-height: 520px) {
+  .result.has-mvp { padding-left: 142px; min-height: 0; }
+  .result .mvp { width: 134px; left: 2px; bottom: 4px; }
+  .result .mvp-nm { font-size: 12px; }
+  .result .mvp-tag { font-size: 11px; }
+}
+@media (max-width: 600px) and (min-height: 521px) {
+  .result.has-mvp { padding-left: 14px; }
+  .result .mvp { position: static; width: auto; margin: 0 auto 4px; }
+}
+@media (max-height: 520px) {
+  .result h1 { font-size: 30px; margin: 2px 0; }
+  .result .big-stars { font-size: 32px; }
+}
+
+/* upright phones: Valor gets the second HUD row with the speed buttons, wide enough to read */
+@media (orientation: portrait) and (max-width: 760px) {
+  .bh-valor { order: 10; flex: 1 1 130px; min-width: 130px; }
+  .bh-sp { order: 11; flex-basis: auto; flex: 0 0 auto; margin-left: auto; }
+}

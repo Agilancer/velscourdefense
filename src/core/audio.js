@@ -65,6 +65,8 @@ export function foley(kind, vol = 1, dur = 0.25) {
     s.buffer = noiseBuf; lp.type = 'bandpass'; lp.Q.value = 1.2; lp.frequency.setValueAtTime(300, now); lp.frequency.exponentialRampToValueAtTime(1800, now + dur * 0.6); lp.frequency.exponentialRampToValueAtTime(500, now + dur);
     e.gain.setValueAtTime(0, now); e.gain.linearRampToValueAtTime(0.5 * vol, now + dur * 0.4); e.gain.exponentialRampToValueAtTime(0.001, now + dur);
     s.connect(lp); lp.connect(e); e.connect(sfxBus); s.start(now, 0, dur + 0.05);
+  } else if (kind === 'tick') { // a counter rolling over
+    grain(now, 0.012, 5200, 8, 0.45); grain(now + 0.002, 0.03, 1800, 4, 0.12);
   } else if (kind === 'snap') {
     grain(now, 0.03, 2600, 1.5, 0.9); grain(now + 0.004, 0.08, 900, 1, 0.35);
   }

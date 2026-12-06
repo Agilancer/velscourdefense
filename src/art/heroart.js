@@ -245,17 +245,45 @@ export function heldCanvas(set, i, pi, el, kind = 'held') {
   return lru(heldCache, 256, key, c);
 }
 // The baked three.js pieces are cel-flat and loud beside the painted heroes: grade them into the painting. Colours lose a
-// third of their saturation (glowing crystal, mask code 4, a little more and dimmer), a key light falls from the upper left,
-// and the outer edge darkens into the hero like a painted contour.
-function paintMatch(d, w, h, mask) {
-  const a = (x, y) => x < 0 || y < 0 || x >= w || y >= h ? 0 : d[(y * w + x) * 4 + 3];
+// third of their saturation and the silhouette is shaped as if forged: a fine bevel round the edge and a broad swell across
+// wide faces (the slopes of the alpha blurred small and large, lit from the upper left), a glint where the bevel faces the
+// light, a key light across the piece, grain to break the flat fills, and a dark painted contour. Glowing crystal (mask
+// code 4) keeps its hue but burns lower, brighter at its rim than its core.
+const blurA = (A, w, h, R) => {   // a box blur by running sums, rows then columns
+  const T = new Float32Array(w * h), O = new Float32Array(w * h), k = 1 / (2 * R + 1);
+  for (let y = 0; y < h; y++) { let s = 0; const o = y * w; for (let x = -R; x < w + R; x++) { if (x + R < w && x + R >= 0) s += A[o + x + R]; if (x >= 0) T[o + x] = s * k; if (x - R >= 0) s -= A[o + x - R]; } }
+  for (let x = 0; x < w; x++) { let s = 0; for (let y = -R; y < h + R; y++) { if (y + R < h && y + R >= 0) s += T[(y + R) * w + x]; if (y >= 0) O[y * w + x] = s * k; if (y - R >= 0) s -= T[(y - R) * w + x]; } }
+  return O;
+};
+// In the plain finish (pi 0) metal is steel and leather/wood brown, whatever the bake's tint; a bow that is mostly
+// crystal becomes wood with the glow left on its rim (an enchanted bow, not a neon tube).
+const WOOD0 = [59, 38, 20], WOOD1 = [167, 123, 79];
+function paintMatch(d, w, h, mask, set = '', pi = 0) {
+  const n = w * h, A = new Float32Array(n);
+  let on = 0, lit4 = 0;
+  for (let i = 0; i < n; i++) { A[i] = d[i * 4 + 3] / 255; if (d[i * 4 + 3]) { on++; if (mask[i * 4 + 3] && Math.round(mask[i * 4] / 40) === 4) lit4++; } }
+  const woody = /bows/.test(set) && lit4 > on * 0.3;
+  const F = blurA(A, w, h, 3), W = blurA(A, w, h, Math.max(6, Math.round(Math.min(w, h) / 14)));
+  const at = (M, x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : M[y * w + x]);
+  const slope = (M, x, y, s) => Math.max(-1, Math.min(1, ((at(M, x - 1, y) - at(M, x + 1, y)) * -0.6 + (at(M, x, y - 1) - at(M, x, y + 1)) * -0.8) * s));
+  const a = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : d[(y * w + x) * 4 + 3]);
   for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) {
     if (!d[i + 3]) continue;
-    const glow = mask[i + 3] && Math.round(mask[i] / 40) === 4, r = d[i], g = d[i + 1], b = d[i + 2], l = r * 0.3 + g * 0.59 + b * 0.11;
-    const k = glow ? 0.4 : 0.34, lit = 1.1 - 0.34 * ((x / w) * 0.45 + (y / h) * 0.55);
-    const edge = a(x - 2, y) && a(x + 2, y) && a(x, y - 2) && a(x, y + 2) ? 1 : 0.62;
-    const f = (glow ? 0.82 + (lit - 0.76) * 0.6 : lit) * edge;   // crystal is lit like a solid, a little dimmer
-    d[i] = Math.min(255, (r + (l - r) * k) * f); d[i + 1] = Math.min(255, (g + (l - g) * k) * f); d[i + 2] = Math.min(255, (b + (l - b) * k) * f * 1.02);
+    const code = mask[i + 3] ? Math.round(mask[i] / 40) : 0, edge = a(x - 2, y) && a(x + 2, y) && a(x, y - 2) && a(x, y + 2) ? 1 : 0.62;
+    if (woody && code === 4 && edge === 1) {   // the bow's limb: wood graded by the bake's light
+      const t = Math.min(1, (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255 * 0.72 + 0.04);
+      for (let c = 0; c < 3; c++) d[i + c] = WOOD0[c] + (WOOD1[c] - WOOD0[c]) * t;
+    } else if (!pi && code === 3) {
+      const t = (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255;
+      for (let c = 0; c < 3; c++) d[i + c] = d[i + c] * 0.45 + (WOOD0[c] + (WOOD1[c] - WOOD0[c]) * t) * 0.55;
+    }
+    const glow = code === 4 && !(woody && edge === 1), r = d[i], g = d[i + 1], b = d[i + 2], l = r * 0.3 + g * 0.59 + b * 0.11;
+    const k = glow ? 0.08 : !pi && code === 1 ? 0.88 : 0.44, lit = 1.1 - 0.34 * ((x / w) * 0.45 + (y / h) * 0.55);
+    const fine = slope(F, x, y, 2.4), broad = slope(W, x, y, 9), core = W[y * w + x];
+    const grain = 1 + ((((x * 73856093) ^ (y * 19349663)) >>> 0) % 997 / 997 - 0.5) * 0.08;
+    const f = (glow ? 0.5 + (1 - core) * 0.45 + fine * 0.15 : lit * (1 + fine * 0.42 + broad * 0.3) * (1.04 - core * 0.1)) * edge * grain;
+    const sp = glow ? 0 : (Math.max(0, fine - 0.3) * 130 + Math.max(0, broad - 0.55) * 60) * edge;   // the glint on the lit bevel
+    d[i] = Math.min(255, (r + (l - r) * k) * f + sp); d[i + 1] = Math.min(255, (g + (l - g) * k) * f + sp); d[i + 2] = Math.min(255, (b + (l - b) * k) * f * 1.02 + sp);
   }
 }
 /** The same piece's 4x rendering, recoloured: { img, ox, oy } (where it lies from the pixel sprite's corner, art px), or null. */
@@ -268,7 +296,7 @@ export function heldCanvasHD(set, i, pi, el) {
   if (b) return b;
   const [x, y, w, h, ox, oy] = heldHD.sets[set][i], im = cellPixels(art, x, y, w, h), mask = cellPixels(mimg, x, y, w, h).data;
   recolorHeld(im.data, mask, w * h, pi, el, ART.held[set].designs[i][2]);
-  paintMatch(im.data, w, h, mask);
+  paintMatch(im.data, w, h, mask, set, pi);
   const c = makeCanvas(w, h); c.getContext('2d').putImageData(im, 0, 0);
   return lru(heldHDCache, 48, key, (b = { img: c, ox, oy }));
 }

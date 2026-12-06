@@ -160,8 +160,12 @@ h1, h2, h3, .cinzel { font-family: 'Cinzel', serif; letter-spacing: 0.04em; }
 .cardv.locked .lk-plate b { max-width: 100%; font-family: 'Cinzel', serif; font-size: clamp(10px, 6.6cqw, 15px); color: #8190b2; letter-spacing: .03em; line-height: 1.2;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 .cardv.locked .lk-plate small { font-size: clamp(9px, 5.2cqw, 12px); color: var(--rc); opacity: .6; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
-.coll-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; margin: 0 0 12px; }
-.coll-count { display: flex; align-items: center; gap: 10px; font-family: 'Cinzel', serif; font-size: 15px; color: var(--silver, #c9d8f2); white-space: nowrap; }
+/* the Cards header: tabs, then the collected count on the same row; the hint beneath */
+.coll-bar { display: flex; align-items: center; gap: 6px 16px; margin-bottom: 6px; }
+.coll-bar .tabs { flex: 0 1 auto; min-width: 0; margin: 0; }
+.coll-bar .coll-count { margin-left: auto; }
+.coll-hint { margin: 0 0 12px; }
+.coll-count { display: flex; align-items: center; gap: 10px; flex: none; font-family: 'Cinzel', serif; font-size: 15px; color: var(--silver, #c9d8f2); white-space: nowrap; }
 .coll-count b { font-size: 21px; color: #fff; }
 .coll-count .pbar { width: clamp(90px, 14vw, 200px); height: 10px; border: 1px solid #44587e; background: #060a16; border-radius: 5px; box-shadow: inset 0 1px 3px #000; overflow: hidden; }
 .coll-count .pbar i { display: block; height: 100%; min-width: 4px; background: linear-gradient(90deg, #2a4cff, #9ab8ff); box-shadow: 0 0 8px rgba(80,150,255,.7); }
@@ -378,6 +382,22 @@ h1, h2, h3, .cinzel { font-family: 'Cinzel', serif; letter-spacing: 0.04em; }
   .work small { display: none; }
   .tray { width: 100%; }
   .unit-panel { bottom: 128px; right: 6px; width: min(230px, 62vw); }
+}
+/* phones: the Cards tabs in one row that scrolls sideways, small; the hint only where there is height for it */
+@media (max-width: 760px), (max-height: 500px) {
+  .coll-bar { flex-wrap: wrap; gap: 4px 10px; }
+  .coll-bar .tabs { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 5px 6px 2px 0; margin-top: -5px; }
+  .coll-bar .tabs::-webkit-scrollbar { display: none; }
+  .coll-bar .tabs { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
+  .coll-bar .coll-count { margin-left: 0; }
+  .coll-bar .tab { flex: none; white-space: nowrap; font-size: 12px; padding: 1px 4px; border-width: 4px 10px; border-image-width: 7px 10px; }
+  .coll-count { font-size: 13px; gap: 8px; } .coll-count b { font-size: 17px; }
+}
+@media (max-height: 500px) {
+  .coll-bar { flex-wrap: nowrap; margin-bottom: 8px; }
+  .coll-bar .tabs { flex: 1 1 auto; }
+  .coll-count .cc-lbl, .coll-hint { display: none; }
+  .coll-count .pbar { width: 64px; }
 }
 /* the hero sheet on phones: the card beside the sheet held sideways, a card-sized card above it held upright */
 @media (max-height: 500px) { .hero-detail { grid-template-columns: minmax(150px, 210px) minmax(0, 1fr); } }
