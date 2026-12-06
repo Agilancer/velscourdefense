@@ -325,7 +325,7 @@ function shredder(color) {
 export async function openPack3D(pack, results, opts = {}) {
   await ensureThree();
   await document.fonts?.ready;
-  await Promise.all(results.map((r) => ensureCardArt(r.card).catch(() => {})));
+  await Promise.all(results.map((r) => ensureCardArt(r.card, true, r.entry).catch(() => {})));
   results = results.map((r, i) => [r, i]).sort((a, b) => a[0].card.rarity - b[0].card.rarity || a[1] - b[1]).map((a) => a[0]);   // the best pull comes out last
   setup();
   const V3 = THREE.Vector3;
@@ -633,7 +633,7 @@ export async function openPack3D(pack, results, opts = {}) {
 export async function inspectCard(card, entry, stats) {
   await ensureThree();
   await document.fonts?.ready;
-  await ensureCardArt(card).catch(() => {});
+  await ensureCardArt(card, true, entry).catch(() => {});
   setup();
   R.riftMat.uniforms.tint.value.set(RARITIES[card.rarity].color);
   const m = cardMesh(card, entry, stats);

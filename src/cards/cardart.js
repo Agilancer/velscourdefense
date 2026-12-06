@@ -17,7 +17,7 @@ let fontsIn = false, fontP = null;
 export const cardFontsReady = () => (fontsIn ? Promise.resolve() : (fontP ??= Promise.all(FONTS.map((f) => document.fonts?.load(f))).catch(() => {}).then(() => { fontsIn = true; })));
 cardFontsReady();
 /** Load what a card face shows; hd: the painted high-resolution hero, weapon, armor or helmet too (not for thumbnails). */
-export async function ensureCardArt(card, hd = true) {
+export async function ensureCardArt(card, hd = true, entry = null) {   // entry: a hero's save copy, whose look (gear) is painted too
   await cardFontsReady();
   if (card.type === 'relic') {
     if (!gems) { const [meta, img] = await Promise.all([loadAssetJSON('assets/sprites/replacements/atlas.json'), loadImage('assets/sprites/replacements/atlas.webp')]); gems = { meta, img }; }
@@ -27,7 +27,7 @@ export async function ensureCardArt(card, hd = true) {
   if (!heroArtReady(card.cls)) await loadHeroArt(card.cls);
   if (card.set) await loadHeldSet(card.set);
   if (!hd) return;
-  if (card.type === 'hero') await loadHeroHD(heroBaseLook(card.hero));
+  if (card.type === 'hero') await Promise.all([loadHeroHD(heroBaseLook(card.hero)), entry?.look && loadHeroHD(entry.look)]);
   else if (card.set) { await loadHeldHD(card.set, card.design); await loadHeldMask(card.set, card.design); }
   else if (card.type === 'armor') await loadGearHD('armor', card.cls, card.armor);
   else if (card.type === 'helm') await loadGearHD('helm', card.cls, card.helm);
@@ -227,12 +227,70 @@ function bookify(px, w, h, codes, fy) {
     px[i * 4] = 250 * t; px[i * 4 + 1] = 238 * t; px[i * 4 + 2] = 210 * t;
   }
 }
+/** Film grain: a fixed noise overlaid at 20% (one value a pixel, the same on every channel). d: RGBA in place. */
+function grain(d, w, h) {
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const o = (y * w + x) * 4;
+    if (!d[o + 3]) continue;
+    let n = Math.imul(x, 374761393) + Math.imul(y, 668265263) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); n ^= n >>> 16;
+    const g = 0.5 + (((n & 0xffff) + (n >>> 16 & 0xffff)) / 131070 - 0.5) * 0.7;   // two uniforms: a soft, mostly mid-grey grain
+    for (let c = 0; c < 3; c++) { const v = d[o + c] / 255, ov = v < 0.5 ? 2 * v * g : 1 - 2 * (1 - v) * (1 - g); d[o + c] = (v + (ov - v) * 0.2) * 255; }
+  }
+}
+/**
+ * The 2D material pass that makes a baked piece sit with the painted heroes rather than read as clip art: colour held to
+ * a painter's range (HSL saturation cut to 60% and at most 45%, steel only tinted, no pastels: a light colour may carry
+ * less; glowing parts keep up to 70%), black ink turned dark umber, and a bevel lit from the top left out of the blurred alpha (a fine edge plus a
+ * broad swell), worked out for the angle the piece is laid at (rot) so the light stays top left on the card. Grain is
+ * added here when the piece is drawn at about this size, else by enlarge(). Cached per piece and angle.
+ */
+const UMBER = [42, 26, 16], matCache = new Map();
+function material(A, rot, grainIt) {
+  const mk = `${A.key}|${A.mask}|${rot.toFixed(2)}|${grainIt ? 1 : 0}`;
+  let M = matCache.get(mk);
+  if (M) return M;
+  const w = A.c.width, h = A.c.height, N = w * h, id = A.c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h), px = id.data, codes = A.codes;
+  const blur = (src, r) => { // three box passes each way, near enough a gaussian of sigma ~r
+    let a = src, b = new Float32Array(N);
+    for (let p = 0; p < 3; p++) {
+      for (let y = 0; y < h; y++) { let s = 0; const row = y * w; for (let x = -r; x <= r; x++) s += a[row + Math.min(w - 1, Math.max(0, x))]; for (let x = 0; x < w; x++) { b[row + x] = s / (2 * r + 1); s += a[row + Math.min(w - 1, x + r + 1)] - a[row + Math.max(0, x - r)]; } }
+      const t = new Float32Array(N);
+      for (let x = 0; x < w; x++) { let s = 0; for (let y = -r; y <= r; y++) s += b[Math.min(h - 1, Math.max(0, y)) * w + x]; for (let y = 0; y < h; y++) { t[y * w + x] = s / (2 * r + 1); s += b[Math.min(h - 1, y + r + 1) * w + x] - b[Math.max(0, y - r) * w + x]; } }
+      a = t;
+    }
+    return a;
+  };
+  const al = new Float32Array(N);
+  for (let i = 0; i < N; i++) al[i] = px[i * 4 + 3] / 255;
+  const thick = Math.min(A.q1 - A.q0, A.p1 - A.p0), b1 = blur(al, 1), b2 = blur(al, Math.max(2, Math.min(6, Math.round(thick * 0.12))));
+  const gx = (X, Y, a) => a[Y * w + Math.min(w - 1, X + 1)] - a[Y * w + Math.max(0, X - 1)], gy = (X, Y, a) => a[Math.min(h - 1, Y + 1) * w + X] - a[Math.max(0, Y - 1) * w + X];
+  const lx = -0.6, ly = -0.8, cr = Math.cos(rot), sr = Math.sin(rot), px_ = cr * lx + sr * ly, py_ = -sr * lx + cr * ly;   // the light, in the piece's own frame
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x, o = i * 4;
+    if (px[o + 3] < 8) continue;
+    let r = px[o] / 255, g = px[o + 1] / 255, b = px[o + 2] / 255;
+    const code = codes ? codes[i] : 0, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, C = mx - mn, sat = C / Math.max(1e-3, 1 - Math.abs(2 * l - 1));
+    let cap = code === 4 ? 0.7 : code === 1 ? 0.1 : Math.min(0.45, sat * 0.6);   // the finishes' candy colours come down to earth
+    if (code !== 4 && l > 0.6) cap = Math.min(cap, 0.45 - (l - 0.6) * 0.9);
+    if (sat > cap) { const k = Math.max(0, cap) / sat; r = l + (r - l) * k; g = l + (g - l) * k; b = l + (b - l) * k; }
+    const L = r * 0.299 + g * 0.587 + b * 0.114;
+    if (L < 0.22) { const t = Math.min(1, (0.22 - L) / 0.1); r += (UMBER[0] / 255 - r) * t; g += (UMBER[1] / 255 - g) * t; b += (UMBER[2] / 255 - b) * t; }
+    const sh = Math.max(-0.6, Math.min(0.6, -(gx(x, y, b1) * px_ + gy(x, y, b1) * py_) * 1.0 - (gx(x, y, b2) * px_ + gy(x, y, b2) * py_) * 1.7));
+    if (sh > 0) { r += (1 - r) * sh * 0.7; g += (0.97 - g) * sh * 0.7; b += (0.9 - b) * sh * 0.7; } else { r *= 1 + sh * 0.85; g *= 1 + sh * 0.85; b *= 1 + sh * 0.8; }
+    px[o] = r * 255; px[o + 1] = g * 255; px[o + 2] = b * 255;
+  }
+  if (grainIt) grain(px, w, h);
+  const c = makeCanvas(w, h); c.getContext('2d').putImageData(id, 0, 0);
+  if (matCache.size >= 16) matCache.delete(matCache.keys().next().value);
+  matCache.set(mk, (M = { c, sil: A.sil, tints: A.tints }));
+  return M;
+}
 /**
  * A small piece enlarged f times for a card: colour by a Mitchell cubic (premultiplied, so the outline doesn't fringe),
  * a hard silhouette as a clean edge (its bilinear alpha steepened to ~1 px) rather than stair steps, then a light unsharp
  * mask (0.6 at 1 px). The canvas's own smoothing turns a 56 px buckler at 4x into a blur.
  */
-function enlarge(src, f) {
+function enlarge(src, f, grainIt = false) {
   const sw = src.width, sh = src.height, dw = Math.max(1, Math.round(sw * f)), dh = Math.max(1, Math.round(sh * f));
   const sp = src.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, sw, sh).data, a = new Float32Array(sw * sh * 4);
   for (let i = 0; i < sw * sh * 4; i += 4) { const k = sp[i + 3] / 255; a[i] = sp[i] * k; a[i + 1] = sp[i + 1] * k; a[i + 2] = sp[i + 2] * k; a[i + 3] = sp[i + 3]; }
@@ -282,6 +340,7 @@ function enlarge(src, f) {
     const o = i * 4;
     for (let c = 0; c < 3; c++) d[o + c] += (sp[best + c] - d[o + c]) * t;
   }
+  if (grainIt) grain(d, dw, dh);
   const c = makeCanvas(dw, dh); c.getContext('2d').putImageData(out, 0, 0);
   const sil = makeCanvas(dw, dh), sx = sil.getContext('2d');
   sx.drawImage(c, 0, 0); sx.globalCompositeOperation = 'source-in'; sx.fillStyle = '#fff'; sx.fillRect(0, 0, dw, dh);
@@ -348,7 +407,7 @@ function heldArt(card) {
     if (X < bx0) bx0 = X; if (X > bx1) bx1 = X; if (Y < by0) by0 = Y; if (Y > by1) by1 = Y;
   }
   if (bx1 < 0) return null;
-  const A = { key, c, sil, shine, mask: !!mi, tints: {}, src: b.img, ux, uy, mx, my, p0, p1, q0, q1, bx0, by0, bx1: bx1 + 1, by1: by1 + 1 };
+  const A = { key, c, sil, shine, codes, mask: !!mi, tints: {}, src: b.img, ux, uy, mx, my, p0, p1, q0, q1, bx0, by0, bx1: bx1 + 1, by1: by1 + 1 };
   if (heldArtCache.size > 64) heldArtCache.delete(heldArtCache.keys().next().value);
   heldArtCache.set(key, A);
   return A;
@@ -376,7 +435,7 @@ function drawArt(ctx, card, entry, X, Y, W, H) {
   ctx.imageSmoothingEnabled = false;
   if (card.type === 'hero') {   // a three-quarter portrait: ~1.6x the whole figure, the head near the top, cropped below
     const look = entry?.look || heroBaseLook(card.hero), img = heroCanvas(look, wantHD ? HDK : 3);
-    if (wantHD && img && !img.hdArt) loadHeroHD(look).catch(() => {});
+    if (wantHD && img && (!img.hdArt || img.stopgap)) loadHeroHD(look).catch(() => {});
     if (img) { const s = 1.6 * (H * 0.86) / (img.feet - img.headTop * 0.75), w = img.width * s, top = img.headTop - img.height * 0.045; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(img, X + W / 2 - w / 2, Y + H * 0.04 - top * s, w, img.height * s); }
   } else if (card.type === 'weapon' || card.type === 'offhand') {
     const rc = RARITIES[card.rarity]?.color || accent;
@@ -398,8 +457,9 @@ function drawArt(ctx, card, entry, X, Y, W, H) {
       const T = ctx.getTransform(), cs = T.a, place = (c2) => { c2.translate(X + W / 2, Y + H * 0.5); c2.rotate(rot); c2.scale(k, k); };
       // enlarged to the canvas's own pixels with a sharp kernel (and sharpened) instead of smeared up by drawImage
       const f = k * cs, big = f > 1.15, fk = big ? Math.round(f * 50) / 50 : 1;
-      let S = A;
-      if (big) { const bk = `${A.key}|${A.mask}@${fk}`; S = bigCache.get(bk); if (!S) { if (bigCache.size >= 6) bigCache.delete(bigCache.keys().next().value); bigCache.set(bk, (S = enlarge(A.c, fk))); } }
+      const M = material(A, rot, !big);
+      let S = M;
+      if (big) { const bk = `${A.key}|${A.mask}|${rot.toFixed(2)}@${fk}`; S = bigCache.get(bk); if (!S) { if (bigCache.size >= 6) bigCache.delete(bigCache.keys().next().value); bigCache.set(bk, (S = enlarge(M.c, fk, true))); } }
       const rim = (S.tints[rc] ??= (() => { const t = makeCanvas(S.sil.width, S.sil.height), x = t.getContext('2d'); x.drawImage(S.sil, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = mixHex(rc, '#ffffff', 0.6); x.fillRect(0, 0, t.width, t.height); return t; })());
       ctx.save(); place(ctx); ctx.scale(1 / fk, 1 / fk);
       const ax = -cx * fk, ay = -cy * fk, ro = 2.2 / k * fk;
