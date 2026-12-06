@@ -24,7 +24,7 @@ export function render(root) {
       <div class="hub-cta"><button class="btn cta" data-k="go"><span class="cta-main">${done ? 'Campaign' : `Battle · Stage ${n}`}</span><span class="cta-sub">${escapeHtml(done ? 'Replay any stage for more stars' : L.name)}</span></button></div></div>
     <div class="hub-side">
       <div class="panel next-card">
-        <div class="dim cinzel" style="font-size:12px">${done ? 'The campaign is won' : escapeHtml(actOf(n).name) + ' · ' + escapeHtml(R.name) + ' · Stage ' + n}</div>
+        <div class="dim cinzel nc-where">${done ? 'The campaign is won' : `<span class="nc-act">${escapeHtml(actOf(n).name)} · </span>${escapeHtml(R.name)} · Stage ${n}`}</div>
         <div class="stage-name">${escapeHtml(done ? 'Hold the Riftgate' : L.name)}</div>
         <div class="waves">${done ? 'Replay any stage for more stars' : `Waves ${L.wave0 + 1}-${L.wave0 + L.waves}`} · best wave ${s.stats.bestWave}</div>
         <button class="btn" data-k="map">Campaign map ▸</button>
@@ -34,12 +34,10 @@ export function render(root) {
         <div class="toggle"><span>Rift Seals <b data-k="seals"></b><br><small class="dim" data-k="sealnext"></small></span></div>
       </div>
       <div class="mini-rewards">
-        <button class="btn" data-k="modes">∞ Modes<small>endless &amp; challenges</small></button>
-        <button class="btn ${badges(s).works ? 'dot' : ''}" data-k="works">⚒ Works<small>permanent upgrades</small></button>
-      </div>
-      <div class="mini-rewards">
-        <button class="btn ${loginReady(s) ? 'dot' : ''}" data-k="login">🎁 Daily<small>${loginReady(s) ? LOGIN[s.daily.day % 7].label : 'claimed today'}</small></button>
-        <button class="btn ${hourlyReady(s).hours >= 1 ? 'dot' : ''}" data-k="hourly">⏳ Bounty<small data-k="hb"></small></button>
+        <button class="btn" data-k="modes">∞<span><b>Modes</b><small>endless &amp; challenges</small></span></button>
+        <button class="btn ${badges(s).works ? 'dot' : ''}" data-k="works">⚒<span><b>Works</b><small>permanent upgrades</small></span></button>
+        <button class="btn ${loginReady(s) ? 'dot' : ''}" data-k="login">🎁<span><b>Daily</b><small>${loginReady(s) ? LOGIN[s.daily.day % 7].label : 'claimed today'}</small></span></button>
+        <button class="btn ${hourlyReady(s).hours >= 1 ? 'dot' : ''}" data-k="hourly">⏳<span><b>Bounty</b><small data-k="hb"></small></span></button>
       </div>
     </div></div>`;
   lineUp(root, s);

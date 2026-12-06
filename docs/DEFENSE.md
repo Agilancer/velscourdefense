@@ -120,8 +120,8 @@ played at https://agilancer.github.io/velscourdefense/. Until December 2026 it l
   helmets; 64 relics (`data/relics2.js` adds 40); 690 monster trophies. Gear changes the hero's stats *and* looks.
 - **Card faces** (`cards/cardart.js`): a collectible-card-game layout; trophies show the painted monster on a red ground.
 - **Packs in 3D** (`cards/pack3d.js`): the foil booster torn open, cards rising and flipping one by one, a foil shader;
-  revealed cards are laid out in the grid that shows them biggest on the screen (2 x 3 on a phone held upright), and
-  the pack, the card being revealed and the inspector all scale to fit a narrow screen.
+  revealed cards are laid out in the grid that shows them biggest on the screen, and the pack, the card being revealed
+  and the inspector all scale to fit a short screen.
 - **The Summoning Altar** (`meta/gacha.js`): Rift Summons (heroes), Armory, Nocturne Forge, Reliquary, Bastion
   Booster, **Bestiary Booster** (4 trophies from monsters you have met) and a free Daily Rift Pack. Odds on every pack.
 - **Rewards** (`meta/rewards.js`): a 7-day login calendar (gold, shards, essence, Seals, packs, tickets), an hourly
@@ -131,10 +131,23 @@ played at https://agilancer.github.io/velscourdefense/. Until December 2026 it l
   every stage (`data/dialogs/part1-4.js`). Acts II-V have 264, at the start and end of every region and its key
   stages (`part5-12.js`). The bible is `docs/STORY.md`; the schedules are `docs/dialog_schedule.json` and
   `docs/dialog_schedule2.json`.
-- **Phones:** portrait and landscape both fit (`tests/iphone.js` checks every view at 390x844 and 844x390): safe-area
-  insets for notches, the battle HUD in two rows with the Bastion works over the tray when the phone is upright, the
-  topbar's title dropped below 480 px so the currencies fit.
-
+- **Landscape only.** The game is played sideways. Held upright (or in a window taller than it is wide), a
+  turn-your-device overlay (`#rotate` in `index.html`, `css/landscape.css`) covers everything; nothing is drawn, a
+  battle stops on its pause menu (`pauseBattle` in `ui/battle.js`) and story scenes stop auto-advancing, so turning
+  the phone back finds the game where it was. The manifest asks for landscape when the game is installed, and the
+  title screen's tap asks for full screen and a landscape lock (`landscape()` in `ui/title.js`; Android Chrome grants
+  both, iOS Safari neither, so the overlay is what holds an iPhone; Settings has a Full screen switch).
+- **The title screen** (`ui/title.js`): the logo over the turning Riftgate, the squad's first four standing guard on
+  either side (the leaders large in front, the next two a step behind in shadow), motes rising, and one tap to begin.
+  That tap is the gesture the browser needs before it plays sound or goes full screen.
+- **Phones held sideways** (`css/landscape.css`, every screen under 500 px tall): the navigation is a rail of
+  medallions down the left instead of a bar along the bottom (a sideways phone is short, not narrow), the top bar is
+  40 px, the Bastion's call to battle gets the whole stage, the campaign puts its acts and regions in a column beside
+  five stages across, the Altar's packs slide sideways with each pack's button always in sight, the Works are two-line
+  rows, the briefing keeps Begin on screen, a card's details fit with their buttons, and the battle's three speed
+  buttons become one that cycles below 760 px. `tests/iphone.js` checks every view at the sizes of an iPhone SE
+  (667x375), an iPhone 14 (844x390), a Pro Max (932x430), an Android phone (800x360) and Safari with its bars
+  (750x340), and the upright overlay and pause.
 ## Modes (side battles for currency and pulls)
 `meta/modes.js`, the **Modes** tab (`ui/modes.js`). Every mode is made at the strength of your campaign frontier
 (its `tier` x the frontier stage), on the battlefield of a stage just behind that strength (a different one each
@@ -231,16 +244,17 @@ node tests/diag_stage.mjs 289      # a maxed squad against a weak horde: a stage
 node tests/defense.js [mobile]     # browser: menus, stages of all five acts, three modes, wheel zoom, 3D packs, inspector
 node tests/packtear.js [mobile]    # browser: a pack torn by hand (let go, regrab, rip), tap only, Reveal all; fps while tearing
 node tests/spellfx.js [stage] [mobile]   # browser: one hero of every class, each skill forced and photographed, fps with all firing
-node tests/iphone.js               # browser: every view fits an iPhone in portrait and landscape (touch)
+node tests/iphone.js [se|iphone|promax|android|safari|upright]   # browser: every view fits phones held sideways; upright is covered and pauses
 node tests/maps.mjs                # every stage's map: routes from each rift to the Heart, spare posts by the road (no browser)
-node tests/perf.js [stages] [portrait|landscape] [throttle]   # browser: frame cost of a battle on a slowed phone + CPU profile
+node tests/perf.js [stages] [landscape|promax] [throttle]   # browser: frame cost of a battle on a slowed phone + CPU profile
 ```
 Serve the repo root first (`python -m http.server 8317`; the browser tests take `BASE_URL`, default
 http://localhost:8317, and need Playwright on `NODE_PATH`). Screenshots go to `tests/out/` (git-ignored).
 
 ## Not done / worth knowing
 - Monsters have one pose each (as in the main game); walking is a bob and squash. Heroes too.
-- Real phones and Safari/iOS were not tried (Chromium with an iPhone viewport and touch); three.js loads only for the
-  pack and inspector screens.
+- Real phones and Safari/iOS were not tried (Chromium with iPhone viewports and touch); three.js loads only for the
+  pack and inspector screens. iOS Safari cannot lock the orientation or go full screen from a page: there the overlay
+  is the lock, and "Add to Home Screen" gives the full-screen, landscape install.
 - The difficulty was fitted to auto-play and checked with one Commander per profile; human players who place worse
   lean on Resolve, replays, the Modes or AUTO, and luckier or unluckier pulls move the dates by a few weeks.

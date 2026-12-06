@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="css/skin.css">
 <link rel="stylesheet" href="css/packs.css">
 <link rel="stylesheet" href="css/battlehud.css">
+<link rel="stylesheet" href="css/landscape.css">
 <!-- three.js for the 3D card packs (vendor/three/) -->
 <script type="importmap">{ "imports": {
   "three": "./vendor/three/three.module.min.js"
@@ -27,6 +28,13 @@
 <div id="ui"></div>
 <div id="pack3d" class="hidden"></div>
 <div id="toasts"></div>
+<!-- the game is played in landscape: held upright, this covers everything until the device is turned -->
+<div id="rotate" role="alert"><div class="rot-in">
+  <div class="rot-logo"><img src="assets/ui/logo.webp" alt="VELSCOUR"><span>DEFENSE</span></div>
+  <div class="rot-phone" aria-hidden="true"><i></i><b></b></div>
+  <div class="rot-t"><span class="on-touch">Turn your device sideways</span><span class="on-desk">Make the window wider</span></div>
+  <div class="rot-s">VELSCOUR DEFENSE is played in landscape</div>
+</div></div>
 <div id="loading"><div class="ld-logo"><img src="assets/ui/logo.webp" alt="VELSCOUR"><span>DEFENSE</span></div><div class="ld-bar"><i></i></div><div class="ld-text">Opening the Riftgate…</div></div>
 <script type="module" src="src/main.js"></script>
 </body>

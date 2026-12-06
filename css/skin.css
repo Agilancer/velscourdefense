@@ -191,13 +191,6 @@ img.ki { width: 26px; height: 26px; object-fit: contain; filter: drop-shadow(0 2
   .dlg .box { border-width: 12px; border-image-width: 24px; }
 }
 
-/* narrow phones held upright: five currencies and the settings seal must share 390px */
-@media (max-width: 480px) {
-  .topbar { gap: 3px; justify-content: space-between; padding-left: max(6px, env(safe-area-inset-left)); padding-right: max(6px, env(safe-area-inset-right)); }
-  .topbar .cur { padding: 0 3px 0 0; gap: 2px; border-width: 3px 6px 3px 5px; border-image-width: 5px 8px; font-size: 12px; min-width: 0; }
-  .topbar .cur img.cg { width: 18px; height: 18px; margin: 0 1px 0 -1px; }
-  .topbar .btn.ghost[data-k=settings] { width: 30px; height: 30px; flex: none; }
-}
 
 /* pack opening: the swipe hint that runs along the seam until the Commander grabs it */
 #pack3d .p3-swipe { position: absolute; height: 6px; pointer-events: none; border-radius: 3px; background: linear-gradient(90deg, transparent, #e2ecff 45%, #fff 50%, #e2ecff 55%, transparent) no-repeat;

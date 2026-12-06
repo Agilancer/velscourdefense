@@ -118,17 +118,19 @@ function buildHud() {
     <div class="bh-box bh-heart" data-k="heart"></div>
     <div class="bh-box bh-valor"><div class="lbl"><span>VALOR</span><b data-k="valor"></b></div><div class="bar"><i data-k="vbar"></i></div></div>
     <div class="bh-box" data-k="foes" title="Monsters left"></div>
-    <div class="bh-sp"><button class="bh-btn" data-sp="1">1×</button><button class="bh-btn" data-sp="2">2×</button><button class="bh-btn" data-sp="3">3×</button>
+    <div class="bh-sp"><button class="bh-btn bh-cyc" data-k="spd"></button><button class="bh-btn" data-sp="1">1×</button><button class="bh-btn" data-sp="2">2×</button><button class="bh-btn" data-sp="3">3×</button>
       <button class="bh-btn auto" data-k="auto">AUTO</button><button class="bh-btn" data-k="pause">❚❚</button></div>`;
   ui.appendChild(top);
-  top.querySelectorAll('[data-sp]').forEach((x) => x.onclick = () => { ctl.speed = +x.dataset.sp; D.save.settings.speed = ctl.speed; save(); updateHud(true); });
+  const setSpeed = (v) => { ctl.speed = v; D.save.settings.speed = ctl.speed; save(); updateHud(true); };
+  top.querySelectorAll('[data-sp]').forEach((x) => x.onclick = () => setSpeed(+x.dataset.sp));
+  top.querySelector('[data-k=spd]').onclick = () => setSpeed(ctl.speed % 3 + 1);
   top.querySelector('[data-k=auto]').onclick = () => { ctl.auto = !ctl.auto; D.save.settings.autoBattle = ctl.auto; save(); toast(ctl.auto ? 'Auto-battle: deploying, empowering and building on its own' : 'Auto-battle off'); updateHud(true); };
   top.querySelector('[data-k=pause]').onclick = pauseMenu;
   const boss = el('div', 'bossbar hidden'); boss.innerHTML = '<div class="nm"></div><div class="bar"><i></i></div>'; ui.appendChild(boss);
   const call = el('button', 'btn blue callwave hidden', 'Call next wave'); call.onclick = () => { const v = b.callWave(); if (v) toast(`+${v} Valor for calling the wave early`); }; ui.appendChild(call);
   const bot = el('div', 'bhud-bot');
   const works = el('div', 'works');
-  for (const [k, w] of Object.entries(BASTION)) { const x = el('button', 'work'); x.dataset.w = k; x.onclick = () => { if (b.buyBastion(k)) { toast(`${w.name} raised`); sfx('firebuff', 0.6); } else sfx('sword_blocked', 0.3); updateHud(true); }; works.appendChild(x); }
+  for (const [k, w] of Object.entries(BASTION)) { const x = el('button', 'work'); x.dataset.w = k; x.title = w.text; x.onclick = () => { if (b.buyBastion(k)) { toast(`${w.name} raised`); sfx('firebuff', 0.6); } else sfx('sword_blocked', 0.3); updateHud(true); }; works.appendChild(x); }
   bot.appendChild(works);
   const tray = el('div', 'tray');
   b.squad.forEach((d, i) => {
@@ -243,6 +245,7 @@ function updateHud(force) {
   q('vbar').style.width = (b.valor / b.valorCap * 100).toFixed(1) + '%';
   q('foes').textContent = `☠ ${b.monsters.length + b.queue.length} · ${b.kills} slain`;
   hud.top.querySelectorAll('[data-sp]').forEach((x) => x.classList.toggle('on', +x.dataset.sp === ctl.speed));
+  const cyc = q('spd'); if (cyc.textContent !== ctl.speed + '×') { cyc.textContent = ctl.speed + '×'; cyc.classList.toggle('on', ctl.speed > 1); }
   q('auto').classList.toggle('on', ctl.auto);
   const boss = b.monsters.find((m) => m.boss || m.lt);
   hud.boss.classList.toggle('hidden', !boss);
@@ -285,6 +288,8 @@ function updateHud(force) {
   } else P.classList.add('hidden');
 }
 
+/** Stop the battle on its pause menu (the phone was turned upright); nothing if there is no battle or it is paused. */
+export function pauseBattle() { if (ctl && !ctl.paused && !ctl.done && document.querySelector('.bhud-top')) pauseMenu(); }
 function pauseMenu() {
   ctl.paused = true;
   const endless = ctl.mode?.kind === 'endless';

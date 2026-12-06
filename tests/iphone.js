@@ -1,15 +1,19 @@
-// VELSCOUR DEFENSE on an iPhone-sized screen, portrait (390x844) and landscape (844x390), touch: every menu, a briefing,
-// the hero sheet, a gear card, trophies, the Modes, a battle (pinch zoom), a result, a 3D pack and the card inspector.
+// VELSCOUR DEFENSE on phones held sideways (it is played in landscape only), touch: the title screen, every menu, a
+// briefing, the hero sheet, a gear card, trophies, the Modes, a battle (pinch zoom), a result, a 3D pack and the card
+// inspector, at the sizes of an iPhone SE, an iPhone 14, an iPhone Pro Max, an Android phone and Safari with its bars.
 // Each view is checked for anything wider or taller than the screen that can't be scrolled to; shots in tests/out/.
+// 'upright' holds a phone upright: the turn-your-device overlay must cover everything, and a battle must stop on its
+// pause menu and still be there when the phone is turned back.
 // Serve the repo root first (python -m http.server 8317), then:
-//   NODE_PATH=<global node_modules> node tests/iphone.js [portrait|landscape]
+//   NODE_PATH=<global node_modules> node tests/iphone.js [se|iphone|promax|android|safari|upright ...]
 const path = require('path'), fs = require('fs');
 const { chromium } = require('playwright');
 const BASE = process.env.BASE_URL || 'http://localhost:8317';
 const OUT = path.join(__dirname, 'out');
 fs.mkdirSync(OUT, { recursive: true });
 const want = process.argv.slice(2);
-const ORIENT = { portrait: { width: 390, height: 844 }, landscape: { width: 844, height: 390 } };
+const SIZES = { se: { width: 667, height: 375 }, iphone: { width: 844, height: 390 }, promax: { width: 932, height: 430 }, android: { width: 800, height: 360 }, safari: { width: 750, height: 340 } };
+const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
 
 // anything off-screen in a container that doesn't scroll is a layout bug
 const overflow = () => {
@@ -32,13 +36,19 @@ const overflow = () => {
 (async () => {
   const browser = await chromium.launch({ args: (process.env.CHROMIUM_ARGS || '').split(' ').filter(Boolean) });
   let problems = 0;
-  for (const [name, vp] of Object.entries(ORIENT)) {
-    if (want.length && !want.includes(name)) continue;
-    const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 3, isMobile: true, hasTouch: true,
-      userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1' });
+  const boot = async (vp) => {
+    const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 3, isMobile: true, hasTouch: true, userAgent: UA });
     const page = await ctx.newPage(), errors = [];
     page.on('pageerror', (e) => errors.push('[pageerror] ' + e.message));
     page.on('console', (m) => { if (m.type() === 'error') errors.push('[console] ' + m.text()); });
+    await page.addInitScript(() => { try { localStorage.removeItem('velscour_defense_v1'); } catch { /* */ } });
+    await page.goto(BASE + '/index.html');
+    await page.waitForFunction(() => window.VDEF && !document.getElementById('loading'), null, { timeout: 30000 });
+    return { ctx, page, errors };
+  };
+  for (const [name, vp] of Object.entries(SIZES)) {
+    if (want.length && !want.includes(name)) continue;
+    const { ctx, page, errors } = await boot(vp);
     const shot = (n) => page.screenshot({ path: path.join(OUT, `iphone_${name}_${n}.png`) });
     const check = async (n, wait = 700) => {
       await page.waitForTimeout(wait); await shot(n);
@@ -46,9 +56,8 @@ const overflow = () => {
       console.log(bad.length ? 'FIT ' : 'ok  ', name, n, bad.length ? '\n       ' + bad.join('\n       ') : '');
       problems += bad.length ? 1 : 0;
     };
-    await page.addInitScript(() => { try { localStorage.removeItem('velscour_defense_v1'); } catch { /* */ } });
-    await page.goto(BASE + '/index.html');
-    await page.waitForFunction(() => window.VDEF && !document.getElementById('loading'), null, { timeout: 30000 });
+    await check('title', 1600);
+    await page.click('.ts-start'); await page.waitForSelector('.hub', { timeout: 5000 });
     // a Commander some weeks in: stage 60, gold and shards, a few packs of cards
     await page.evaluate(async () => {
       const { D } = window.VDEF, g = await import('/src/meta/gacha.js');
@@ -69,6 +78,9 @@ const overflow = () => {
     await page.click('.cards .cardv'); await check('gear_card', 1200);
     await page.evaluate(() => document.querySelector('.modal-bg')?.remove());
     await page.evaluate(async () => { const c = await import('/src/ui/campaign.js'); window.VDEF.show('campaign'); await c.brief(50); }); await check('briefing', 1400);
+    // the briefing's Begin is on screen without scrolling
+    const go = await page.evaluate(() => { const r = document.querySelector('.modal [data-k=go]').getBoundingClientRect(); return r.bottom <= innerHeight && r.right <= innerWidth; });
+    if (!go) { console.log('FAIL', name, 'briefing: Begin is off screen'); problems++; }
     await page.evaluate(() => document.querySelector('.modal-bg')?.remove());
     // a battle: the HUD, a pinch, the pause menu, the result
     await page.evaluate(async () => { window.VDEF.D.save.settings.autoBattle = true; const b = await import('/src/ui/battle.js'); b.playMode('siege'); });
@@ -98,6 +110,36 @@ const overflow = () => {
     await page.waitForSelector('#pack3d canvas', { timeout: 30000 }); await check('inspect', 2200);
     await page.click('#pack3d [data-k=close]');
     console.log(errors.length ? errors.slice(0, 10).join('\n') : `${name}: no errors`);
+    problems += errors.length;
+    await ctx.close();
+  }
+  if (!want.length || want.includes('upright')) {
+    // held upright: the overlay covers everything; turned sideways it goes; a battle turned upright stops on its pause menu
+    const { ctx, page, errors } = await boot({ width: 390, height: 844 });
+    const covered = () => page.evaluate(() => { const r = document.getElementById('rotate'), b = r.getBoundingClientRect(), s = getComputedStyle(r);
+      return s.display !== 'none' && b.left <= 0 && b.top <= 0 && b.right >= innerWidth && b.bottom >= innerHeight && document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest('#rotate') !== null; });
+    const say = (ok, what) => { console.log(ok ? 'ok  ' : 'FAIL', 'upright', what); if (!ok) problems++; };
+    await page.waitForTimeout(800); await page.screenshot({ path: path.join(OUT, 'iphone_upright.png') });
+    say(await covered(), 'the turn-your-device overlay covers the title');
+    await page.setViewportSize(SIZES.iphone); await page.waitForTimeout(600);
+    say(!(await covered()), 'turned sideways, the overlay is gone');
+    await page.click('.ts-start'); await page.waitForSelector('.hub', { timeout: 5000 });
+    // the tap asked for full screen (a phone's browser grants it): leave it, or the window can't be turned again here
+    say(await page.evaluate(() => !!document.fullscreenElement), 'the title tap went full screen');
+    await page.evaluate(() => document.exitFullscreen()); await page.waitForTimeout(300);
+    await page.evaluate(async () => { Object.assign(window.VDEF.D.save, { frontier: 60 }); const b = await import('/src/ui/battle.js'); b.playMode('siege'); });
+    await page.waitForSelector('.bhud-top', { timeout: 30000 }); await page.waitForTimeout(1500);
+    const t0 = await page.evaluate(() => window.VDEF.ctl().b.t);
+    await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(1500);
+    say(await covered(), 'mid-battle, upright: the overlay covers the battle');
+    const st = await page.evaluate(() => ({ paused: window.VDEF.ctl().paused, menu: !!document.querySelector('.modal h2'), t: window.VDEF.ctl().b.t }));
+    say(st.paused && st.menu, 'the battle stopped on its pause menu');
+    await page.waitForTimeout(1000);
+    say((await page.evaluate(() => window.VDEF.ctl().b.t)) === st.t, `no battle time passes while upright (${t0.toFixed(1)}s before)`);
+    await page.setViewportSize(SIZES.iphone); await page.waitForTimeout(600);
+    say(await page.evaluate(() => window.VDEF.ctl().paused && !!document.querySelector('.modal h2')), 'turned back, the pause menu waits');
+    await page.screenshot({ path: path.join(OUT, 'iphone_upright_back.png') });
+    console.log(errors.length ? errors.slice(0, 10).join('\n') : 'upright: no errors');
     problems += errors.length;
     await ctx.close();
   }
