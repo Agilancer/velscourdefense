@@ -72,11 +72,11 @@ const ROWS = [
   ['gunner', 2, 'dot', 'Dot Sparkwick', 'Powder Monkey', T('Light Load', 'Costs 3 less Valor.', { cost: -3 }), 'Flint\'s youngest crewmate, rescued from the Rusted Dredge. She loads faster than he does. Do not tell him.'],
   ['gunner', 3, 'cogsworth', 'Marshal Cogsworth Hale', 'Inventor of the Clockwork Volley', T('Calibrated', '20% chance to crit for double damage.', { crit: 0.2 }), 'He measures twice and shoots eleven times.'],
   ['gunner', 4, 'flint', null, null, T('Powder and Brass', 'Every 8th shot is a bomb: 200% damage in 1 tile.', { bombEvery: 8 }), '"Magic? Bah. Magic doesn\'t come with a warranty."'],
-  ['monk', 2, 'tobin', 'Brother Tobin Ashfoot', 'Novice of the Cinder Steps', T('Hard Palms', '+15% attack speed.', { rateP: 0.15 }), 'He climbed the monastery\'s nine thousand cinder steps on his knuckles. Then he climbed back down to fetch his sandals.'],
+  ['monk', 2, 'ashfoot', 'Brother Tobin Ashfoot', 'Novice of the Cinder Steps', T('Hard Palms', '+15% attack speed.', { rateP: 0.15 }), 'He climbed the monastery\'s nine thousand cinder steps on his knuckles. Then he climbed back down to fetch his sandals.'],
   ['monk', 3, 'meilin', 'Sister Mei-Lin Quietwater', 'The Still Pool', T('Flowing Strike', 'Hundred Palms lasts 1s longer and hits 20% harder.', { skillLong: 1, skillPower: 0.2 }), '"Water does not fight the stone. It simply outlasts it. I am faster than water."'],
   ['monk', 4, 'orsolya', 'Master Orsolya Thunderfist', 'Abbess of the Storm Monastery', T('Thunder Palm', '+25% attack, and never stunned.', { atkP: 0.25, steadfast: 1 }), 'Her monastery stands on a peak that lightning hits nine times a day. She considers it sparring.'],
   ['monk', 5, 'ankhar', 'Grandmaster Ankhar the Unbowed', 'Who Walked Through the Rift', T('Unbroken Chain', 'Every blow strikes twice; +20% attack.', { multihit: 1, atkP: 0.2 }), 'He walked into the first rift to see what was on the other side. He walked out with an answer and has not shared it.'],
-  ['rogue', 2, 'pip', 'Pip Lightfingers', 'Cutpurse of Herrington', T('Quick Hands', 'Costs 3 less Valor.', { cost: -3 }), 'She stole Halvard\'s spoon during his vow of silence. He has not said a word about it, which is the problem.'],
+  ['rogue', 2, 'lightfingers', 'Pip Lightfingers', 'Cutpurse of Herrington', T('Quick Hands', 'Costs 3 less Valor.', { cost: -3 }), 'She stole Halvard\'s spoon during his vow of silence. He has not said a word about it, which is the problem.'],
   ['rogue', 3, 'vesper', 'Vesper Nightshade', 'The Velvet Knife', T('Envenomed Edge', 'Bleeds cut 40% deeper.', { bleedP: 0.4 }), 'She brews her own poisons and names them after old lovers. The shelf is long.'],
   ['rogue', 4, 'corvina', 'Corvina Blackthorn', 'Mistress of the Thieves\' Guild', T('Twist the Knife', '25% chance to strike for double; +15% attack.', { crit: 0.25, atkP: 0.15 }), '"Everything has a price, Commander. Velscour\'s horde simply has not paid it yet."'],
   ['rogue', 5, 'shade', 'The Nameless Shade', 'Who Stole a Day from Velscour', T('Thousand Knives', 'Fan of Knives hits 50% harder and is thrown twice.', { skillPower: 0.5, skillTwice: 1 }), 'Somewhere in Velscour\'s calendar there is a Tuesday missing. The Shade will not say where it went.'],
@@ -98,7 +98,7 @@ export const HERO_BY_ID = Object.fromEntries(HEROES.map((h) => [h.id, h]));
 /** The heroes the Commander starts with, and the Sixteen who join as the story reaches them (stage -> hero). */
 export const STARTERS = ['corwin', 'wren', 'ismene', 'brakka'];
 export const RECRUITS = { 2: 'flint', 3: 'selene', 4: 'mortimer', 6: 'gloop', 8: 'maudlin', 10: 'jasper', 12: 'kestrel', 14: 'nkemi',
-  16: 'cassius', 18: 'halvard', 22: 'ysolde', 26: 'varric' };
+  16: 'cassius', 18: 'halvard', 22: 'ysolde', 26: 'varric', 301: 'sable', 321: 'kaede', 331: 'ilo' };
 
 const BANDS = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'];
 const looks = new Map();

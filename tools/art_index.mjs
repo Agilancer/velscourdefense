@@ -39,9 +39,13 @@ const martialIndex = JSON.parse(readFileSync(new URL('assets/sprites/gear/helmet
 const helmRow = (d) => [d.id, d.rarity, d.set, d.skip || [], d.titles || {}];
 
 const SHEETS = /^(set1|set2|set3|depths_edge)\//;
-const monsters = BESTIARY.filter((a) => enemies[a.sheet] && SHEETS.test(a.sheet) && !a.airPirate)
+// Act VI's own horde (x6: never marches before stage 301): City State Phobos' wards, castle, knights and creatures,
+// the Dungeon Horrors and the Hulking Castle Knights (VELSCOUR's docs/PHOBOS.md); not its townsfolk or Velscour's forms
+const X6 = /^(phobos\/(ward|wardboss|castle|cboss|creatures|knights)_\d|dungeon_horrors\/|hulking_knights\/)/;
+const monsters = BESTIARY.filter((a) => enemies[a.sheet] && (SHEETS.test(a.sheet) || X6.test(a.sheet)) && !a.airPirate)
   .map((a) => {
     const o = { id: a.id, sheet: a.sheet, i: a.i, arch: a.arch, name: a.name, h: a.h };
+    if (X6.test(a.sheet)) o.x6 = 1;
     for (const k of ['el', 'boss', 'lone', 'fly', 'undead', 'demon', 'gore']) if (a[k] !== undefined && a[k] !== false) o[k] = a[k];
     return o;
   });

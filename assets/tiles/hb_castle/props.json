@@ -1,0 +1,65 @@
+{
+"note": "hollowbound Castle Velscour pieces by tools/import_worlds.py. Do not edit.",
+"props": [
+{
+"name": "candelabrum",
+"x": 0,
+"y": 0,
+"w": 60,
+"h": 95,
+"ox": -30,
+"oy": -93,
+"k": 0.5
+},
+{
+"name": "throne",
+"x": 62,
+"y": 0,
+"w": 104,
+"h": 122,
+"ox": -52,
+"oy": -119,
+"k": 0.5
+},
+{
+"name": "gothic_arch",
+"x": 168,
+"y": 0,
+"w": 140,
+"h": 166,
+"ox": -70,
+"oy": -162,
+"k": 0.5
+},
+{
+"name": "buttress",
+"x": 310,
+"y": 0,
+"w": 108,
+"h": 158,
+"ox": -54,
+"oy": -155,
+"k": 0.5
+},
+{
+"name": "tower",
+"x": 420,
+"y": 0,
+"w": 128,
+"h": 201,
+"ox": -64,
+"oy": -196,
+"k": 0.5
+},
+{
+"name": "balustrade",
+"x": 550,
+"y": 0,
+"w": 152,
+"h": 115,
+"ox": -76,
+"oy": -113,
+"k": 0.5
+}
+]
+}

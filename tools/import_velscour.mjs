@@ -52,6 +52,8 @@ for (const T of Object.values(THEMES)) {
   else if (T.sand) for (const f of ['pack.json', 'floor.webp', 'scatter.webp', 'tree.webp']) want('assets/tiles/sea_of_sand/' + f);
   else {
     for (const f of ['pack.json', 'floors.webp', 'scatter.webp']) want(`assets/tiles/${T.pack}/${f}`);
+    for (const e of T.packs || []) for (const f of ['pack.json', 'floors.webp']) want(`assets/tiles/${e}/${f}`);
+    if (T.scatter) for (const f of ['pack.json', 'scatter.webp']) want(`assets/tiles/${T.scatter}/${f}`);
     if (T.trees) for (const f of ['trees.json', 'trees.webp']) want(`assets/tiles/${T.pack}/${f}`);
   }
 }

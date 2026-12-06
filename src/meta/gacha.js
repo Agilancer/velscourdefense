@@ -6,7 +6,7 @@ import { monstersUpTo } from '../data/waves.js';
 import { ownedHeroes } from './power.js';
 
 export const PACKS = [
-  { id: 'heroes', name: 'Rift Summons', sub: 'Named heroes of the Sixteen classes', price: 120, ten: 1080, count: 1, kind: 'hero', color: '#3a6cff', art: 'paladin',
+  { id: 'heroes', name: 'Rift Summons', sub: 'Named heroes of all nineteen classes', price: 120, ten: 1080, count: 1, kind: 'hero', color: '#3a6cff', art: 'paladin',
     odds: [0, 0, 72, 22, 5, 1], pity: 50, text: '1 hero. Ten at once: an Epic or better guaranteed. Every 50 summons without a Legendary brings one.' },
   { id: 'armory', name: 'Armory Booster', sub: 'Weapons and off-hands', price: 80, count: 5, types: ['weapon', 'offhand'], color: '#d8853a', art: 'barbarian',
     odds: [36, 28, 20, 10, 5, 1], last: [0, 0, 60, 28, 10, 2], text: '5 cards, the last Rare or better. Most fit heroes you own.' },

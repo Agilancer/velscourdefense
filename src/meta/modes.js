@@ -3,7 +3,7 @@
 // are worth playing at every stage of the game, and they never need a Rift Seal except the endless runs' full payout.
 import { RNG, clamp } from '../core/util.js';
 import { ART } from '../core/assets.js';
-import { LEVELS, REGIONS } from '../data/campaign.js';
+import { LEVELS, REGIONS, TOTAL_WAVES } from '../data/campaign.js';
 import { CLASS_IDS } from '../data/kits.js';
 import { CARDS } from '../data/cards.js';
 import { ROLES, stageRoster } from '../data/waves.js';
@@ -89,7 +89,7 @@ export function startMode(save, id, opts = {}) {
   const roles = m.roles || Object.keys(ROLES).filter((r) => ROLES[r].from <= n && !['captain', 'warlord', 'lieutenant', 'boss'].includes(r));
   const muts = [];
   const wave = (i) => {
-    const g = Math.min(5000, L.wave0 + 1 + Math.floor(i * 0.6)), groups = [];
+    const g = Math.min(TOTAL_WAVES, L.wave0 + 1 + Math.floor(i * 0.6)), groups = [];
     if (m.mutate && i > 0 && i % 5 === 0) { const mu = rng.pick(MUTATIONS); muts.push(mu[0]); }
     // stacking mutations multiply: two Swift = 1.15^2
     const mk = {};

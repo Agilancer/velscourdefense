@@ -1,4 +1,4 @@
-// The campaign: five acts, 30 regions x 10 stages. Every 10th stage is the region's boss, every 5th has a lieutenant
+// The campaign: six acts, 36 regions x 10 stages. Every 10th stage is the region's boss, every 5th has a lieutenant
 // and every 8th a warlord (a painted giant in the last wave).
 // featured: the four heroes who lead extra dialogs in the region (docs/STORY.md).
 export const REGIONS = [
@@ -96,6 +96,27 @@ export const REGIONS = [
   { id: 'hall', act: 5, name: 'Velscour\'s Hall', boss: 'Cathedral Devourer', bossTitle: 'Velscour\'s Shadow', lieutenant: 'Eclipse Wyrm', warlord: 'Spire Dragon',
     featured: ['corwin', 'varric', 'jasper', 'gloop'],
     blurb: 'The hall at Depth 500 where Velscour waits. He sends his shadow first. It is enough to end the world. The end.' },
+  // Act VI, City State Phobos (stages 301-360): Velscour's walled city across the Bellmourn hills, whose dukes kept his
+  // court, shuts its gates on the Bastion. Its own horde (the x6 monsters: wards, knights, creatures and the Dungeon Horrors)
+  // and three newcomers, Ilo, Sable and Kaede (docs/STORY.md).
+  { id: 'rookeries', act: 6, name: 'The Rookeries', boss: 'The Soot Crown', lieutenant: 'Doctor Clasp', warlord: 'The Ragpicker Ascendant',
+    featured: ['sable', 'jasper', 'flint', 'maudlin'],
+    blurb: 'Phobos\' tenement quarter, roofs stacked on roofs, where the rift-folk keep crows and secrets and sell both by the pound.' },
+  { id: 'boneyards', act: 6, name: 'The Bone Yards', boss: 'Mournbraid Marrow King', lieutenant: 'The Limestone Widow', warlord: 'The Last Pall',
+    featured: ['mortimer', 'sable', 'varric', 'nkemi'],
+    blurb: 'The city ossuary, where Phobos stacks its dead into its walls. Since Velscour fell, the walls have started to walk.' },
+  { id: 'towerring', act: 6, name: 'The Guard Tower Ring', boss: 'Keelback Leviathan', lieutenant: 'Mother of Moat Eels', warlord: 'The Silt Admiral',
+    featured: ['kaede', 'selene', 'flint', 'gloop'],
+    blurb: 'The moat, the canals and the ring of towers over them. Something lives in the moat that the towers were built to keep in.' },
+  { id: 'cinder', act: 6, name: 'The Cinder Quarter', boss: 'The Kiln Without a Door', lieutenant: 'Tithe of Ash', warlord: 'Brazier Duke',
+    featured: ['ilo', 'ysolde', 'ismene', 'brakka'],
+    blurb: 'The forge quarter has burned since the night Velscour fell. Nobody has put it out, because nobody here wants it out.' },
+  { id: 'summit', act: 6, name: 'The Bell Summit', boss: 'The Windward Black Knight', lieutenant: 'The Storm Drummer', warlord: 'The Bell Without a Clapper',
+    featured: ['ilo', 'halvard', 'kestrel', 'cassius'],
+    blurb: 'The snowbound peak above Phobos where the city hangs its great bells. They ring for the dead, and the dead hear them.' },
+  { id: 'phobos', act: 6, name: 'The Keep of Phobos', boss: 'The High Ward\'s Eclipse', bossTitle: 'The Eclipse of Phobos', lieutenant: 'Duke of the Last Span', warlord: 'The Queen of Iron Pennants',
+    featured: ['corwin', 'kaede', 'sable', 'ilo'],
+    blurb: 'The keep where Velscour\'s last court still sits at table, waiting for a master who is never coming back.' },
 ];
 
 // [name, blurb] per stage, ten per region in order
@@ -430,6 +451,72 @@ const STAGES = [
   ['The Spire Dragon', 'A warlord, the Spire Dragon, falls from the hall\'s roof.'],
   ['The Last Stand', 'The Sixteen set the last Bastion in the hall itself.'],
   ['Velscour\'s Shadow', 'FINAL BOSS: Velscour\'s Shadow. The Demon Lord sends the darkest part of himself. The end.'],
+  // The Rookeries
+  ['The Gate of Phobos', 'City State Phobos shuts its gates on the Bastion. Sable knows a way over them.'],
+  ['Chainmarket', 'A market where everything is sold by the link. The horde comes through the stalls.'],
+  ['The Tanners\' Steps', 'Vats of dye and worse. The stairs run red one day and blue the next.'],
+  ['Borrowed Names Lane', 'Every door has three names painted over each other, and none of them is true.'],
+  ['Doctor Clasp', 'A lieutenant, Doctor Clasp, makes house calls with a bone saw.'],
+  ['The Roofline', 'The fight goes over the rooftops. Kestrel is delighted; Gloop is not.'],
+  ['Ash Lane Chandlery', 'A burnt chandlery. The candles are still dripping.'],
+  ['The Ragpicker Ascendant', 'A warlord, the Ragpicker Ascendant, wears the rooks\' rags as a crown.'],
+  ['The Red Tenement', 'A tenement painted red from the inside.'],
+  ['The Soot Crown', 'BOSS: the Soot Crown, who rules the Rookeries from its chimneys.'],
+  // The Bone Yards
+  ['The Charnel Gate', 'The gate of the city ossuary. The bones on it have been rearranged since this morning.'],
+  ['North Charnel Yard', 'Stacked skulls as far as the fog goes, all facing the Bastion.'],
+  ['The Wall of Names', 'Mortimer reads the names on the wall aloud, so they can hear them once more.'],
+  ['Coffer Row', 'Coffers ring before their lids open.'],
+  ['The Limestone Widow', 'A lieutenant, the Limestone Widow, spins her web between the niches.'],
+  ['The Rattle Procession', 'A funeral that has been walking for a hundred years.'],
+  ['The Vacant Niche', 'One niche in the wall is empty. Something left it on purpose.'],
+  ['The Last Pall', 'A warlord, the Last Pall, comes for whoever is left standing.'],
+  ['The Ossuary Stair', 'A stair of femurs down to the deepest yard.'],
+  ['Mournbraid Marrow King', 'BOSS: the Mournbraid Marrow King, crowned in his subjects.'],
+  // The Guard Tower Ring
+  ['The Moat Road', 'A road along the moat. The water watches.'],
+  ['Canal Locks', 'Kaede times the locks. The horde does not.'],
+  ['The Sunken Arch', 'A toll gate under the water, still collecting.'],
+  ['Drawbridge Winch', 'Flint cannot stop admiring the winch. The horde is coming over it.'],
+  ['Mother of Moat Eels', 'A lieutenant, the Mother of Moat Eels, rises with her brood.'],
+  ['The Silt Docks', 'Barges sunk at their moorings, and crews who never left them.'],
+  ['Gallows Pier', 'A pier where Phobos hanged its smugglers over the water.'],
+  ['The Silt Admiral', 'A warlord, the Silt Admiral, musters a fleet of the drowned.'],
+  ['The Tower of the Third Bell', 'The last guard tower. Its bell rings by itself.'],
+  ['Keelback Leviathan', 'BOSS: the Keelback Leviathan, the thing the towers were built to keep in.'],
+  // The Cinder Quarter
+  ['Ash Road', 'The road into the forge quarter, ankle-deep in warm ash.'],
+  ['The Brazier Gate', 'A gate of braziers that have not gone out in a year.'],
+  ['Kiln Street', 'Every house a kiln; every kiln still lit.'],
+  ['The Smelters\' Yard', 'Ilo walks barefoot over the coals and asks why everyone else is hopping.'],
+  ['Tithe of Ash', 'A lieutenant, the Tithe of Ash, collects a tenth of everything that burns.'],
+  ['The Bellfoundry', 'Where Phobos casts its bells. A half-poured one is still glowing.'],
+  ['Cinder Steps', 'Steps of slag down to the furnace square.'],
+  ['Brazier Duke', 'A warlord, the Brazier Duke, holds court in a crown of coals.'],
+  ['The Furnace Square', 'The heart of the fire. Ysolde says Cinder feels at home here.'],
+  ['The Kiln Without a Door', 'BOSS: the Kiln Without a Door, and what was baked inside it.'],
+  // The Bell Summit
+  ['The Pilgrims\' Trail', 'The trail up from the city, marked by cairns and lost boots.'],
+  ['Cairn Field', 'A field of cairns, each one a pilgrim who stopped.'],
+  ['The Frozen Shrine', 'A shrine under the ice. The candles inside are still lit.'],
+  ['Wind-Knot Pass', 'The wind ties itself in knots here, and the horde comes through them.'],
+  ['The Storm Drummer', 'A lieutenant, the Storm Drummer, beats the weather into a march.'],
+  ['Glacier Steps', 'Steps cut in blue ice. Halvard climbs them without a word.'],
+  ['The Summit Bell', 'The great bell of Phobos, big enough to hold a company.'],
+  ['The Bell Without a Clapper', 'A warlord, the Bell Without a Clapper, rings anyway.'],
+  ['The Storm Spire Bridge', 'A bridge between two spires, with nothing under it but weather.'],
+  ['The Windward Black Knight', 'BOSS: the Windward Black Knight, who has held the summit for three kings.'],
+  // The Keep of Phobos
+  ['The Lower Ward', 'The keep\'s outer ward. The guards are still at their posts, and long dead.'],
+  ['The Crimson Grate', 'A portcullis that drips. Corwin does not ask what with.'],
+  ['Hall of Mirrors', 'Every mirror shows the company losing. Cassius says they are lying.'],
+  ['The Long Stacks', 'A library with no end and a librarian who will not let anyone leave.'],
+  ['Duke of the Last Span', 'A lieutenant, the Duke of the Last Span, holds the keep bridge.'],
+  ['The Gilt Balcony', 'A balcony where Velscour\'s court watched executions. They are watching again.'],
+  ['The Iron Table', 'The court at table, every chair taken, every plate empty.'],
+  ['The Queen of Iron Pennants', 'A warlord, the Queen of Iron Pennants, marches out her household.'],
+  ['The Throne Antechambers', 'The rooms before the throne of Phobos. Something has been sitting on it.'],
+  ['The High Ward\'s Eclipse', 'FINAL BOSS: the Eclipse of Phobos, the last of Velscour\'s court. When it falls, the city is free.'],
 ];
 
 export const LEVELS = STAGES.map(([name, blurb], i) => {
@@ -437,9 +524,9 @@ export const LEVELS = STAGES.map(([name, blurb], i) => {
   return { n: i + 1, name, blurb, region: region.id, act: region.act, boss: k === 9, lieutenant: k === 4, warlord: k === 7 && region.act > 1 };
 });
 
-// 5,000 waves, each harder than the last: Act I's 80 stages share waves 1-1,000 (about 6 to 19 a stage), Acts II and III
+// 6,320 waves, each harder than the last (Act VI's 60 stages the last 1,320, 20 to 24 a stage): Act I's 80 stages share waves 1-1,000 (about 6 to 19 a stage), Acts II and III
 // the next 2,000 (about 14 to 19 a stage), Acts IV and V the last 2,000 (18 to 22)
-export const TOTAL_WAVES = 5000;
+export const TOTAL_WAVES = 6320;
 {
   const split = (from, to, lo, hi, total, w0) => {
     const ls = LEVELS.slice(from - 1, to), raw = ls.map((L, i) => lo + (hi - lo) * i / Math.max(1, ls.length - 1));
@@ -452,7 +539,9 @@ export const TOTAL_WAVES = 5000;
   split(1, 80, 6, 19, 1000, 0);
   split(81, 200, 14, 19.4, 2000, 1000);
   split(201, 300, 18, 22, 2000, 3000);
+  split(301, 360, 20, 24, 1320, 5000);
 }
 export const ACTS = [{ n: 1, name: 'Act I: The Riftgate', from: 1, to: 80 }, { n: 2, name: 'Act II: The Six Scars', from: 81, to: 140 }, { n: 3, name: 'Act III: The Breach', from: 141, to: 200 },
-  { n: 4, name: 'Act IV: The Descent', from: 201, to: 250 }, { n: 5, name: 'Act V: The Demon Lord', from: 251, to: 300 }];
+  { n: 4, name: 'Act IV: The Descent', from: 201, to: 250 }, { n: 5, name: 'Act V: The Demon Lord', from: 251, to: 300 },
+  { n: 6, name: 'Act VI: City State Phobos', from: 301, to: 360 }];
 export const actOf = (n) => ACTS.find((a) => n >= a.from && n <= a.to) || ACTS[ACTS.length - 1];

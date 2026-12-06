@@ -2,7 +2,7 @@
 // and one-time achievements. Everything pays in gold, Soul Shards and summon tickets; nothing is sold.
 import { RNG } from '../core/util.js';
 import { today } from './gacha.js';
-import { REGIONS } from '../data/campaign.js';
+import { REGIONS, TOTAL_WAVES } from '../data/campaign.js';
 import { giveSeals } from './seals.js';
 
 export const LOGIN = [
@@ -58,8 +58,8 @@ export function claimQuest(save, id) {
 }
 
 export const ACHIEVEMENTS = [
-  ...[5, ...Array.from({ length: 30 }, (_, i) => (i + 1) * 10)].map((n) => ({ id: 'clear' + n, text: `Clear stage ${n}` + (n % 10 === 0 ? ` (${REGIONS[n / 10 - 1].name})` : ''), test: (s) => s.frontier > n, shards: 80 + n * 3, essence: n % 10 === 0 ? 40 + n : 0, tickets: n === 200 || n === 300 ? { legend: 3 } : n % 40 === 0 ? { hero: 2 } : n % 50 === 0 ? { legend: 1 } : null })),
-  ...[100, 250, 500, 1000, 1500, 2000, 2500, 3000, 4000, 5000].map((w) => ({ id: 'wave' + w, text: `Survive wave ${w} of 5,000`, test: (s) => s.stats.bestWave >= w, shards: Math.round(w * 0.3), essence: Math.round(w * 0.1), tickets: w % 1000 === 0 ? { legend: 1 } : { hero: 1 } })),
+  ...[5, ...Array.from({ length: REGIONS.length }, (_, i) => (i + 1) * 10)].map((n) => ({ id: 'clear' + n, text: `Clear stage ${n}` + (n % 10 === 0 ? ` (${REGIONS[n / 10 - 1].name})` : ''), test: (s) => s.frontier > n, shards: 80 + n * 3, essence: n % 10 === 0 ? 40 + n : 0, tickets: n === 200 || n === 300 ? { legend: 3 } : n % 40 === 0 ? { hero: 2 } : n % 50 === 0 ? { legend: 1 } : null })),
+  ...[100, 250, 500, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 6000].map((w) => ({ id: 'wave' + w, text: `Survive wave ${w.toLocaleString('en')} of ${TOTAL_WAVES.toLocaleString('en')}`, test: (s) => s.stats.bestWave >= w, shards: Math.round(w * 0.3), essence: Math.round(w * 0.1), tickets: w % 1000 === 0 ? { legend: 1 } : { hero: 1 } })),
   ...[10, 30, 60, 100, 150, 200].map((n) => ({ id: 'perfect' + n, text: `Earn 3 stars on ${n} stages`, test: (s) => Object.values(s.progress).filter((p) => p.stars >= 3).length >= n, shards: n * 5, essence: n * 2 })),
   ...[8, 16, 32, 64, 96].map((n) => ({ id: 'heroes' + n, text: `Have ${n} heroes`, test: (s) => Object.keys(s.cards).filter((k) => k.startsWith('h:') && s.cards[k].n > 0).length >= n, shards: n * 6, tickets: n >= 64 ? { legend: 1 } : null })),
   ...[25, 100, 250, 500, 690].map((n) => ({ id: 'trophies' + n, text: `Collect ${n} monster trophies`, test: (s) => Object.keys(s.cards).filter((k) => k.startsWith('x:')).length >= n, shards: n, essence: n })),

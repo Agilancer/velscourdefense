@@ -1,4 +1,4 @@
-// The campaign map: five acts, 30 regions of ten stages on 40 battlefields; each stage opens when the one before it is won.
+// The campaign map: six acts, 36 regions of ten stages on 60 battlefields; each stage opens when the one before it is won.
 import { D } from '../state.js';
 import { el, escapeHtml, makeCanvas } from '../core/util.js';
 import { LEVELS, REGIONS, TOTAL_WAVES, ACTS } from '../data/campaign.js';
