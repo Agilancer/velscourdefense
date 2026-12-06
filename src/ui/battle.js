@@ -2,7 +2,7 @@
 // speed and AUTO), the closing dialogs and the result. Fantasica's flow: tap a hero, tap a post, confirm.
 import { D, save } from '../state.js';
 import { el, escapeHtml, clamp, fmt } from '../core/util.js';
-import { LEVELS, REGIONS, TOTAL_WAVES } from '../data/campaign.js';
+import { LEVELS, REGIONS } from '../data/campaign.js';
 import { CARDS } from '../data/cards.js';
 import { startStage, finishStage, regionOf, resolveOf } from '../meta/progress.js';
 import { STEP, BASTION } from '../battle/sim.js';
@@ -63,15 +63,26 @@ async function enter(b, { n, L, R, m = null, arts, auto }) {
   ctl = { n, b, view, L, R, mode: m, sel: null, slot: null, preview: null, speed: s.settings.speed || 1, paused: true, acc: 0, done: false, auto: !!auto || s.settings.autoBattle };
   document.getElementById('ui').innerHTML = '';
   // wave banners and skill callouts over the field (a skill's kit glyph and name, stacked when several fire at once)
-  let pops = 0;
   view.onBanner = (t, col) => { const e = el('div', 'banner' + (/^#ff[3-5]/i.test(col || '') ? ' red' : ''), escapeHtml(t)); document.getElementById('ui').appendChild(e); setTimeout(() => e.remove(), 1850); };
-  view.onSkill = (u, id) => {
-    if (pops >= 3 || !u?.def?.skill) return;
-    const e = el('div', 'skillpop', skillGlyph(id) + `<span>${escapeHtml(u.def.skill.name)}</span>`);
-    e.style.top = `calc(22% + ${pops * 54}px)`; e.style.color = u.def.ally ? '#ffd890' : '#bcd6ff'; pops++;
-    document.getElementById('ui').appendChild(e); setTimeout(() => { e.remove(); pops--; }, 1300);
-  };
+  calls.live = 0; calls.q.length = 0;
+  view.onSkill = skillCall;
   view.fit();
+}
+// skill callouts: a lane down the left under the HUD, the hero's bust and the skill on a dark plate, two at a time, the
+// rest queued (a crowd of casts never piles names over the field)
+const calls = { live: 0, q: [] };
+function skillCall(u, id) {
+  if (!ctl || !u?.def?.skill) return;
+  if (calls.live >= 2) { if (calls.q.length < 3) calls.q.push([u, id]); return; }
+  calls.live++;
+  let lane = document.getElementById('skillcalls');
+  if (!lane) { lane = el('div', ''); lane.id = 'skillcalls'; document.getElementById('ui').appendChild(lane); }
+  const e = el('div', 'skillcall' + (u.def.ally ? ' ally' : ''));
+  e.appendChild(portrait(u.def.look, 50, 58, { bust: true }));
+  e.insertAdjacentHTML('beforeend', `${skillGlyph(id, 'gl')}<div class="tx"><b>${escapeHtml(u.def.skill.name)}</b><small>${escapeHtml(u.def.name)}</small></div>`);
+  lane.appendChild(e);
+  setTimeout(() => e.classList.add('out'), 1150);
+  setTimeout(() => { e.remove(); calls.live = Math.max(0, calls.live - 1); const n = calls.q.shift(); if (n) skillCall(...n); }, 1450);
 }
 function begin(banner) {
   buildHud();
@@ -84,7 +95,8 @@ function begin(banner) {
 export function battleFrame(dt) {
   if (!ctl) return;
   const { b, view } = ctl;
-  if (!ctl.paused && !b.done) {
+  if (view.stopT > 0) view.stopT -= dt;   // a hit-stop: the effects run on, the battle holds its breath
+  else if (!ctl.paused && !b.done) {
     ctl.acc += dt * ctl.speed;
     let n = 0;
     while (ctl.acc >= STEP && n++ < 12) { if (ctl.auto) autoBattle(b, STEP); b.step(STEP); ctl.acc -= STEP; }
@@ -121,7 +133,8 @@ function buildHud() {
   b.squad.forEach((d, i) => {
     const c = el('div', 'tcard' + (d.ally ? ' ally' : ''));
     c.dataset.slot = i;
-    c.appendChild(portrait(d.look, 70, 98, { bust: true }));
+    const big = innerWidth >= 1100 && innerHeight >= 700, pc = c.appendChild(portrait(d.look, big ? 88 : 70, big ? 122 : 98, { bust: true }));
+    pc.style.width = pc.style.height = '100%';
     c.insertAdjacentHTML('beforeend', `${d.skill ? skillGlyph(d.skill.id, 'sk') : ''}<div class="cost">${d.cost}</div><div class="nm">${escapeHtml(d.name)}</div><div class="cd hidden"></div>`);
     c.onclick = () => pickSlot(i);
     tray.appendChild(c);
@@ -223,8 +236,8 @@ function updateHud(force) {
   const { b, hud, L } = ctl;
   const q = (k) => hud.top.querySelector(`[data-k=${k}]`);
   const wave = Math.max(1, Math.min(b.waveI, b.waves.length)), M = ctl.mode;
-  q('wave').textContent = !M ? `Wave ${wave}/${b.waves.length} · ${L.wave0 + wave} of ${TOTAL_WAVES}` : M.kind === 'endless' ? `Wave ${wave} · best ${bestWave(D.save, M.id)}${b.mutations ? ` · ${b.mutations} mutation${b.mutations > 1 ? 's' : ''}` : ''}` : `Wave ${wave}/${b.waves.length}`;
-  q('heart').innerHTML = `❤ ${b.heart}/${b.heartMax}`;
+  q('wave').textContent = !M ? `Wave ${wave}/${b.waves.length}` : M.kind === 'endless' ? `Wave ${wave} · best ${bestWave(D.save, M.id)}${b.mutations ? ` · ${b.mutations} mutation${b.mutations > 1 ? 's' : ''}` : ''}` : `Wave ${wave}/${b.waves.length}`;
+  q('heart').innerHTML = `❤ ${b.heart}/${b.heartMax}`; q('heart').classList.toggle('low', b.heart > 0 && b.heart / b.heartMax < 0.3);
   q('valor').textContent = `${Math.floor(b.valor)} / ${b.valorCap}`;
   q('vbar').style.width = (b.valor / b.valorCap * 100).toFixed(1) + '%';
   q('foes').textContent = `☠ ${b.monsters.length + b.queue.length} · ${b.kills} slain`;
@@ -307,7 +320,7 @@ function resultScreen(res) {
     <div class="dim cinzel">${mode ? `${mode.icon} ${escapeHtml(mode.name)}` : `Stage ${n} · ${escapeHtml(L.name)}`}</div>
     <h1 class="cinzel" style="color:${b.won || endless ? '#ffdf9a' : '#ff6a50'}">${title}</h1>
     ${endless ? `<div class="dim">Best: ${bestWave(s, mode.id)} waves${b.mutations ? ` · ${b.mutations} mutations (+${b.mutations * 15}% pay)` : ''}</div>` : `<div class="big-stars">${[1, 2, 3].map((k) => `<span class="${k <= b.stars ? '' : 'off'}">★</span>`).join('')}</div>`}
-    <div class="dim">Enemy ${pct}% destroyed · ${b.kills} slain · ${b.leaked} reached the Heart${mode ? '' : ` · waves ${L.wave0 + 1}-${L.wave0 + L.waves} of ${TOTAL_WAVES}`}</div>
+    <div class="dim">Enemy ${pct}% destroyed · ${b.kills} slain · ${b.leaked} reached the Heart</div>
     ${lootRow(res)}${seal}
     ${res.recruit ? `<div class="panel" style="margin:8px auto;max-width:420px"><b style="color:#ffdf9a">${escapeHtml(res.recruit.name)}</b> joins the Bastion! <div class="dim">Their Rift Card is in your collection and squad.</div></div>` : ''}
     ${!b.won && !mode ? `<div class="dim" style="margin:8px 0">Bastion's Resolve: your heroes strike ${Math.round(resolveOf(s, n) * 100)}% harder here until you win. Level heroes, ascend them with essence, equip gear, or play the Modes for more.</div>` : ''}

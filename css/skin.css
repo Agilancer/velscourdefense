@@ -20,7 +20,7 @@ body { font-feature-settings: 'lnum' 1; text-rendering: optimizeLegibility; }
 ::-webkit-scrollbar-thumb { background: linear-gradient(#6c84b8, #33456e); border-radius: 4px; border: 1px solid #0b1020; }
 
 /* engraved titles: silver gradient lettering, a faint blue bloom */
-.topbar .title, .region-head h2, .modal h2, .next-card .stage-name, .pack h3, .mode-h, .result h1, .hero-detail h2, .sec-h {
+.topbar .title, .region-head h2, .modal h2, .next-card .stage-name, .pack h3, .mode-h, .result h1, .hero-detail h2, .sec-h, .sq-title {
   background: var(--title-grad); -webkit-background-clip: text; background-clip: text; color: transparent !important;
   filter: drop-shadow(0 1px 0 #000) drop-shadow(0 0 8px rgba(80,140,255,.35)); }
 .sec-h { font-family: 'Cinzel', serif; font-weight: 700; letter-spacing: .08em; font-size: 15px; margin: 4px 0 2px; display: inline-block; }
@@ -117,7 +117,18 @@ img.ki { width: 26px; height: 26px; object-fit: contain; filter: drop-shadow(0 2
 .next-card { padding: 8px 10px 12px; }
 .next-card .stage-name { font-size: 22px; font-weight: 900; letter-spacing: .05em; margin: 2px 0; }
 .next-card .waves { color: #9cc6ff; }
-.next-card .btn.big { margin-top: 2px; min-width: 70%; }
+.next-card .btn { margin-top: 2px; min-width: 62%; font-family: 'Cinzel', serif; letter-spacing: .05em; }
+/* the call to battle: the lit plaque, larger, breathing light; a glint crosses it now and then */
+.btn.cta { border-width: 14px 34px; border-image: var(--k-button-on) 24 44 fill / 16px 36px / 2px stretch; color: #fff;
+  text-shadow: 0 0 14px rgba(120,180,255,.95), 0 2px 0 #000; animation: ctaPulse 2.2s ease-in-out infinite; }
+.btn.cta:hover { animation-play-state: paused; filter: drop-shadow(0 4px 6px rgba(0,0,0,.6)) drop-shadow(0 0 26px rgba(110,180,255,.95)) brightness(1.15); }
+.btn.cta:active { transform: scale(.98); }
+.btn.cta::before { content: ''; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen;
+  background: linear-gradient(105deg, transparent 42%, rgba(200,225,255,.38) 50%, transparent 58%) no-repeat; background-size: 260% 100%; animation: ctaGlint 4.4s ease-in-out infinite; }
+.btn.cta img.cg { width: 1.05em; height: 1.05em; vertical-align: -0.12em; }
+@keyframes ctaPulse { 0%, 100% { transform: scale(1); filter: drop-shadow(0 4px 6px rgba(0,0,0,.6)) drop-shadow(0 0 8px rgba(80,150,255,.45)); }
+  50% { transform: scale(1.035); filter: drop-shadow(0 4px 6px rgba(0,0,0,.6)) drop-shadow(0 0 24px rgba(110,180,255,.95)) brightness(1.1); } }
+@keyframes ctaGlint { 0%, 55% { background-position: 130% 0; } 85%, 100% { background-position: -30% 0; } }
 .hub-side .toggle { border-bottom: 1px solid rgba(120,150,210,.14); }
 .hub-side .toggle:last-child { border-bottom: 0; }
 .mini-rewards .btn { padding: 6px 2px; gap: 2px; font-family: 'Cinzel', serif; letter-spacing: .03em; }
@@ -128,7 +139,11 @@ img.ki { width: 26px; height: 26px; object-fit: contain; filter: drop-shadow(0 2
 .cardv .inner { box-shadow: 0 6px 16px rgba(0,0,0,.7), 0 0 0 1px rgba(160,190,240,.18); }
 .cardv .sel { border-color: #9cc6ff; box-shadow: 0 0 14px #3f7bff, inset 0 0 8px rgba(63,123,255,.5); }
 .cardv .count { background: linear-gradient(#141c32, #070a14); border-color: #6c84b8; color: var(--silver2); }
-.pack h3 { font-size: 18px; letter-spacing: .06em; }
+.pack h3 { font-size: 17px; letter-spacing: .05em; }
+.cardv.locked .inner { border: 7px solid transparent; border-image: var(--k-slot) 40 fill / 10px stretch; border-radius: 0; box-shadow: 0 6px 16px rgba(0,0,0,.6);
+  background: radial-gradient(ellipse at 50% 40%, rgba(40,70,150,.28), transparent 62%); }
+.sq-empty { border: 7px solid transparent; border-image: var(--k-slot) 40 fill / 10px stretch; border-radius: 0; opacity: .78; transition: opacity .15s, filter .15s; }
+.sq-empty:hover { opacity: 1; filter: drop-shadow(0 0 10px rgba(80,140,255,.4)); }
 
 /* battle HUD: plaques and bars from the kit */
 .bh-box { border: solid transparent; border-width: 6px 12px; border-image: var(--k-button) 24 44 fill / 8px 14px / 1px stretch; background: none; border-radius: 0; padding: 0 2px; color: var(--silver2); filter: drop-shadow(0 3px 5px rgba(0,0,0,.6)); }
@@ -169,9 +184,19 @@ img.ki { width: 26px; height: 26px; object-fit: contain; filter: drop-shadow(0 2
   .cur img.cg { width: 18px; height: 18px; }
   .topbar .btn.ghost[data-k=settings] { width: 32px; height: 32px; }
   .hub-stage { border-width: 12px; border-image-width: 22px; }
+  .btn.cta { border-width: 10px 24px; border-image-width: 12px 26px; }
+  .cardv.locked .inner, .sq-empty { border-width: 5px; border-image-width: 8px; }
   .bh-box { border-width: 4px 9px; border-image-width: 6px 11px; }
   .bh-btn { border-width: 4px 8px; border-image-width: 6px 10px; }
   .dlg .box { border-width: 12px; border-image-width: 24px; }
+}
+
+/* narrow phones held upright: five currencies and the settings seal must share 390px */
+@media (max-width: 480px) {
+  .topbar { gap: 3px; justify-content: space-between; padding-left: max(6px, env(safe-area-inset-left)); padding-right: max(6px, env(safe-area-inset-right)); }
+  .topbar .cur { padding: 0 3px 0 0; gap: 2px; border-width: 3px 6px 3px 5px; border-image-width: 5px 8px; font-size: 12px; min-width: 0; }
+  .topbar .cur img.cg { width: 18px; height: 18px; margin: 0 1px 0 -1px; }
+  .topbar .btn.ghost[data-k=settings] { width: 30px; height: 30px; flex: none; }
 }
 
 /* pack opening: the swipe hint that runs along the seam until the Commander grabs it */

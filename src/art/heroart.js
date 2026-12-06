@@ -244,6 +244,20 @@ export function heldCanvas(set, i, pi, el, kind = 'held') {
   c = makeCanvas(w, h); c.getContext('2d').putImageData(im, 0, 0);
   return lru(heldCache, 256, key, c);
 }
+// The baked three.js pieces are cel-flat and loud beside the painted heroes: grade them into the painting. Colours lose a
+// third of their saturation (glowing crystal, mask code 4, a little more and dimmer), a key light falls from the upper left,
+// and the outer edge darkens into the hero like a painted contour.
+function paintMatch(d, w, h, mask) {
+  const a = (x, y) => x < 0 || y < 0 || x >= w || y >= h ? 0 : d[(y * w + x) * 4 + 3];
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) {
+    if (!d[i + 3]) continue;
+    const glow = mask[i + 3] && Math.round(mask[i] / 40) === 4, r = d[i], g = d[i + 1], b = d[i + 2], l = r * 0.3 + g * 0.59 + b * 0.11;
+    const k = glow ? 0.4 : 0.34, lit = 1.1 - 0.34 * ((x / w) * 0.45 + (y / h) * 0.55);
+    const edge = a(x - 2, y) && a(x + 2, y) && a(x, y - 2) && a(x, y + 2) ? 1 : 0.62;
+    const f = (glow ? 0.82 + (lit - 0.76) * 0.6 : lit) * edge;   // crystal is lit like a solid, a little dimmer
+    d[i] = Math.min(255, (r + (l - r) * k) * f); d[i + 1] = Math.min(255, (g + (l - g) * k) * f); d[i + 2] = Math.min(255, (b + (l - b) * k) * f * 1.02);
+  }
+}
 /** The same piece's 4x rendering, recoloured: { img, ox, oy } (where it lies from the pixel sprite's corner, art px), or null. */
 const heldHDCache = new Map();
 export function heldCanvasHD(set, i, pi, el) {
@@ -254,6 +268,7 @@ export function heldCanvasHD(set, i, pi, el) {
   if (b) return b;
   const [x, y, w, h, ox, oy] = heldHD.sets[set][i], im = cellPixels(art, x, y, w, h), mask = cellPixels(mimg, x, y, w, h).data;
   recolorHeld(im.data, mask, w * h, pi, el, ART.held[set].designs[i][2]);
+  paintMatch(im.data, w, h, mask);
   const c = makeCanvas(w, h); c.getContext('2d').putImageData(im, 0, 0);
   return lru(heldHDCache, 48, key, (b = { img: c, ox, oy }));
 }

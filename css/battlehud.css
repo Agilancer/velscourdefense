@@ -1,0 +1,49 @@
+/* The battle HUD: skill callouts, the tray, the low-Heart warning (src/ui/battle.js). */
+
+/* skill callouts: a lane down the left under the top bar, the caster's bust, the spell glyph and its name on a plate */
+#skillcalls { position: fixed; left: 10px; top: 64px; display: flex; flex-direction: column; gap: 6px; pointer-events: none; z-index: 6; }
+.skillcall { display: flex; align-items: center; gap: 8px; min-width: 230px; padding: 4px 16px 4px 4px; color: #d8e6ff;
+  border: solid transparent; border-width: 6px 14px; border-image: var(--k-button) 24 44 fill / 8px 16px / 1px stretch;
+  filter: drop-shadow(0 4px 8px rgba(0,0,0,.7)); animation: callIn .24s cubic-bezier(.2,1.4,.4,1) both; }
+.skillcall.ally { color: #ffe1a0; }
+.skillcall.out { animation: callOut .3s ease-in forwards; }
+.skillcall canvas { width: 50px; height: 58px; border-radius: 3px; box-shadow: 0 0 0 1px rgba(150,190,255,.55), 0 0 12px rgba(80,140,255,.35); background: #0a1024; }
+.skillcall.ally canvas { box-shadow: 0 0 0 1px rgba(255,210,120,.6), 0 0 12px rgba(255,180,60,.35); }
+.skillcall .gl { width: 34px; height: 34px; filter: drop-shadow(0 0 8px currentColor); }
+.skillcall .tx { display: flex; flex-direction: column; line-height: 1.05; }
+.skillcall .tx b { font-family: 'Cinzel', serif; font-weight: 900; font-size: 18px; letter-spacing: .04em; text-shadow: 0 0 10px currentColor, 0 2px 0 #000; white-space: nowrap; }
+.skillcall .tx small { font-size: 12px; color: #9fb2d8; letter-spacing: .03em; }
+@keyframes callIn { from { opacity: 0; transform: translateX(-60px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes callOut { to { opacity: 0; transform: translateX(-40px); } }
+@media (max-height: 500px) {
+  #skillcalls { top: 44px; gap: 4px; }
+  .skillcall { min-width: 0; padding: 2px 10px 2px 2px; border-width: 4px 10px; }
+  .skillcall canvas { width: 36px; height: 42px; }
+  .skillcall .gl { width: 24px; height: 24px; }
+  .skillcall .tx b { font-size: 14px; }
+  .skillcall .tx small { display: none; }
+}
+
+/* the Heart chip beats when the Heart is low */
+.bh-heart.low { color: #ff6a6a; animation: heartBeat .9s ease-in-out infinite; }
+@keyframes heartBeat { 0%, 60%, 100% { transform: scale(1); } 12% { transform: scale(1.16); } 28% { transform: scale(1.04); } 40% { transform: scale(1.12); } }
+
+/* the tray on a big screen: centred, larger cards, ON FIELD on a ribbon over the name, the Works in the kit's frames */
+@media (min-width: 1100px) and (min-height: 700px) {
+  .bhud-bot .tray { flex: 0 1 auto; margin: 0 auto; gap: 8px; padding-top: 10px; }
+  .tray .tcard { width: 88px; height: 122px; }
+  .tray .tcard .nm { font-size: 12px; padding: 12px 2px 3px; }
+  .tray .tcard .sk { width: 26px; height: 26px; }
+  .tray .tcard:hover:not(.sel) { transform: translateY(-3px); }
+}
+.tray .tcard.out::before { content: 'ON FIELD'; top: auto; bottom: 19px; left: 0; right: 0; padding: 2px 0 1px; font-size: 9px; letter-spacing: .08em;
+  color: #c8ffd0; background: linear-gradient(90deg, transparent, rgba(24,90,46,.92) 20%, rgba(24,90,46,.92) 80%, transparent); text-shadow: 0 1px 0 #000; }
+.tray .tcard.out { border-color: #4f9a62; }
+.bhud-bot .work { border: solid transparent; border-width: 5px 12px; border-image: var(--k-button) 24 44 fill / 7px 14px / 1px stretch; border-radius: 0; background: none;
+  color: var(--silver2); filter: drop-shadow(0 3px 5px rgba(0,0,0,.6)); }
+.bhud-bot .work small { color: #9fb2d8; }
+
+/* the wave/quest banner: a box the width of its words (a full-width box scaled up for the entrance ran off phones) */
+.banner { left: 50%; right: auto; width: max-content; max-width: 86vw; white-space: nowrap; font-size: clamp(22px, 4.6vw, 56px); animation-name: bannerIn2; }
+@keyframes bannerIn2 { 0% { opacity: 0; transform: translateX(-50%) scale(1.12); letter-spacing: .2em; } 15% { opacity: 1; transform: translateX(-50%) scale(1); letter-spacing: .12em; }
+  80% { opacity: 1; transform: translateX(-50%); } 100% { opacity: 0; transform: translateX(-50%) translateY(-20px); } }

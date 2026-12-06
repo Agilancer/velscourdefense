@@ -11,35 +11,43 @@ import { SALVAGE, TROPHY_CAP, MAX_STARS } from '../data/cards.js';
 export const starRow = (st) => { const aw = Math.max(0, st - 5); return `<span class="awk">${'★'.repeat(aw)}</span>${'★'.repeat(Math.min(5, st) - aw)}<span style="opacity:.25">${'★'.repeat(5 - Math.min(5, st))}</span>`; };
 import { heroDot } from '../meta/badges.js';
 import { show, modal, toast, refresh, refreshChrome } from './app.js';
-import { cardView, tilt } from './cardview.js';
+import { cardView, lockedView, bigScale, tilt } from './cardview.js';
+import { portrait } from './portrait.js';
+import { icon } from './kit.js';
+const SLOT_ICON = { weapon: 'slot_main', offhand: 'slot_off', armor: 'slot_chest', helm: 'slot_head', relic: 'slot_neck' };
 import { renderCard, ensureCardArt } from '../cards/cardart.js';
 import { inspectCard } from '../cards/pack3d.js';
 import { sfx } from '../core/audio.js';
 
-const state = { type: 'hero', cls: 'all', owned: true };
+// every hero shows (the ones still to find as locked silhouettes); gear shows only what is owned unless asked
+const state = { type: 'hero', cls: 'all', all: { hero: true } };
 export function render(root) {
   const s = D.save, tabs = el('div', 'tabs');
   const newOf = (t) => s.newCards.some((id) => CARDS[id]?.type === t);
   for (const t of Object.keys(TYPES)) {
-    const b = el('button', 'tab' + (state.type === t ? ' on' : '') + (newOf(t) ? ' dot' : ''), t === 'trophy' ? 'Trophies' : TYPES[t] + 's');
+    const b = el('button', 'tab' + (state.type === t ? ' on' : '') + (newOf(t) ? ' dot' : ''), t === 'trophy' ? 'Trophies' : t === 'hero' ? 'Heroes' : TYPES[t] + 's');
     b.onclick = () => { state.type = t; refresh(); };
     tabs.appendChild(b);
   }
   const cls = el('select', 'tab'); cls.innerHTML = `<option value="all">All classes</option>` + CLASS_IDS.map((c) => `<option value="${c}" ${state.cls === c ? 'selected' : ''}>${ART.classes[c].name}</option>`).join('');
   cls.onchange = () => { state.cls = cls.value; refresh(); };
-  const own = el('button', 'tab' + (state.owned ? ' on' : ''), state.owned ? 'Owned' : 'All cards'); own.onclick = () => { state.owned = !state.owned; refresh(); };
+  const all = !!state.all[state.type], has = (c) => s.cards[c.id]?.n > 0;
+  const own = el('button', 'tab' + (all ? '' : ' on'), all ? 'All cards' : 'Owned'); own.onclick = () => { state.all[state.type] = !all; refresh(); };
   tabs.append(cls, own);
   root.appendChild(tabs);
-  const pool = POOLS[state.type].filter((c) => (state.cls === 'all' || !c.cls || c.cls === state.cls) && (!state.owned || s.cards[c.id]?.n > 0));
-  pool.sort((a, b) => b.rarity - a.rarity || (a.cls || '').localeCompare(b.cls || '') || a.name.localeCompare(b.name));
-  const owned = POOLS[state.type].filter((c) => s.cards[c.id]?.n > 0).length;
-  root.insertAdjacentHTML('beforeend', `<div class="dim" style="margin-bottom:8px">${owned} of ${POOLS[state.type].length} ${TYPES[state.type].toLowerCase()} cards collected${state.type === 'hero' ? ' · tap a hero to level, ascend and equip' : state.type === 'trophy' ? ' · dropped by monsters in battles fought with a Rift Seal, and found in Bestiary packs' : ' · essence refines gear (up to +5); spare copies salvage into essence'}</div>`);
+  const pool = POOLS[state.type].filter((c) => (state.cls === 'all' || !c.cls || c.cls === state.cls) && (all || has(c)));
+  pool.sort((a, b) => has(b) - has(a) || b.rarity - a.rarity || (a.cls || '').localeCompare(b.cls || '') || a.name.localeCompare(b.name));
+  const owned = POOLS[state.type].filter(has).length, total = POOLS[state.type].length;
+  root.insertAdjacentHTML('beforeend', `<div class="coll-head"><div class="coll-count"><b>${owned}</b> of ${total} ${state.type === 'trophy' ? 'trophies' : TYPES[state.type].toLowerCase() + ' cards'} collected
+    <span class="pbar"><i style="width:${(100 * owned / Math.max(1, total)).toFixed(1)}%"></i></span></div>
+    <div class="dim">${state.type === 'hero' ? 'Tap a hero to level, ascend and equip. Locked heroes come from Rift Summons and the story.' : state.type === 'trophy' ? 'Dropped by monsters in battles fought with a Rift Seal, and found in Bestiary packs.' : 'Essence refines gear (up to +5); spare copies salvage into essence.'}</div></div>`);
   if (state.type === 'trophy') { const tb = trophyBonus(s), fam = Object.entries(tb).sort((a, b) => b[1] - a[1]); root.insertAdjacentHTML('beforeend', `<div class="trophy-sum">${fam.length ? fam.map(([a, v]) => `<span class="${v >= TROPHY_CAP ? 'maxed' : ''}">${escapeHtml(a)} +${+(v * 100).toFixed(1)}%</span>`).join('') : '<span class="dim">No trophies yet: each adds damage against its monster family, up to +25%.</span>'}</div>`); }
-  const grid = el('div', 'cards');
+  const grid = el('div', 'cards big'), scale = bigScale();
   for (const c of pool.slice(0, 400)) {
     const e = s.cards[c.id], isNew = s.newCards.includes(c.id);
+    if (c.type === 'hero' && !(e?.n > 0)) { grid.appendChild(lockedView(c, { onClick: () => gearInfo(c) })); continue; }
     const stats = c.type === 'hero' && e ? unitDef(c.id.slice(2), s) : null;
-    grid.appendChild(cardView(c, { entry: e, stats, owned: !!(e && e.n > 0), count: c.type !== 'hero' ? e?.n : 0, isNew, dot: c.type === 'hero' && e?.n > 0 && heroDot(s, c.id.slice(2)),
+    grid.appendChild(cardView(c, { entry: e, stats, scale, owned: !!(e && e.n > 0), count: c.type !== 'hero' ? e?.n : 0, isNew, dot: c.type === 'hero' && e?.n > 0 && heroDot(s, c.id.slice(2)),
       onClick: () => { if (c.type === 'hero' && e?.n > 0) show('hero', { id: c.id.slice(2) }); else gearInfo(c); } }));
   }
   root.appendChild(grid);
@@ -49,14 +57,16 @@ export function render(root) {
 
 function gearInfo(c) {
   const s = D.save, e = s.cards[c.id], box = el('div');
-  box.innerHTML = `<h2>${escapeHtml(c.name)}</h2><div class="dim">${RARITIES[c.rarity].name} ${TYPES[c.type]}${c.cls ? ' · ' + ART.classes[c.cls].name + ' only' : ' · any hero'}</div>
+  box.innerHTML = `<h2>${escapeHtml(c.name)}</h2><div class="dim">${c.type === 'hero' ? `${escapeHtml(c.title)} · ${RARITIES[c.rarity].name} ${ART.classes[c.cls].name}` : `${RARITIES[c.rarity].name} ${TYPES[c.type]}${c.cls ? ' · ' + ART.classes[c.cls].name + ' only' : ' · any hero'}`}</div>
     <div style="display:grid;grid-template-columns:200px 1fr;gap:12px;margin-top:10px"><div data-k="card"></div><div><p>${escapeHtml(c.text)}</p><p class="dim"><i>${escapeHtml(c.flavor || '')}</i></p>
     ${c.type === 'trophy' ? (e?.n > 0 ? `<p>Your ${escapeHtml(c.arch)} trophies: <b>+${+((trophyBonus(s)[c.arch] || 0) * 100).toFixed(1)}%</b> of +${TROPHY_CAP * 100}%.</p>` : '<p class="dim">Not taken yet: it drops from this monster in battles fought with a Rift Seal, or comes in a Bestiary pack.</p>')
-      : e?.n > 0 ? `<p>Copies: <b>${e.n}</b> · worn: ${wornCount(s, c.id)} · refine <b>+${e.refine || 0}</b>/5 (each +10% to its bonuses)</p>` : '<p class="dim">Not owned yet: summon gear at the Altar.</p>'}</div></div>`;
+      : e?.n > 0 ? `<p>Copies: <b>${e.n}</b> · worn: ${wornCount(s, c.id)} · refine <b>+${e.refine || 0}</b>/5 (each +10% to its bonuses)</p>`
+      : `<p class="dim">${c.type === 'hero' ? 'Not recruited yet: Rift Summons at the Summoning Altar bring heroes, and some join through the story.' : 'Not owned yet: summon gear at the Altar.'}</p>`}</div></div>`;
   box.querySelector('[data-k=card]').appendChild(cardView(c, { entry: e, scale: 0.5 }));
   const btns = [{ label: 'Inspect in 3D', cls: 'blue', fn: () => inspectCard(c, e) }];
-  if (e?.n > 0 && c.type !== 'trophy' && (e.refine || 0) < 5) btns.push({ label: `Refine to +${(e.refine || 0) + 1} · ${fmt(refineNeed(s, c.id))}✧`, cls: canRefine(s, c.id) ? 'green' : '', keep: !canRefine(s, c.id), fn: () => { if (!refine(s, c.id)) { toast('Not enough essence'); return; } sfx('firebuff', 0.6); toast('Refined'); save(); refresh(); } });
-  const spare = e?.n > 0 && c.type !== 'trophy' ? freeCopies(s, c.id) - (wornCount(s, c.id) ? 0 : 1) : 0;
+  if (c.type === 'hero') btns.push({ label: 'Summoning Altar', fn: () => show('summon') });
+  if (e?.n > 0 && c.type !== 'trophy' && c.type !== 'hero' && (e.refine || 0) < 5) btns.push({ label: `Refine to +${(e.refine || 0) + 1} · ${fmt(refineNeed(s, c.id))}✧`, cls: canRefine(s, c.id) ? 'green' : '', keep: !canRefine(s, c.id), fn: () => { if (!refine(s, c.id)) { toast('Not enough essence'); return; } sfx('firebuff', 0.6); toast('Refined'); save(); refresh(); } });
+  const spare = e?.n > 0 && c.type !== 'trophy' && c.type !== 'hero' ? freeCopies(s, c.id) - (wornCount(s, c.id) ? 0 : 1) : 0;
   if (spare > 0) btns.push({ label: `Salvage ${spare} spare · +${spare * SALVAGE[c.rarity]}✧`, cls: 'blue', fn: () => { const got = salvage(s, c.id); sfx('chest_close', 0.6); toast(`+${got} essence`); save(); refresh(); } });
   btns.push({ label: 'Close', cls: 'ghost' });
   modal(box, btns);
@@ -80,8 +90,11 @@ export const heroScreen = {
         <div class="row"><button class="btn green ${canLevel(s, id) ? 'dot' : ''}" data-k="lv">Level up · ${fmt(levelUpCost(e))}◉</button><button class="btn green" data-k="lv10">+10 levels</button>
           <button class="btn ${canAscend(s, id) ? 'dot' : ''}" data-k="asc" ${canAscend(s, id) ? '' : 'disabled'}>${e.stars >= MAX_STARS ? 'Fully awakened' : `${e.stars >= 5 ? 'Awaken' : 'Ascend'} ★ · ${fmt(ascendNeed(e, id))}✧ <small class="dim">(you have ${fmt(s.essence)})</small>`}</button></div>
         <p class="dim" style="font-size:13px">Levels cost gold, up to the cap (Lv ${levelCap(e, id)} at ${e.stars}★). Essence ascends a hero to 5★, then awakens it to 10★: +15% attack and +10 to the level cap every star. Essence comes from duplicate heroes, salvaged gear, trophies, battles and the Modes. Empowering in battle is extra and lasts one battle.</p>
-        <p class="dim"><i>${escapeHtml(card.flavor)}</i></p></div></div>`;
+        <p class="dim"><i>${escapeHtml(card.flavor)}</i></p></div><div class="hero-art"></div></div>`;
     root.querySelector('[data-k=big]').appendChild(cardView(card, { entry: { ...e, look: d.look }, stats: d, scale: 0.5 }));
+    // the hero at full height in what they wear, where the sheet leaves room (wide screens)
+    const art = root.querySelector('.hero-art'), aw = art.getBoundingClientRect().width;
+    if (aw >= 190) { const h = Math.round(Math.min(540, aw / 0.55, innerHeight - 190)); art.appendChild(portrait(d.look, Math.round(Math.min(aw, h * 0.8)), h)); } else art.remove();
     root.querySelector('[data-k=back]').onclick = () => show('collection');
     root.querySelector('[data-k=squad]').onclick = () => show('squad');
     root.querySelector('[data-k=i3d]').onclick = () => inspectCard(card, { ...e, look: d.look }, d);
@@ -94,7 +107,7 @@ export const heroScreen = {
       const gid = e.equip?.[slot], g = gid && CARDS[gid], opts = wearable(s, id, slot);
       const box = el('div', 'card-slot' + (!g && opts.length ? ' dot' : ''));
       if (g) { const c = renderCard(g, s.cards[gid], 0.2); const cc = el('canvas'); cc.width = c.width; cc.height = c.height; cc.getContext('2d').drawImage(c, 0, 0); box.appendChild(cc); ensureCardArt(g, false).then(() => { const c2 = renderCard(g, s.cards[gid], 0.2); cc.getContext('2d').drawImage(c2, 0, 0); }); }
-      else box.innerHTML = `${TYPES[slot]}<br>${opts.length ? `<small>${opts.length} to wear</small>` : '<small>none owned</small>'}`;
+      else box.innerHTML = `${icon(SLOT_ICON[slot], 'cs-ico')}<b>${TYPES[slot]}</b><small>${opts.length ? `${opts.length} to wear` : 'none owned'}</small>`;
       box.onclick = () => pickGear(id, slot);
       slots.appendChild(box);
     }

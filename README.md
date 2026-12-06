@@ -1,8 +1,9 @@
 # VELSCOUR DEFENSE
 
-A free-to-play card tower defense in the VELSCOUR universe, drawn in VELSCOUR's isometric pixel art. Sixteen heroes
-hold the Bastion against Velscour's horde across 300 stages in five acts, with Rift Card packs (no purchases of any
-kind), side modes, a story of 584 dialogs, and a layout that fits phones held either way.
+A free-to-play card tower defense in the VELSCOUR universe, drawn with VELSCOUR's painted heroes and isometric art.
+117 heroes in 19 classes hold the Bastion against Velscour's horde and the city of Phobos across 360 stages in six acts,
+with Rift Card packs you tear open by hand (no purchases of any kind), side modes, a story of 584 dialogs, and a layout
+that fits phones held either way.
 
 **Play:** https://agilancer.github.io/velscourdefense/
 

@@ -22,6 +22,30 @@ played at https://agilancer.github.io/velscourdefense/. Until December 2026 it l
   save made when Defense lived at /velscour/defense/ is still there at /velscourdefense/; VELSCOUR's
   `velscour_saves_v1` / `velscour_settings_v1` are never touched.
 
+## The December 2026 overhaul (HD heroes, the blue kit, Act VI, packs that tear, spell effects)
+- **Painted heroes.** Every hero is drawn from VELSCOUR's high-resolution painted armor (`gear/<cls>/hd/NN.webp`, 4x)
+  with the Collection 06 gear, the painted helmets and the 34 high-resolution held-gear sets (`held/hd/`): 117 heroes
+  in 19 classes, the Monk, Rogue and Ninja among them (`data/heroes2.js`). The baked three.js weapons are graded into
+  the paintings on load (`paintMatch` in `art/heroart.js`: a third less saturation, a key light, a darker contour). On
+  the field a hero is ~78 world px head to feet, stepped down once from the 4x art (`unitSprite` in `battle/render.js`).
+- **The interface** wears the Bellmourn kit (from the bm repo) palette-swapped to moon-silver and sapphire
+  (`tools/uikit_blue.py` -> `assets/ui/kit/`, `ui/kit.js`, `css/skin.css`): framed panels, kit buttons, spell glyphs.
+- **Act VI, City State Phobos** (stages 301-360, six regions, 20 new battlefields, waves to 6,320): velscourtactics ground
+  textures projected on the tiles and wrapped round the cliffs, hollowbound's Castle Velscour pieces on the field
+  (`tools/import_worlds.py`, `art/terrain.js`), 590 Act VI monsters, Sable, Kaede and Ilo (docs/STORY.md).
+- **Packs tear** (`cards/pack3d.js`): drag along the top seam and the strip peels off behind the finger (a Bezier
+  ribbon from the hinge, bending in the shader), flops back if let go, rips free and flies; the cards spring out on
+  damped springs and every tap reveals one (taps while it opens are kept). A tap alone tears it for you; foil crackle,
+  crinkle and whoosh are made from noise (`foley()` in `core/audio.js`).
+- **Spell effects** (`battle/spellfx.js`, after VELSCOUR's fx kit): colour-cached glow/hot/ring/streak/star sprites,
+  forked tapering lightning re-jagged on 2-1-3 frame holds, fire blasts, implosions, ground slams with cracks and
+  chunks, light pillars, cross flares, shock fronts, weapon smears, cuts, thrusts, flame cones, frost bursts and shadow
+  dashes, on a ground layer (under the bodies) and a top layer, with an additive budget (lower on touch screens).
+  Every class's attacks and skills draw through it; big skills and boss kills get a beat of hit-stop.
+- **The battle view** fills the screen (the HUD may overlap the board's far tips), with a vignette, warm rims on the
+  monsters so they read on the darkest ground, damage numbers that add up per foe, skill callouts in a lane with the
+  caster's bust, a charge gem over each hero, a centred tray, and a beating Heart chip and red edge when the Heart is low.
+
 ## What Fantasica gave it (research: 5 gameplay videos, the Fantasica wiki, Gamezebo, Siliconera)
 - One fixed screen per battle, a visible road, monsters entering from rift tears and walking to what you defend.
 - Heroes are **towers**: no life bars, nothing blocks, the horde walks past them; melee heroes are short-range and
@@ -34,17 +58,18 @@ played at https://agilancer.github.io/velscourdefense/. Until December 2026 it l
 - Left out on purpose: paid currency, paid-only items, stamina, cooldowns sold as skips, PvP theft.
 
 ## The game
-- **Campaign:** five acts, 30 regions x 10 stages, 300 stages (`data/campaign.js`, `ACTS`, `actOf`). Act I, The Riftgate
+- **Campaign:** six acts, 36 regions x 10 stages, 360 stages (`data/campaign.js`, `ACTS`, `actOf`). Act I, The Riftgate
   (1-80): Herrington Outskirts, the Catacomb Breach, the Ashen Cathedral, Frostfang Pass, the Sea of Sand, the Dark
   Forest, the Siege of Ironcrown, Beyond the Riftgate. Act II, The Six Scars (81-140) and Act III, The Breach (141-200):
   the Drowned Sewers, the Glasswind Dunes, the Bone Orchard, the Hoarfrost Citadel, the Sunken Temple, the Caldera,
   the Veilscar March, the Abbey, the Mirefen, the Foundry, the Eternal Breach, the Screaming Throne. Act IV, The Descent
   (201-250): the Ashen Road, the Hollow Deeps, the Crystal Galleries, the Drowned Kingdom, the Bonefields of Morrow.
   Act V, The Demon Lord (251-300): the Gate of Teeth, the Burning Archive, the Garden of Hooks, the Last Rampart and
-  Velscour's Hall, where Velscour's Shadow waits. Every 5th stage brings a lieutenant, every 10th a boss, every 8th
+  Velscour's Hall, where Velscour's Shadow waits. Act VI, City State Phobos (301-360): the Rookeries, the Bone Yards,
+  the Guard Tower Ring, the Cinder Quarter, the Bell Summit and the Keep of Phobos. Every 5th stage brings a lieutenant, every 10th a boss, every 8th
   (from Act II) a named warlord, and from stage 61 roaming warlords walk ordinary stages too: all painted VELSCOUR
   giants named for the art they use. Each stage opens when the one before it is won.
-- **5,000 waves:** Act I's 80 stages share waves 1..1000 (6 to 19 a stage), Acts II-III the next 2,000 (14 to 19),
+- **6,320 waves:** Act VI's 60 stages take waves 5,001-6,320; Act I's 80 stages share waves 1..1000 (6 to 19 a stage), Acts II-III the next 2,000 (14 to 19),
   Acts IV-V the last 2,000 (18 to 22). Every wave's horde is a little stronger than the last (`data/waves.js hpMul`,
   eased across each stage from `data/curve.js`).
 - **Every monster in VELSCOUR marches:** `buildRosters()` hands out the 690 painted monsters once, in stage order, with
@@ -192,6 +217,8 @@ node tests/modes_smoke.mjs 30      # every mode after 30 days
 node tests/diag_save.mjs out/save_casual_80.json 276,277 3   # why a stage walls a dumped save: wins, leaks by road
 node tests/diag_stage.mjs 289      # a maxed squad against a weak horde: a stage that can't be won at all
 node tests/defense.js [mobile]     # browser: menus, stages of all five acts, three modes, wheel zoom, 3D packs, inspector
+node tests/packtear.js [mobile]    # browser: a pack torn by hand (let go, regrab, rip), tap only, Reveal all; fps while tearing
+node tests/spellfx.js [stage] [mobile]   # browser: one hero of every class, each skill forced and photographed, fps with all firing
 node tests/iphone.js               # browser: every view fits an iPhone in portrait and landscape (touch)
 node tests/maps.mjs                # every stage's map: routes from each rift to the Heart, spare posts by the road (no browser)
 node tests/perf.js [stages] [portrait|landscape] [throttle]   # browser: frame cost of a battle on a slowed phone + CPU profile

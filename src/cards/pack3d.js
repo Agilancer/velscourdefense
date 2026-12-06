@@ -1,5 +1,5 @@
 // The 3D pack opening (three.js): a foil booster before the Riftgate, torn open; the cards rise and flip one by one
-// with holo foil that moves with the light and the angle (stronger by rarity), light pillars for the rare ones.
+// with holo foil that moves with the light and the angle (stronger by rarity), a rim of light and god rays for the rare ones.
 // Also a viewer to turn any card in 3D. three.js loads only when one of these opens.
 import { RARITIES } from '../data/kits.js';
 import { ART } from '../core/assets.js';
@@ -20,9 +20,10 @@ const VERT = `uniform float bend; varying vec2 vUv; varying vec3 vN; varying vec
 void main(){ vUv = uv; vec3 p = position; vec3 nn = normal; p.z += bend * p.x * p.x; nn = normalize(nn + vec3(-2.0 * bend * p.x * nn.z, 0.0, 0.0));
   vec4 wp = modelMatrix * vec4(p, 1.0); vP = wp.xyz; vN = normalize(mat3(modelMatrix) * nn); vV = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }`;
 // foil: a rainbow that slides with the view angle, an etched sparkle pattern, a moving glare; rounded corners.
-// The pack's wrapper (twoSide) is shaded, crinkled, and silver on the inside where it curls over.
+// The pack's wrapper (twoSide) is shaded, crinkled, and metallised silver on the inside where it curls over; its crimped
+// ends (crimp: their height in v) are pressed ridges without the rainbow. artV: a card's art window in v.
 const FRAG = `uniform sampler2D map; uniform float foil; uniform float galaxy; uniform float time; uniform vec3 light; uniform float corner; uniform float back;
-uniform float twoSide; uniform float crinkle;
+uniform float twoSide; uniform float crinkle; uniform float crimp; uniform vec2 artV;
 varying vec2 vUv; varying vec3 vN; varying vec3 vV; varying vec3 vP;
 vec3 hsv(float h, float s, float v){ vec3 k = clamp(abs(mod(h*6.0+vec3(0.,4.,2.),6.)-3.)-1.,0.,1.); return v*mix(vec3(1.),k,s); }
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
@@ -33,18 +34,21 @@ void main(){
   vec3 n = normalize(vN), v = normalize(vV);
   if (crinkle > 0.0) { vec2 cr = vec2(sin(uv.y * 83.0 + sin(uv.x * 37.0 + uv.y * 11.0) * 2.3) + 0.6 * sin(uv.y * 151.0 + sin(uv.x * 23.0) * 4.0), sin(uv.x * 67.0 + sin(uv.y * 29.0 - uv.x * 7.0) * 3.1) + 0.6 * sin(uv.x * 173.0 + sin(uv.y * 41.0) * 3.0)) * (0.5 + hash(floor(uv * vec2(9.0, 14.0)))); n = normalize(n + vec3(cr * crinkle, 0.0)); }
   bool inside = twoSide > 0.0 && !gl_FrontFacing;
+  float cz = crimp > 0.0 ? 1.0 - step(crimp, uv.y) * step(uv.y, 1.0 - crimp) : 0.0;
+  if (cz > 0.0) n = normalize(n + vec3(sin(uv.x * 314.16) * (inside ? 0.15 : 0.5), 0.0, 0.0));
   if (inside) n = -n;
   float ndv = max(dot(n, v), 0.0);
-  vec3 col = inside ? vec3(0.62, 0.66, 0.74) * (0.8 + 0.2 * hash(floor(uv * vec2(70.0, 110.0)))) : base.rgb;
+  vec3 col = base.rgb;
+  if (inside) { vec3 rf = reflect(-v, n); col = vec3(0.7, 0.73, 0.8) * (0.5 + 0.38 * rf.y + 0.2 * sin(rf.x * 7.0 + rf.y * 4.0 + 1.3)) * (0.9 + 0.1 * hash(floor(uv * vec2(70.0, 110.0)))); }
   if (twoSide > 0.0) col *= 0.72 + 0.42 * max(dot(n, normalize(light - vP)), 0.0);
   if (foil > 0.0 && !inside) {
     float t = uv.x * 1.3 + uv.y * 0.8 + v.x * 1.8 - v.y * 1.2 + time * 0.03;
     vec3 rain = hsv(fract(t), 0.75, 1.0);
     vec2 g = floor(uv * vec2(180.0, 252.0)); float sp = step(0.93, hash(g)) * (0.5 + 0.5 * sin(time * 3.0 + hash(g + 3.1) * 40.0 + v.x * 20.0));
     float diag = 0.5 + 0.5 * sin((uv.x + uv.y) * 60.0 + v.x * 10.0);
-    float art = step(0.455, uv.y) * step(uv.y, 0.877) * step(0.08, uv.x) * step(uv.x, 0.92);
+    float art = step(artV.x, uv.y) * step(uv.y, artV.y) * step(0.08, uv.x) * step(uv.x, 0.92);
     float frame = 1.0 - step(0.075, uv.x) * step(uv.x, 0.925) * step(0.045, uv.y) * step(uv.y, 0.955);
-    float mask = twoSide > 0.0 ? 0.75 : 0.35 + 0.65 * max(art, frame);   // a card's foil favours its art and frame; a wrapper shines all over
+    float mask = (twoSide > 0.0 ? 0.75 : 0.35 + 0.65 * max(art, frame)) * (1.0 - 0.92 * cz);   // a card's foil favours its art and frame; a wrapper shines all over
     float band = pow(0.5 + 0.5 * sin((uv.x * 0.8 - uv.y * 1.2 + v.x * 2.5 + v.y * 1.5) * 6.2832), 6.0);   // a sheen that sweeps as the card turns
     float s = foil * mask * (0.18 + 0.2 * diag + 0.45 * sp + 0.7 * band);
     col = col + rain * s * 0.42 * (1.1 - ndv * 0.5);
@@ -56,6 +60,8 @@ void main(){
   col += spec * vec3(1.0, 0.97, 0.9);
   gl_FragColor = vec4(col, 1.0);
 }`;
+
+const VS_UV = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
 
 async function ensureThree() {
   if (THREE) return;
@@ -104,7 +110,7 @@ function setup() {
     pg.attributes.position.needsUpdate = true;
     light.set(Math.sin(R.t * 0.6) * 4, 2.5 + Math.cos(R.t * 0.4) * 1.5, 6);
     for (let i = R.tweens.length - 1; i >= 0; i--) { const tw = R.tweens[i]; tw.t += dt; const k = Math.min(1, tw.t / tw.dur); tw.fn(tw.ease ? tw.ease(k) : k); if (k >= 1) { R.tweens.splice(i, 1); tw.done?.(); } }
-    for (let i = R.bursts.length - 1; i >= 0; i--) { const b = R.bursts[i]; b.t += dt; b.update(b.t); if (b.t > b.life) { scene.remove(b.obj); R.bursts.splice(i, 1); } }
+    for (let i = R.bursts.length - 1; i >= 0; i--) { const b = R.bursts[i]; b.t += dt; b.update(b.t); if (b.t > b.life) { scene.remove(b.obj); b.obj.geometry?.dispose(); b.obj.material?.dispose(); R.bursts.splice(i, 1); } }
     scene.traverse((o) => { if (o.material?.uniforms?.time && o !== rift) { o.material.uniforms.time.value = R.t; o.material.uniforms.light.value.copy(light); } });
     R.onFrame?.(dt);
     if (R.shake > 0) { R.shake = Math.max(0, R.shake - dt * 3); camera.position.x = (Math.random() - 0.5) * R.shake * 0.15; camera.position.y = (Math.random() - 0.5) * R.shake * 0.15; }
@@ -127,10 +133,11 @@ const ease = { out: (k) => 1 - Math.pow(1 - k, 3), inOut: (k) => (k < 0.5 ? 4 * 
 const tween = (dur, fn, done, e = ease.out) => R.tweens.push({ t: 0, dur, fn, done, ease: e });
 const wait = (s) => new Promise((r) => tween(s, () => {}, r));
 
-function foilMaterial(tex, foil, galaxy = 0, wrapper = false) {
+function foilMaterial(tex, foil, galaxy = 0, wrapper = false, crimp = 0) {
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
   return new THREE.ShaderMaterial({ uniforms: { map: { value: tex }, foil: { value: foil }, galaxy: { value: galaxy }, time: { value: 0 }, light: { value: new THREE.Vector3() },
-    corner: { value: wrapper ? 0 : 0.045 }, back: { value: 0 }, bend: { value: 0 }, twoSide: { value: wrapper ? 1 : 0 }, crinkle: { value: wrapper ? 0.05 : 0 } },
+    corner: { value: wrapper ? 0 : 0.045 }, back: { value: 0 }, bend: { value: 0 }, twoSide: { value: wrapper ? 1 : 0 }, crinkle: { value: wrapper ? 0.05 : 0 }, crimp: { value: crimp },
+    artV: { value: new THREE.Vector2(tex.image?.artV?.[0] ?? 0.455, tex.image?.artV?.[1] ?? 0.877) } },
   vertexShader: VERT, fragmentShader: FRAG, side: wrapper ? THREE.DoubleSide : THREE.FrontSide });
 }
 /** A card: two faces back to back. Front foil by rarity (foil cards always shine). */
@@ -140,21 +147,61 @@ function cardMesh(card, entry, stats) {
   const back = new THREE.Mesh(new THREE.PlaneGeometry(CW, CH, 16, 1), foilMaterial(new THREE.CanvasTexture(renderBack(1)), 0.25));
   back.rotation.y = Math.PI; front.position.z = 0.004; back.position.z = -0.004;
   g.add(front, back);
-  g.userData = { card, entry };
+  g.userData = { card, entry, rimT: 0, rim: r >= 2 ? rimLight(RARITIES[r].color) : null };
+  if (g.userData.rim) g.add(g.userData.rim);
   return g;
 }
-function burst(pos, color, n = 80, speed = 3) {
+function burst(pos, color, n = 80, speed = 3, behind = false) {   // behind: sparks only fly back and out (past a card's edges, never across its face)
   const geo = new THREE.BufferGeometry(), p = new Float32Array(n * 3), v = [];
-  for (let i = 0; i < n; i++) { p.set([pos.x, pos.y, pos.z], i * 3); const a = Math.random() * Math.PI * 2, b = Math.random() * Math.PI - Math.PI / 2, s = speed * (0.3 + Math.random()); v.push([Math.cos(a) * Math.cos(b) * s, Math.sin(b) * s, Math.sin(a) * Math.cos(b) * s * 0.4]); }
+  for (let i = 0; i < n; i++) { p.set([pos.x, pos.y, pos.z], i * 3); const a = Math.random() * Math.PI * 2, b = Math.random() * Math.PI - Math.PI / 2, s = speed * (0.3 + Math.random()), vz = Math.sin(a) * Math.cos(b) * s * 0.4; v.push([Math.cos(a) * Math.cos(b) * s, Math.sin(b) * s, behind ? -Math.abs(vz) : vz]); }
   geo.setAttribute('position', new THREE.BufferAttribute(p, 3));
   const m = new THREE.Points(geo, new THREE.PointsMaterial({ color, size: 0.09, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
   R.scene.add(m);
   R.bursts.push({ obj: m, t: 0, life: 1.4, update: (t) => { const a = geo.attributes.position.array; for (let i = 0; i < n; i++) { a[i * 3] += v[i][0] * 0.016; a[i * 3 + 1] += (v[i][1] - t * 2) * 0.016; a[i * 3 + 2] += v[i][2] * 0.016; } geo.attributes.position.needsUpdate = true; m.material.opacity = 1 - t / 1.4; } });
 }
-function pillar(pos, color) {
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.6, 16, 32, 1, true), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
-  m.position.set(pos.x, pos.y, pos.z - 1.5); R.scene.add(m);
-  R.bursts.push({ obj: m, t: 0, life: 1.8, update: (t) => { m.material.opacity = Math.sin(Math.min(1, t / 1.8) * Math.PI) * 0.35; m.rotation.y += 0.05; } });
+/** Soft god rays behind a revealed card (radial, at most ~35% light), following it while it shows and fading as it goes. */
+function godRays(m, color, a0, hold) {
+  const mat = new THREE.ShaderMaterial({ uniforms: { col: { value: new THREE.Color(color) }, a: { value: 0 }, t: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: VS_UV,
+    fragmentShader: `uniform vec3 col; uniform float a, t; varying vec2 vUv;
+      void main(){ vec2 p = vUv - 0.5; float r = length(p) * 2.0, an = atan(p.y, p.x);
+        float rays = pow(0.5 + 0.5 * sin(an * 11.0 + t * 0.4), 4.0) * 0.7 + pow(0.5 + 0.5 * sin(an * 7.0 - t * 0.25 + 1.7), 6.0) * 0.6;
+        float g = (rays * smoothstep(1.0, 0.2, r) + exp(-r * 4.0) * 0.5) * smoothstep(0.0, 0.1, r);
+        gl_FragColor = vec4(col * g * a, 1.0); }` });
+  const o = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), mat), life = hold + 0.7;
+  o.raycast = () => {}; R.scene.add(o);
+  R.bursts.push({ obj: o, t: 0, life, update: (t) => { o.position.set(m.position.x, m.position.y, m.position.z - 1); mat.uniforms.t.value = t; mat.uniforms.a.value = a0 * Math.min(1, t / 0.25) * (1 - sstep(hold, life, t)); } });
+}
+/** A rim of light round a card (a child behind its faces: only the halo past its edge shows, whichever way it faces). */
+function rimLight(color) {
+  const W = CW + 0.8, H = CH + 0.8, rad = 0.045 * CH, f = (v) => v.toFixed(4);
+  const mat = new THREE.ShaderMaterial({ uniforms: { col: { value: new THREE.Color(color) }, a: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: VS_UV,
+    fragmentShader: `uniform vec3 col; uniform float a; varying vec2 vUv;
+      void main(){ vec2 p = (vUv - 0.5) * vec2(${f(W)}, ${f(H)}), q = abs(p) - vec2(${f(CW / 2 - rad)}, ${f(CH / 2 - rad)});
+        float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - ${f(rad)};
+        float g = d > 0.0 ? exp(-d * 10.0) * 0.55 + exp(-d * 45.0) * 0.9 : 0.0;
+        gl_FragColor = vec4(col * g * a, 1.0); }` });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(W, H), mat);
+  m.position.z = -0.012; m.visible = false; m.raycast = () => {};
+  return m;
+}
+/** The sticker on a revealed card's art: NEW, or DUPE and what the copy became (Essence for heroes and trophies). */
+function badgeMesh(r) {
+  const c = makeCanvas(360, 136), x = c.getContext('2d'), dup = r.dup;
+  const sub = dup ? (r.gain ? `+${r.gain} ✧ ESSENCE` : '+1 COPY') : r.foil ? '✦ FOIL ✦' : '';
+  x.beginPath(); x.moveTo(32, 10); x.arcTo(350, 10, 350, 126, 24); x.arcTo(350, 126, 10, 126, 24); x.arcTo(10, 126, 10, 10, 24); x.arcTo(10, 10, 350, 10, 24); x.closePath();
+  const g = x.createLinearGradient(0, 10, 0, 126);
+  for (const [k, cc] of (dup ? [[0, '#dfe8f8'], [0.5, '#8a9cc0'], [1, '#3c4868']] : [[0, '#fff4b0'], [0.5, '#ffc23a'], [1, '#b8641a']])) g.addColorStop(k, cc);
+  x.save(); x.shadowColor = 'rgba(0,0,0,0.65)'; x.shadowBlur = 10; x.shadowOffsetY = 3; x.fillStyle = g; x.fill(); x.restore();
+  x.lineWidth = 6; x.strokeStyle = '#120a04'; x.stroke();
+  x.lineWidth = 2; x.strokeStyle = 'rgba(255,255,255,0.6)'; x.beginPath(); x.moveTo(36, 18); x.lineTo(324, 18); x.stroke();
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `900 ${sub ? 48 : 64}px Cinzel, serif`;
+  x.lineWidth = 6; x.strokeStyle = dup ? '#141a2a' : 'rgba(255,250,220,0.7)'; x.strokeText(dup ? 'DUPE' : 'NEW!', 180, sub ? 48 : 70);
+  x.fillStyle = dup ? '#ffffff' : '#2a1404'; x.fillText(dup ? 'DUPE' : 'NEW!', 180, sub ? 48 : 70);
+  if (sub) { x.font = '800 32px "Alegreya Sans", sans-serif'; x.lineWidth = 4; x.strokeStyle = dup ? 'rgba(10,14,30,0.7)' : 'rgba(255,240,200,0.6)'; x.strokeText(sub, 180, 98); x.fillStyle = dup ? '#ffffff' : '#3a1c06'; x.fillText(sub, 180, 98); }
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.86 * 136 / 360), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
+  m.position.set(-0.74, 1.12, 0.014); m.rotation.z = 0.09; m.raycast = () => {};   // top left of the art: long pieces lie head up and right
+  return m;
 }
 
 /** The booster's wrapper art: foil colour, the pack's name, a hero from its class and the logo. */
@@ -163,17 +210,22 @@ async function packTexture(pack) {
   const g = x.createLinearGradient(0, 0, 600, 920); g.addColorStop(0, shade(col, 0.2)); g.addColorStop(0.5, shade(col, -0.45)); g.addColorStop(1, shade(col, -0.75));
   x.fillStyle = g; x.fillRect(0, 0, 600, 920);
   for (let i = 0; i < 40; i++) { x.strokeStyle = rgba('#ffffff', 0.04 + Math.random() * 0.05); x.lineWidth = 2 + Math.random() * 8; x.beginPath(); x.moveTo(Math.random() * 600, 0); x.lineTo(Math.random() * 600, 920); x.stroke(); }
-  // crimped ends
-  x.fillStyle = shade(col, -0.6); for (const y of [0, 880]) { x.fillRect(0, y, 600, 40); x.fillStyle = rgba('#000000', 0.35); for (let i = 0; i < 600; i += 12) x.fillRect(i, y, 6, 40); x.fillStyle = shade(col, -0.6); }
+  // the printed band on the tear strip, between the crimp and the perforation: it goes with the strip
+  x.save(); x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 15px Cinzel, serif'; x.fillStyle = rgba('#ffffff', 0.6); x.shadowColor = col; x.shadowBlur = 8;
+  x.fillText('✦  RIFT CARDS  ·  VELSCOUR DEFENSE  ·  RIFT CARDS  ✦', 300, 59); x.restore();
   const cls = pack.art, hero = HEROES.find((h) => h.cls === cls && h.core);
-  try {
-    await loadHeroHD(heroBaseLook(hero)); const img = heroCanvas(heroBaseLook(hero), HDK);
+  try { // a three-quarter figure in the painted armor alone (no held overlays), cropped by the name and the crimp
+    const look = { ...heroBaseLook(hero), weapon: -1, offhand: -1 };
+    await loadHeroHD(look); const img = heroCanvas(look, HDK);
     if (img) { // the HD sheets keep a faint box of near-zero alpha round each pose: drop it, or the foil lights it up as a rectangle
       const cl = makeCanvas(img.width, img.height), cx = cl.getContext('2d'); cx.drawImage(img, 0, 0);
       const id = cx.getImageData(0, 0, cl.width, cl.height), d = id.data; for (let i = 3; i < d.length; i += 4) if (d[i] < 40) d[i] = 0; cx.putImageData(id, 0, 0);
-      const k = 620 / (img.feet - img.headTop * 0.7); x.globalAlpha = 0.95; x.drawImage(cl, 300 - img.width * k / 2, 860 - img.feet * k, img.width * k, img.height * k); x.globalAlpha = 1;
+      const k = 1.47 * 620 / (img.feet - img.headTop * 0.7), top = img.headTop - img.height * 0.045;
+      x.globalAlpha = 0.97; x.drawImage(cl, 300 - img.width * k / 2, 176 - top * k, img.width * k, img.height * k); x.globalAlpha = 1;
     }
   } catch { /* art optional */ }
+  // crimped ends (over the figure's feet)
+  x.fillStyle = shade(col, -0.6); for (const y of [0, 880]) { x.fillRect(0, y, 600, 40); x.fillStyle = rgba('#000000', 0.35); for (let i = 0; i < 600; i += 12) x.fillRect(i, y, 6, 40); x.fillStyle = shade(col, -0.6); }
   const v = x.createLinearGradient(0, 520, 0, 900); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.85)'); x.fillStyle = v; x.fillRect(0, 520, 600, 380);
   x.textAlign = 'center'; x.fillStyle = '#fff'; x.shadowColor = col; x.shadowBlur = 20;
   x.font = '900 34px Cinzel, serif'; x.fillText('VELSCOUR DEFENSE', 300, 138);
@@ -206,7 +258,7 @@ class Spring {
   step(dt, k, c) { const h = dt / 2; for (let i = 0; i < 2; i++) { this.u += (k * (this.t - this.v) - c * this.u) * h; this.v += this.u * h; } return this.v; }
 }
 const springs = (m) => { const s = { K: 60, C: 11 }; for (const k of ['x', 'y', 'z']) s[k] = new Spring(m.position[k]); s.s = new Spring(m.scale.x); for (const k of ['x', 'y', 'z']) s['r' + k] = new Spring(m.rotation[k]); return s; };
-const drop = (o) => { o.parent?.remove(o); o.traverse((c) => { c.geometry?.dispose?.(); c.material?.uniforms?.map?.value?.dispose?.(); c.material?.dispose?.(); }); };
+const drop = (o) => { o.parent?.remove(o); o.traverse((c) => { c.geometry?.dispose?.(); c.material?.uniforms?.map?.value?.dispose?.(); c.material?.map?.dispose?.(); c.material?.dispose?.(); }); };
 
 /** The back of the wrapper: darker foil, the blurb and a barcode. */
 function packBackTexture(pack) {
@@ -253,7 +305,7 @@ function shredder(color) {
 }
 
 /**
- * Open a pack in 3D. results: [{ card, foil, dup, entry }] from gacha.openPack. Resolves when the Commander is done;
+ * Open a pack in 3D. results: [{ card, foil, dup, entry, gain }] from gacha.openPack (revealed worst to best). Resolves when the Commander is done;
  * opts.again: a function to open another (returns a promise) shown as a button.
  * The tear is physical: drag along the top seam and the strip peels off behind the pointer, curling over (silver
  * inside), the rip running only as fast as the pull; it flies off when it comes free and the stack slides out as the
@@ -263,35 +315,57 @@ export async function openPack3D(pack, results, opts = {}) {
   await ensureThree();
   await document.fonts?.ready;
   await Promise.all(results.map((r) => ensureCardArt(r.card).catch(() => {})));
+  results = results.map((r, i) => [r, i]).sort((a, b) => a[0].card.rarity - b[0].card.rarity || a[1] - b[1]).map((a) => a[0]);   // the best pull comes out last
   setup();
   const V3 = THREE.Vector3;
   R.riftMat.uniforms.tint.value.set(pack.color);
   const hint = ui(`<div class="p3-hint">Drag along the top seam to tear it open</div><div class="p3-name"></div><div class="p3-swipe"></div><div class="p3-ui"><button class="btn ghost" data-k="skip">Reveal all ⏭</button></div>`);
   const hintEl = hint.querySelector('.p3-hint'), nameEl = hint.querySelector('.p3-name'), swipe = hint.querySelector('.p3-swipe');
-  const wrap = await packTexture(pack), cut = Math.round(wrap.height * 0.09);
-  const piece = (y, h, edge) => { const c = makeCanvas(wrap.width, h), x = c.getContext('2d'); x.drawImage(wrap, 0, y, wrap.width, h, 0, 0, wrap.width, h); edge?.(x, c.width, h); return new THREE.CanvasTexture(c); };
+  // one face for the body and the strip, each mapped to the part of it it covers, so the art (and the foil's crinkle)
+  // runs on across the tear; the perforation and notches above the seam, the torn edge's light below it
+  const wrap = await packTexture(pack), VS = 1 - SH / PH, cut = wrap.height * SH / PH, face = makeCanvas(wrap.width, wrap.height), fx = face.getContext('2d'), FW = face.width;
+  fx.drawImage(wrap, 0, 0);
+  fx.setLineDash([12, 9]); fx.strokeStyle = rgba('#ffffff', 0.4); fx.lineWidth = 2; fx.beginPath(); fx.moveTo(0, cut - 7); fx.lineTo(FW, cut - 7); fx.stroke(); fx.setLineDash([]);
+  fx.fillStyle = rgba('#000000', 0.55); for (const [a, b] of [[0, 16], [FW, FW - 16]]) { fx.beginPath(); fx.moveTo(a, cut - 18); fx.lineTo(b, cut - 7); fx.lineTo(a, cut - 1); fx.fill(); }
+  fx.fillStyle = 'rgba(235,240,255,0.55)'; fx.fillRect(0, cut, FW, 3);
+  const faceTex = new THREE.CanvasTexture(face), CRIMP = 40 / 920;
+  const remapV = (geo, lo, hi) => { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, lo + uv.getY(i) * (hi - lo)); uv.needsUpdate = true; };
+  const pillow = (x, y) => 0.04 * Math.sin(Math.PI * (x / PW + 0.5)) * Math.sin(Math.PI * (y / PH + 0.5));   // the sealed pack's soft bulge, strip and all
   const packG = new THREE.Group();
   // the body: a pillow of foil, front and back layers (one geometry, the back turned round), crimped at the bottom; its mouth puffs open once torn
   const bodyGeo = new THREE.PlaneGeometry(PW, PH - SH, 96, 40), bpos = bodyGeo.attributes.position, brest = Float32Array.from(bpos.array);
+  remapV(bodyGeo, 0, VS);
   const shapeBody = (open) => {
     for (let i = 0; i < bpos.count; i++) {
       const x = brest[i * 3], y = brest[i * 3 + 1] - SH / 2, u = x / PW + 0.5, v = (y + PH / 2) / (PH - SH);
-      bpos.setXYZ(i, x, y + (Math.abs(y - YS) < 1e-4 ? jag(x) : 0), 0.2 * Math.pow(Math.sin(Math.PI * u), 0.6) * sstep(0, 0.09, v) * (sstep(1, 0.8, v) + (1 - sstep(1, 0.8, v)) * open * 0.85));
+      bpos.setXYZ(i, x, y + (Math.abs(y - YS) < 1e-4 ? jag(x) : 0), 0.2 * Math.pow(Math.sin(Math.PI * u), 0.6) * sstep(0, 0.09, v) * (sstep(1, 0.8, v) + (1 - sstep(1, 0.8, v)) * open * 0.85) + pillow(x, y));
     }
     bpos.needsUpdate = true; bodyGeo.computeVertexNormals();
   };
   shapeBody(0);
-  const front = new THREE.Mesh(bodyGeo, foilMaterial(piece(cut, wrap.height - cut, (x, w) => { x.fillStyle = 'rgba(235,240,255,0.55)'; x.fillRect(0, 0, w, 3); }), 0.55, 0, true));
-  const back = new THREE.Mesh(bodyGeo, foilMaterial(new THREE.CanvasTexture(packBackTexture(pack)), 0.3, 0, true)); back.rotation.y = Math.PI;
+  const front = new THREE.Mesh(bodyGeo, foilMaterial(faceTex, 0.55, 0, true, CRIMP));
+  const bk = packBackTexture(pack), bk2 = makeCanvas(bk.width, Math.round(bk.height / VS));   // the back's design on the body alone (the strip's back is the silver inside)
+  bk2.getContext('2d').drawImage(bk, 0, bk2.height - bk.height);
+  const back = new THREE.Mesh(bodyGeo, foilMaterial(new THREE.CanvasTexture(bk2), 0.3, 0, true, 20 / bk2.height)); back.rotation.y = Math.PI;
   // the strip: its vertices are reshaped every frame while it tears; rest[] is where each sits on the sealed pack
-  const SC = 96, SR = 3, stripGeo = new THREE.PlaneGeometry(PW, SH, SC, SR), spos = stripGeo.attributes.position, rest = new Float32Array(spos.count * 3);
-  for (let i = 0; i < spos.count; i++) { const x = spos.getX(i), y = spos.getY(i) + YC; rest.set([x, i >= SR * (SC + 1) ? y + jag(x) : y, 0], i * 3); }
+  const SC = 96, SR = 3, stripGeo = new THREE.PlaneGeometry(PW, SH, SC, SR), spos = stripGeo.attributes.position, rest = new Float32Array(spos.count * 3), twSign = new Int8Array(SC + 1).fill(1);
+  for (let i = 0; i < spos.count; i++) { const x = spos.getX(i), y = spos.getY(i) + YC; rest.set([x, i >= SR * (SC + 1) ? y + jag(x) : y, pillow(x, y)], i * 3); }
   spos.array.set(rest); spos.needsUpdate = true; stripGeo.computeVertexNormals();
-  const strip = new THREE.Mesh(stripGeo, foilMaterial(piece(0, cut, (x, w, h) => {
-    x.setLineDash([12, 9]); x.strokeStyle = rgba('#ffffff', 0.4); x.lineWidth = 2; x.beginPath(); x.moveTo(0, h - 7); x.lineTo(w, h - 7); x.stroke();
-    x.fillStyle = rgba('#000000', 0.55); for (const [a, b] of [[0, 16], [w, w - 16]]) { x.beginPath(); x.moveTo(a, h - 18); x.lineTo(b, h - 7); x.lineTo(a, h + 4); x.fill(); } // tear notches
-  }), 0.55, 0, true));
-  packG.add(front, back, strip);
+  remapV(stripGeo, VS, 1);
+  const strip = new THREE.Mesh(stripGeo, foilMaterial(faceTex, 0.55, 0, true, CRIMP));
+  // light leaking from the opened seam in the colour of the best card inside: it grows past half way, flares when the strip goes
+  const best = results.reduce((m, r) => Math.max(m, r.card.rarity), 0), GW = PW * 1.3, GH = 2.6, GY = -GH * 0.3;
+  const glowMat = new THREE.ShaderMaterial({ uniforms: { col: { value: new THREE.Color(RARITIES[best].color) }, amt: { value: 0 }, open: { value: 0 }, side: { value: 1 }, t: { value: 0 } },
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: VS_UV,
+    fragmentShader: `uniform vec3 col; uniform float amt, open, side, t; varying vec2 vUv;
+      void main(){ vec2 p = (vUv - 0.5) * vec2(${GW.toFixed(3)}, ${GH.toFixed(3)}); float yy = p.y - ${GY.toFixed(3)}, xm = p.x * side, xo = ${(-PW / 2).toFixed(3)} + open * ${PW.toFixed(3)};
+        float span = smoothstep(${(-PW / 2 - 0.2).toFixed(3)}, ${(-PW / 2 + 0.15).toFixed(3)}, xm) * (1.0 - smoothstep(xo - 0.25, xo + 0.1, xm));
+        float up = exp(-max(yy, 0.0) * 2.4) * smoothstep(-0.15, 0.0, yy), rays = clamp(0.62 + 0.22 * sin(xm * 9.0 + t * 1.3 + sin(xm * 3.7 - t) * 2.2) + 0.16 * sin(xm * 23.0 - t * 2.1 + yy * 3.0), 0.0, 1.0);
+        float a = amt * span * (up * rays * 0.75 + exp(-abs(yy) * 26.0) * 0.85);
+        gl_FragColor = vec4(col * a, 1.0); }` });
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(GW, GH), glowMat); glow.position.set(0, YS - GY, 0.09); glow.renderOrder = 2;
+  let glowT = 0;
+  packG.add(front, back, strip, glow);
   const ps = Math.min(1, view(0).w * 0.8 / PW, view(0).h * 0.68 / PH);
   packG.scale.setScalar(ps); packG.position.set(0, -6, 0);
   R.scene.add(packG);
@@ -325,12 +399,24 @@ export async function openPack3D(pack, results, opts = {}) {
     C.set(xf - m * 0.35 - slack * 0.25, YC - slack * 0.35, m * 0.7 + slack * 0.4 + 0.04);   // leaves the seam peeling toward you, sags when slack
     for (let i = 0; i < spos.count; i++) {
       const x0 = rest[i * 3], y0 = rest[i * 3 + 1], xm = sg * x0;
-      if (xm >= xf || Lf < 1e-4) { a[i * 3] = x0; a[i * 3 + 1] = y0; a[i * 3 + 2] = 0; continue; }
+      if (xm >= xf || Lf < 1e-4) { a[i * 3] = x0; a[i * 3 + 1] = y0; a[i * 3 + 2] = rest[i * 3 + 2]; continue; }
       const t = (xf - xm) / Lf, w0 = (1 - t) * (1 - t), w1 = 2 * (1 - t) * t, w2 = t * t;
       let tx = 2 * (1 - t) * (C.x - H.x) + 2 * t * (Pc.x - C.x), ty = 2 * (1 - t) * (C.y - H.y) + 2 * t * (Pc.y - C.y), tz = 2 * (1 - t) * (C.z - H.z) + 2 * t * (Pc.z - C.z);
       const tl = Math.hypot(tx, ty, tz) || 1; tx /= tl; ty /= tl; tz /= tl;
       let ux = -tx * ty, uy = 1 - ty * ty, uz = -tz * ty; const ul = Math.hypot(ux, uy, uz);   // the strip's width stays square to its length (a ribbon twists, it cannot shear)
       if (ul < 0.2) { ux = 0; uy = 0; uz = 1; } else { ux /= ul; uy /= ul; uz /= ul; }
+      const k = 0.85 * sstep(0.1, 0.85, t);
+      if (k > 0) { // the loose end twists round to face you, so its print reads (thin foil twists as easily as it bends)
+        let zx = -tz * tx, zy = -tz * ty, zz = 1 - tz * tz; const zl = Math.hypot(zx, zy, zz);
+        if (zl > 0.15) {
+          zx /= zl; zy /= zl; zz /= zl;
+          const wx = ty * uz - tz * uy, wy = tz * ux - tx * uz, wz = tx * uy - ty * ux, nx = -wx, ny = -wy, nz = -wz, col = i % (SC + 1);   // w = T x u; the face's normal is -w
+          let ang = Math.atan2((ny * zz - nz * zy) * tx + (nz * zx - nx * zz) * ty + (nx * zy - ny * zx) * tz, nx * zx + ny * zy + nz * zz);
+          if (Math.abs(ang) < 2.5) twSign[col] = ang >= 0 ? 1 : -1; else if (Math.sign(ang) !== twSign[col]) ang = twSign[col] * (2 * Math.PI - Math.abs(ang));   // near a half turn: keep turning the same way
+          const ph = ang * k * sstep(0.15, 0.4, zl), c = Math.cos(ph), sn = Math.sin(ph);
+          ux = ux * c + wx * sn; uy = uy * c + wy * sn; uz = uz * c + wz * sn;
+        }
+      }
       const v = y0 - YC;
       a[i * 3] = sg * (w0 * H.x + w1 * C.x + w2 * Pc.x + ux * v); a[i * 3 + 1] = w0 * H.y + w1 * C.y + w2 * Pc.y + uy * v; a[i * 3 + 2] = w0 * H.z + w1 * C.z + w2 * Pc.z + uz * v;
     }
@@ -356,14 +442,15 @@ export async function openPack3D(pack, results, opts = {}) {
     strip.userData.fly = { v, w: new V3((Math.random() - 0.5) * 5, (Math.random() - 0.5) * 3, sg * (2 + Math.random() * 3)), t: 0 };
     foley('tear', 0.8, 0.12); foley('crinkle', 0.6, 0.3); buzz(18);
     burst(packG.localToWorld(new V3(sg * PW / 2, YS, 0.1)), pack.color, 90, 3);
-    R.riftMat.uniforms.flash.value = 0.9;
+    R.riftMat.uniforms.flash.value = 0.5;
+    glowMat.uniforms.open.value = 1; glowMat.uniforms.amt.value = 1.6 + best * 0.25; glowT = 0.9 + best * 0.12;
     grab = auto = null; state = 'open';
     tween(0.25, (k) => shapeBody(k));
     slideOut();
   };
   // the stack slides up out of the mouth, then the pack slips down off it and falls away
   const slideOut = async () => {
-    await wait(pending ? 0.05 : 0.2);
+    await wait(pending ? 0.05 : 0.42);
     foley('whoosh', 0.5, 0.5);
     cards.forEach((m, i) => { const s = m.userData.sp; s.K = 40 - i * 0.7; s.C = 8; s.y.t = 1.25 + i * 0.01; s.y.u = 1.5; });
     await wait(pending ? 0.25 : 0.45);
@@ -375,7 +462,7 @@ export async function openPack3D(pack, results, opts = {}) {
       const t = springs(m); m.userData.sp = t; t.y.u = uy; t.K = 55 - i; t.C = 10.5;
       t.x.t = 0; t.y.t = -0.15; t.z.t = 0.6 - i * 0.012; t.s.t = s0; t.rx.t = 0; t.ry.t = Math.PI; t.rz.t = (i - (n - 1) / 2) * 0.012;
     });
-    packG.userData.fall = { v: new V3(0, -1.2, 0), w: new V3(-0.9, 0, (Math.random() - 0.5) * 0.9) };
+    packG.userData.fall = { v: new V3(0, -1.2, 0), w: new V3(-0.9, 0, (Math.random() - 0.5) * 0.9) }; glowT = 0;
     foley('crinkle', 0.5, 0.25);
     await wait(pending ? 0.2 : 0.5);
     state = 'cards'; hintEl.textContent = 'Tap to reveal';
@@ -412,8 +499,10 @@ export async function openPack3D(pack, results, opts = {}) {
       packG.localToWorld(wp.set(sg * P.x, P.y, P.z));
       if (dt > 0) pvel.lerp(lastWp.sub(wp).multiplyScalar(-1 / dt), 0.35);
       lastWp.copy(wp);
+      glowT = sstep(0.42, 0.95, (xf + PW / 2) / PW) * (0.75 + best * 0.08); glowMat.uniforms.open.value = (xf + PW / 2) / PW; glowMat.uniforms.side.value = sg;
       if (xf >= PW / 2 - 0.002) detachStrip(); else shapeStrip();
     }
+    glowMat.uniforms.amt.value += (glowT - glowMat.uniforms.amt.value) * Math.min(1, dt * (glowT > glowMat.uniforms.amt.value ? 5 : 2.5)); glowMat.uniforms.t.value += dt;
     const f = strip.userData.fly;
     if (f) {
       f.t += dt; f.v.y -= 9 * dt; f.v.multiplyScalar(Math.exp(-1.1 * dt)); f.v.x += Math.sin(f.t * 8) * 3 * dt;
@@ -430,6 +519,8 @@ export async function openPack3D(pack, results, opts = {}) {
       m.position.set(s.x.step(dt, s.K, s.C), s.y.step(dt, s.K, s.C), s.z.step(dt, s.K, s.C)); m.scale.setScalar(s.s.step(dt, s.K, s.C));
       m.rotation.set(s.rx.step(dt, s.K * 0.8, s.C * 0.8), s.ry.step(dt, s.K * 0.8, s.C * 0.8), s.rz.step(dt, s.K, s.C));
       const b = clamp(-s.ry.u * 0.012 + s.y.u * 0.004, -0.11, 0.11); m.children[0].material.uniforms.bend.value = b; m.children[1].material.uniforms.bend.value = -b;
+      const rim = m.userData.rim; if (rim) { const u = rim.material.uniforms.a; u.value += (m.userData.rimT - u.value) * Math.min(1, dt * 4); rim.visible = u.value > 0.01; }
+      if (m.userData.badge) m.userData.badge.position.z = 0.014 + Math.max(0, b) * 1.45;   // stays on the face as it bows
     }
     shreds.step(dt);
   };
@@ -442,18 +533,27 @@ export async function openPack3D(pack, results, opts = {}) {
     if (!fast) {
       s.K = 95; s.C = 12; s.x.t = 0; s.y.t = -0.1; s.z.t = 2.6; s.s.t = sNear; s.ry.t = 0; s.rz.t = 0; s.rx.t = 0; s.y.u += 4; s.z.u += 3;
       await wait(0.5);
-      nameEl.style.color = col; nameEl.textContent = `${r.card.name}${r.foil ? ' ✦ FOIL' : ''}${r.dup ? (r.card.type === 'hero' ? ' · duplicate: ascension ↑' : ' · another copy') : ' · NEW'}`; nameEl.style.opacity = 1;
-      if (r.card.rarity >= 2) burst(new V3(c.position.x, c.position.y, c.position.z), col, 50 + r.card.rarity * 40, 2 + r.card.rarity);
-      if (r.card.rarity >= 3) { pillar(c.position, col); R.riftMat.uniforms.flash.value = 0.6 + r.card.rarity * 0.25; R.riftMat.uniforms.tint.value.set(col); buzz(25); }
-      if (r.card.rarity >= 4) { R.shake = 1.2; sfx('firebuff', 0.9); buzz([30, 40, 60]); }
-      await wait(r.card.rarity >= 4 ? 1.1 : 0.55);
+      nameEl.style.color = col; nameEl.textContent = `${r.card.name}${r.foil ? ' ✦ FOIL' : ''}${r.dup ? (r.gain ? ` · DUPE +${r.gain} ✧ Essence` : ' · DUPE: another copy') : ' · NEW'}`; nameEl.style.opacity = 1;
+      const rar = r.card.rarity, hold = rar >= 4 ? 1.1 : 0.55;
+      showBadge(c);
+      // the light comes from behind: a rim round the card and soft rays, the card itself stays readable
+      if (rar >= 2) { burst(new V3(c.position.x, c.position.y, c.position.z - 0.25), col, 40 + rar * 30, 2 + rar, true); godRays(c, col, [0, 0, 0.16, 0.24, 0.3, 0.35][rar], hold); c.userData.rimT = 1; }
+      if (rar >= 3) { R.riftMat.uniforms.flash.value = 0.12 + rar * 0.05; buzz(25); }
+      if (rar >= 4) { R.shake = 1.2; sfx('firebuff', 0.9); buzz([30, 40, 60]); }
+      await wait(hold);
       nameEl.style.opacity = 0;
-    }
+    } else showBadge(c);
+    c.userData.rimT = [0, 0, 0.18, 0.32, 0.45, 0.6][r.card.rarity];
     s.K = fast ? 80 : 70; s.C = 12; s.x.t = L.x; s.y.t = L.y; s.z.t = -0.5 + i * 0.01; s.s.t = L.s; s.rx.t = 0; s.ry.t = 0; s.rz.t = L.rz;
     if (fast) s.y.u += 2.5;
     revealed = i + 1; busy = false;
     if (revealed >= cards.length) finish();
     else if (!fast && pending > 0) { pending--; reveal(revealed); }   // taps made while a card was showing
+  };
+  const showBadge = (c) => {
+    if (c.userData.badge) return;
+    const b = c.userData.badge = badgeMesh(c.userData.r); c.add(b); b.scale.setScalar(0.01);
+    tween(0.35, (k) => b.scale.setScalar(Math.max(0.01, k)), null, ease.back);
   };
   const finish = () => {
     state = 'done'; hintEl.textContent = 'Drag a card to tilt it';
@@ -524,6 +624,7 @@ export async function inspectCard(card, entry, stats) {
   setup();
   R.riftMat.uniforms.tint.value.set(RARITIES[card.rarity].color);
   const m = cardMesh(card, entry, stats);
+  const rim = m.userData.rim; if (rim) { rim.material.uniforms.a.value = [0, 0, 0.18, 0.32, 0.45, 0.6][card.rarity]; rim.visible = true; }
   m.scale.setScalar(Math.min(1.25, view(0).w * 0.88 / CW, view(0).h * 0.72 / CH)); R.scene.add(m);
   ui(`<div class="p3-hint">${card.name}</div><div class="p3-ui"><button class="btn ghost" data-k="flip">Flip</button><button class="btn green" data-k="close">Close</button></div>`);
   let rx = 0, ry = 0, tx = 0, ty = 0, drag = null, flip = 0;

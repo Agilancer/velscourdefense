@@ -33,7 +33,17 @@ export function burst(x, y, z, col, n = 10, sp = 2, o = {}) {
   }
 }
 export function ring(x, y, z, r0, r1, dur, col, w = 3) { rings.push({ x, y, z, r0, r1, dur, col, w, t: 0 }); }
-export function float(x, y, z, text, col, size = 13) { if (texts.length > 70) texts.shift(); texts.push({ x, y, z, text, col, size, t: 0 }); }
+export function float(x, y, z, text, col, size = 13) { if (texts.length > 70) texts.shift(); texts.push({ x, y, z, text, col, size, t: 0, dx: 0 }); }
+// Damage numbers: hits on one foe within a quarter second add up into one number (it pops again as it grows), so a
+// crowd under a storm of blows shows a few big readable numbers instead of a pile. Big hits are bigger.
+const fmtN = (v) => v >= 1e6 ? (v / 1e6).toFixed(v >= 1e7 ? 0 : 1) + 'M' : v >= 1e4 ? (v / 1e3).toFixed(v >= 1e5 ? 0 : 1) + 'k' : String(Math.round(v));
+function dmgNum(m, d, col) {
+  const f = texts.find((o) => o.m === m && o.col === col && o.t < 0.25 && o.a < 0.6);
+  const big = Math.min(1, d / Math.max(1, m.maxHp) * 2.5);
+  if (f) { f.v += d; f.text = fmtN(f.v); f.t = Math.min(f.t, 0.05); f.x = m.x; f.y = m.y; f.size = Math.min(22, Math.max(f.size, 11 + big * 9) + 0.6); return; }
+  if (texts.length > 26) texts.shift();
+  texts.push({ x: m.x, y: m.y, z: m.z + 2.2, m, v: d, text: fmtN(d), col, size: 11 + big * 9, t: 0, a: 0, dx: rand(-0.35, 0.35) });
+}
 
 export function updateFx(dt) {
   for (let i = parts.length - 1; i >= 0; i--) {
@@ -44,7 +54,7 @@ export function updateFx(dt) {
     if (p.floor !== undefined && p.z < p.floor) { p.z = p.floor; p.vz *= -0.3; p.vx *= 0.6; p.vy *= 0.6; }
   }
   for (let i = rings.length - 1; i >= 0; i--) if ((rings[i].t += dt) >= rings[i].dur) rings.splice(i, 1);
-  for (let i = texts.length - 1; i >= 0; i--) if ((texts[i].t += dt) >= 1) texts.splice(i, 1);
+  for (let i = texts.length - 1; i >= 0; i--) { texts[i].a = (texts[i].a || 0) + dt; if ((texts[i].t += dt) >= 1) texts.splice(i, 1); }
   for (let i = flashes.length - 1; i >= 0; i--) if ((flashes[i].t += dt) >= flashes[i].dur) flashes.splice(i, 1);
   SF.update(dt);
 }
@@ -57,7 +67,7 @@ export function handleEvents(b, R) {
       case 'hit': {
         const m = e.m, col = EL(e.el);
         if (chance(0.7)) burst(m.x, m.y, m.z + 0.9, col, 4, 1.4, { size: 2 });
-        if (R.settings.numbers && e.d >= 1) float(m.x, m.y, m.z + 2.2, Math.round(e.d), e.u?.def?.kit?.dmg === 'magic' ? '#c8a8ff' : '#ffe8c0', 11);
+        if (R.settings.numbers && e.d >= 1) dmgNum(m, e.d, e.u?.def?.kit?.dmg === 'magic' ? '#c8a8ff' : '#ffe8c0');
         break;
       }
       case 'kill': {
@@ -65,7 +75,7 @@ export function handleEvents(b, R) {
         burst(m.x, m.y, m.z + 0.8, m.boss ? '#ff4030' : '#8a1010', m.boss ? 60 : 14, m.boss ? 4 : 2.2, { add: false, size: 2.5, g: 9 });
         burst(m.x, m.y, m.z + 0.8, '#ffd070', m.boss ? 30 : 4, 1.2, { size: 1.6 });
         R.corpse(m);
-        if (m.boss || m.lt) { R.shake(m.boss ? 14 : 7); sfx('rock_meteor_swarm', 0.9); SF.bigKill(m, m.boss ? '#ff4030' : '#ff9040'); }
+        if (m.boss || m.lt) { R.shake(m.boss ? 14 : 7); R.hitStop?.(m.boss ? 0.14 : 0.06); sfx('rock_meteor_swarm', 0.9); SF.bigKill(m, m.boss ? '#ff4030' : '#ff9040'); }
         else if (m.elite) SF.implode(m.x, m.y, m.z, 0.8, SF.IMPLODE.sun, 18);
         else if (chance(0.25)) sfx('sword_impact_hit', 0.25);
         break;
@@ -80,7 +90,7 @@ export function handleEvents(b, R) {
       }
       case 'empower': ring(e.u.x, e.u.y, e.u.z, 0.2, 1, 0.6, '#ffd060', 3); SF.crossFlare(e.u.x, e.u.y, e.u.z, { s: 0.9, lift: 30 }); burst(e.u.x, e.u.y, e.u.z + 1, '#ffe080', 16, 1.6, { up: 2 }); sfx('firebuff', 0.5); break;
       case 'retreat': burst(e.u.x, e.u.y, e.u.z + 0.8, '#9ad0ff', 14, 1.5); break;
-      case 'wave': R.banner(e.boss ? 'BOSS WAVE' : e.lt ? 'LIEUTENANT' : `WAVE ${e.g}`, e.boss || e.lt ? '#ff4a30' : '#9ad0ff'); if (e.boss || e.lt) sfx('portcullis_gate', 0.8); break;
+      case 'wave': R.banner(e.boss ? 'BOSS WAVE' : e.lt ? 'LIEUTENANT' : b.more ? `WAVE ${e.i + 1}` : `WAVE ${e.i + 1} / ${b.waves.length}`, e.boss || e.lt ? '#ff4a30' : '#9ad0ff'); if (e.boss || e.lt) sfx('portcullis_gate', 0.8); break;
       case 'attack': attackFx(e.u, e.m); break;
       case 'melee': meleeFx(e.u, e.m, e.fx); break;
       case 'breath': breathFx(e.u, e.m, e.r, 1); break;
@@ -154,9 +164,12 @@ function impactFx(e) {
     default: burst(e.x, e.y, e.z + 0.8, col, 5, 1.4);
   }
 }
+// the blows that earn a beat of hit-stop
+const BIG = new Set(['meteor', 'supernova', 'dawnbreak', 'obliterate', 'phalanx', 'cannonade', 'cuts', 'crescendo', 'wyrmfire', 'dive']);
 function skillFx(e, R) {
   const w = e.where || e.u, u = e.u;
   R.skillName(u, e.id);
+  if (BIG.has(e.id)) R.hitStop?.(0.075);
   switch (e.id) {
     case 'dawnbreak': SF.pillar(w.x, w.y, w.z, '#ffe9a0', 1.6); SF.shockwave(w.x, w.y, w.z, 2.4, { color: '#ffe080', delay: 0.08 }); SF.crossFlare(w.x, w.y, w.z, { s: 1.4, dur: 0.5, lift: 30 }); burst(w.x, w.y, w.z + 1, '#fff0b0', 20, 3, { up: 2 }); sfx('firebuff', 1); break;
     case 'whirlwind': SF.shockwave(u.x, u.y, u.z, 1.5, { color: '#ffb070' }); sfx('wave_attack', 0.8); break;
@@ -277,6 +290,13 @@ export function drawOverlays(ctx, b, t) {
         ctx.fillStyle = '#5a3a1e'; ctx.fillRect(x - 5, y - 46, 10, 46); ctx.fillStyle = '#5ac8a0'; ctx.fillRect(x - 8, y - 50, 16, 10); ctx.fillStyle = '#ffe86a'; ctx.fillRect(x - 3, y - 47, 6, 4);
         ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(glow('#ffe86a'), x - 20, y - 68, 40, 40); ctx.globalCompositeOperation = 'source-over';
         if (chance(0.3)) { const a = rand(TAU), r = rand(0.5, z.r); spawn({ x: z.x + Math.cos(a) * r, y: z.y + Math.sin(a) * r, z: z.z + 0.2, vz: 3, life: 0.2, size: 3, size1: 1, color: '#fff6a0', add: true }); }
+        // the totem's zaps: a forked bolt from its crown to a foe in reach every few frames, a pool of light at its foot
+        ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = fade * (0.35 + 0.15 * Math.sin(t * 17)); ctx.drawImage(glow('#9ad8ff'), x - z.r * 40, y - z.r * 20, z.r * 80, z.r * 40); ctx.globalAlpha = fade; ctx.globalCompositeOperation = 'source-over';
+        if (!(t < z.nextZap)) {
+          z.nextZap = t + rand(0.14, 0.28);
+          const foes = b.monsters.filter((m) => (m.x - z.x) ** 2 + (m.y - z.y) ** 2 < z.r * z.r);
+          if (foes.length) { const m = foes[Math.floor(rand(foes.length))]; SF.forkStrike(z.x, z.y, z.z, m.x, m.y, m.z, { color: '#c8e8ff', w: 3.6, dur: 0.22, branches: 2, lift0: 48, lift1: 16 }); }
+        }
         break;
       case 'jelly': {
         ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(glow('#4ab8ff'), x - 50, y - 36, 100, 56); ctx.globalCompositeOperation = 'source-over';
@@ -356,9 +376,9 @@ export function drawParticles(ctx) {
 export function drawTexts(ctx) {
   ctx.textAlign = 'center';
   for (const f of texts) {
-    const [x, y] = P(f.x, f.y, f.z + f.t * 1.3);
+    const e = 1 - (1 - f.t) * (1 - f.t), [x, y] = P(f.x + f.dx * f.t, f.y - f.dx * f.t, f.z + e * 1.2);
     ctx.globalAlpha = Math.min(1, (1 - f.t) * 2.5);
-    ctx.font = `bold ${f.size}px "Alegreya Sans", sans-serif`;
+    ctx.font = `bold ${Math.round(f.size * (1 + 0.55 * Math.max(0, 1 - f.t / 0.12)))}px "Alegreya Sans", sans-serif`;
     ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ctx.strokeText(f.text, x, y); ctx.fillStyle = f.col; ctx.fillText(f.text, x, y);
   }
   ctx.globalAlpha = 1;

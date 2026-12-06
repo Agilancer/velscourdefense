@@ -145,3 +145,27 @@ Continuity from Acts II-III to keep: the old war of Thornmarch (Varric's men, th
 300 years ago at the Caldera, Maudlin's sister Mirabel (unconfirmed), Mortimer's skeletons Ellery, Pim, Gaunt Agnes and
 Bartholomew, Maudlin's crows (Beakworth, Mildred, Mabel), Wren's running tally, Jasper's Ballad of the Bastion (stage
 200 gave its last word: "home"; Act IV starts a second ballad).
+
+## Act VI: City State Phobos (stages 301-360)
+Velscour is gone, but his city is not. Phobos, his walled city across the Bellmourn hills, whose dukes kept his court
+for three hundred years, shuts its gates on the Bastion. It marches its own horde (the x6 monsters: wards, hulking
+knights, creatures and the Dungeon Horrors, seen nowhere else) and three newcomers join: **Sable Quickwick** (Rogue,
+Queen of the Rookeries, guide and fence, joins at 301), **Kaede Ashveil** (Ninja, the Unlit Lantern) and **Ilo
+Cindersole** (Monk, the Barefoot Abbot). The Sixteen are nineteen now, and the dialogs say so.
+31. **The Rookeries (301-310).** Phobos' tenement roofs; Sable shows them over the gate. Boss: the Soot Crown, a chimney
+    sweep who climbed up and never came down.
+32. **The Bone Yards (311-320).** The city ossuary, whose stacked dead have stood up; Mortimer reads their names back to
+    them. Boss: Mournbraid Marrow King, the first of Velscour's court to wake.
+33. **The Guard Tower Ring (321-330).** The moat, the canals and the towers built to keep something in. Boss: the Keelback
+    Leviathan.
+34. **The Cinder Quarter (331-340).** The forge quarter that has burned since Velscour fell; Ilo walks the coals. Boss: the
+    Kiln Without a Door.
+35. **The Bell Summit (341-350).** The snowbound peak where Phobos hangs its bells for the dead. Boss: the Windward Black
+    Knight.
+36. **The Keep of Phobos (351-360).** Final boss: **The Eclipse of Phobos** (the High Ward's Eclipse). Epilogue (360's
+    end): every gate in Phobos opens, Jasper finishes the ballad ("and the city woke, and found it had been free all
+    along"), and the Riftgate's star still hangs over the Hollow.
+
+Act VI keeps the Act II-V pattern (`part13.js`): a dialog at the start of each region's first stage and its end, and at
+every boss. Battlefields: twenty new maps drawn with velscourtactics ground textures (projected on the iso tiles and
+wrapped round the cliffs) and hollowbound's Castle Velscour pieces standing on the field.

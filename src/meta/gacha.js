@@ -86,16 +86,16 @@ export function openPack(save, pack, ten = false, rng = new RNG(Date.now() ^ (sa
   return out.map((card) => grant(save, card, rng.chance(FOIL[card.rarity])));
 }
 
-/** Put a card in the collection: new, or a duplicate that ascends a hero / adds a copy of gear. */
+/** Put a card in the collection: new, or a duplicate that ascends a hero / adds a copy of gear. gain: the Essence a duplicate gave. */
 export function grant(save, card, foil = false) {
-  let e = save.cards[card.id], dup = !!e && e.n > 0;
+  let e = save.cards[card.id], dup = !!e && e.n > 0, gain = 0;
   if (!e) e = save.cards[card.id] = card.type === 'hero' ? { n: 0, lvl: 1, stars: 1, equip: {} } : card.type === 'trophy' ? { n: 0 } : { n: 0, refine: 0 };
   if (card.type === 'hero') {
-    if (dup) save.essence += DUPE_ESSENCE[card.rarity];
+    if (dup) save.essence += (gain = DUPE_ESSENCE[card.rarity]);
     else e.n = 1;
-  } else if (card.type === 'trophy') { if (dup) save.essence += 1 + card.rarity; else e.n = 1; }
+  } else if (card.type === 'trophy') { if (dup) save.essence += (gain = 1 + card.rarity); else e.n = 1; }
   else e.n++;
   if (foil) e.foil = true;
   if (!dup) { save.newCards.push(card.id); save.stats.cards++; }
-  return { card, foil, dup, entry: e };
+  return { card, foil, dup, entry: e, gain };
 }
