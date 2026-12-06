@@ -23,7 +23,7 @@ const files = new Set(), missing = [];
 const want = (p) => (existsSync(A(p)) ? files.add(p) : missing.push(p));
 
 // ui
-want('assets/ui/icon.png'); want('assets/ui/logo.webp');
+want('assets/ui/logo.webp');  // the icon is Defense's own: assets/icon/ (tools/make_icon.py)
 // gear: armor frames per class, the helmets
 for (const cls of Object.keys(art.classes)) {
   for (const f of ['gear.json', 'armor.webp', 'armor_mask.png']) want(`assets/sprites/gear/${cls}/${f}`);
