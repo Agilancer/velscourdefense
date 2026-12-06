@@ -27,6 +27,7 @@ uniform float twoSide; uniform float crinkle; uniform float crimp; uniform vec2 
 varying vec2 vUv; varying vec3 vN; varying vec3 vV; varying vec3 vP;
 vec3 hsv(float h, float s, float v){ vec3 k = clamp(abs(mod(h*6.0+vec3(0.,4.,2.),6.)-3.)-1.,0.,1.); return v*mix(vec3(1.),k,s); }
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
+vec3 srgb(vec3 c){ return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)); }
 void main(){
   vec2 uv = vUv; vec2 q = abs(uv - 0.5) * vec2(${(CW / CH).toFixed(4)}, 1.0) - (vec2(${(CW / CH).toFixed(4)}, 1.0) * 0.5 - corner);
   if (length(max(q, 0.0)) > corner) discard;
@@ -38,7 +39,7 @@ void main(){
   if (cz > 0.0) n = normalize(n + vec3(sin(uv.x * 314.16) * (inside ? 0.15 : 0.5), 0.0, 0.0));
   if (inside) n = -n;
   float ndv = max(dot(n, v), 0.0);
-  vec3 col = base.rgb;
+  vec3 col = twoSide > 0.0 ? base.rgb : srgb(base.rgb);   // a card shows its face as painted, as bright as the 2D card (the map decodes to linear)
   if (inside) { vec3 rf = reflect(-v, n); col = vec3(0.7, 0.73, 0.8) * (0.5 + 0.38 * rf.y + 0.2 * sin(rf.x * 7.0 + rf.y * 4.0 + 1.3)) * (0.9 + 0.1 * hash(floor(uv * vec2(70.0, 110.0)))); }
   if (twoSide > 0.0) col *= 0.72 + 0.42 * max(dot(n, normalize(light - vP)), 0.0);
   if (foil > 0.0 && !inside) {
@@ -141,9 +142,11 @@ function foilMaterial(tex, foil, galaxy = 0, wrapper = false, crimp = 0) {
   vertexShader: VERT, fragmentShader: FRAG, side: wrapper ? THREE.DoubleSide : THREE.FrontSide });
 }
 /** A card: two faces back to back. Front foil by rarity (foil cards always shine). */
+/** The face's scale: at least ~1.2 texels a device pixel when the card is up close (it fills ~3/4 of the screen), up to 2. */
+const faceScale = () => { const dev = Math.min(innerHeight * 0.76, innerWidth * 0.9 * CH / CW) * Math.min(2, devicePixelRatio || 1); return Math.min(2, Math.max(1, Math.ceil(dev * 1.2 / CARD_H * 4) / 4)); };
 function cardMesh(card, entry, stats) {
   const g = new THREE.Group(), r = card.rarity, foil = (entry?.foil ? 0.4 : 0) + [0, 0.04, 0.14, 0.32, 0.5, 0.65][r];
-  const front = new THREE.Mesh(new THREE.PlaneGeometry(CW, CH, 16, 1), foilMaterial(new THREE.CanvasTexture(renderCard(card, entry, 1, stats)), Math.min(1.2, foil), r === 5 ? 1 : 0));
+  const front = new THREE.Mesh(new THREE.PlaneGeometry(CW, CH, 16, 1), foilMaterial(new THREE.CanvasTexture(renderCard(card, entry, faceScale(), stats)), Math.min(1.2, foil), r === 5 ? 1 : 0));
   const back = new THREE.Mesh(new THREE.PlaneGeometry(CW, CH, 16, 1), foilMaterial(new THREE.CanvasTexture(renderBack(1)), 0.25));
   back.rotation.y = Math.PI; front.position.z = 0.004; back.position.z = -0.004;
   g.add(front, back);
@@ -186,21 +189,29 @@ function rimLight(color) {
 }
 /** The sticker on a revealed card's art: NEW, or DUPE and what the copy became (Essence for heroes and trophies). */
 function badgeMesh(r) {
-  const c = makeCanvas(360, 136), x = c.getContext('2d'), dup = r.dup;
-  const sub = dup ? (r.gain ? `+${r.gain} ✧ ESSENCE` : '+1 COPY') : r.foil ? '✦ FOIL ✦' : '';
-  x.beginPath(); x.moveTo(32, 10); x.arcTo(350, 10, 350, 126, 24); x.arcTo(350, 126, 10, 126, 24); x.arcTo(10, 126, 10, 10, 24); x.arcTo(10, 10, 350, 10, 24); x.closePath();
-  const g = x.createLinearGradient(0, 10, 0, 126);
-  for (const [k, cc] of (dup ? [[0, '#dfe8f8'], [0.5, '#8a9cc0'], [1, '#3c4868']] : [[0, '#fff4b0'], [0.5, '#ffc23a'], [1, '#b8641a']])) g.addColorStop(k, cc);
+  const dup = r.dup, W = dup ? 380 : 360, H = dup ? 200 : 136, c = makeCanvas(W, H), x = c.getContext('2d');
+  const sub = dup ? '' : r.foil ? '✦ FOIL ✦' : '';
+  x.beginPath(); x.moveTo(32, 10); x.arcTo(W - 10, 10, W - 10, H - 10, 24); x.arcTo(W - 10, H - 10, 10, H - 10, 24); x.arcTo(10, H - 10, 10, 10, 24); x.arcTo(10, 10, W - 10, 10, 24); x.closePath();
+  const g = x.createLinearGradient(0, 10, 0, H - 10);
+  for (const [k, cc] of (dup ? [[0, '#c8d4ec'], [0.45, '#56668c'], [1, '#1c2440']] : [[0, '#fff4b0'], [0.5, '#ffc23a'], [1, '#b8641a']])) g.addColorStop(k, cc);
   x.save(); x.shadowColor = 'rgba(0,0,0,0.65)'; x.shadowBlur = 10; x.shadowOffsetY = 3; x.fillStyle = g; x.fill(); x.restore();
   x.lineWidth = 6; x.strokeStyle = '#120a04'; x.stroke();
-  x.lineWidth = 2; x.strokeStyle = 'rgba(255,255,255,0.6)'; x.beginPath(); x.moveTo(36, 18); x.lineTo(324, 18); x.stroke();
-  x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `900 ${sub ? 48 : 64}px Cinzel, serif`;
-  x.lineWidth = 6; x.strokeStyle = dup ? '#141a2a' : 'rgba(255,250,220,0.7)'; x.strokeText(dup ? 'DUPE' : 'NEW!', 180, sub ? 48 : 70);
-  x.fillStyle = dup ? '#ffffff' : '#2a1404'; x.fillText(dup ? 'DUPE' : 'NEW!', 180, sub ? 48 : 70);
-  if (sub) { x.font = '800 32px "Alegreya Sans", sans-serif'; x.lineWidth = 4; x.strokeStyle = dup ? 'rgba(10,14,30,0.7)' : 'rgba(255,240,200,0.6)'; x.strokeText(sub, 180, 98); x.fillStyle = dup ? '#ffffff' : '#3a1c06'; x.fillText(sub, 180, 98); }
+  x.lineWidth = 2; x.strokeStyle = 'rgba(255,255,255,0.6)'; x.beginPath(); x.moveTo(36, 18); x.lineTo(W - 36, 18); x.stroke();
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
+  if (dup) { // what the copy became, big and in gold: it is the news
+    x.font = '900 36px Cinzel, serif'; x.lineWidth = 6; x.strokeStyle = '#0c1020'; x.strokeText('DUPE', W / 2, 40); x.fillStyle = '#eef2ff'; x.fillText('DUPE', W / 2, 40);
+    const gold = x.createLinearGradient(0, 66, 0, 182);
+    for (const [k, cc] of [[0, '#fff8c8'], [0.4, '#ffd54a'], [0.75, '#f0a020'], [1, '#c06a10']]) gold.addColorStop(k, cc);
+    for (const [t, f, y] of [[r.gain ? `+${r.gain}` : '+1', '900 72px Cinzel, serif', 100], [r.gain ? '✧ ESSENCE' : 'COPY', '700 40px Cinzel, serif', 158]]) {
+      x.font = f; x.lineWidth = 9; x.strokeStyle = '#1a0c02'; x.strokeText(t, W / 2, y); x.fillStyle = gold; x.fillText(t, W / 2, y);
+    }
+  } else {
+    x.font = `900 ${sub ? 48 : 64}px Cinzel, serif`; x.lineWidth = 6; x.strokeStyle = 'rgba(255,250,220,0.7)'; x.strokeText('NEW!', W / 2, sub ? 48 : 70); x.fillStyle = '#2a1404'; x.fillText('NEW!', W / 2, sub ? 48 : 70);
+    if (sub) { x.font = '800 32px "Alegreya Sans", sans-serif'; x.lineWidth = 4; x.strokeStyle = 'rgba(255,240,200,0.6)'; x.strokeText(sub, W / 2, 98); x.fillStyle = '#3a1c06'; x.fillText(sub, W / 2, 98); }
+  }
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.86 * 136 / 360), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
-  m.position.set(-0.74, 1.12, 0.014); m.rotation.z = 0.09; m.raycast = () => {};   // top left of the art: long pieces lie head up and right
+  const pw = dup ? 0.92 : 0.86, m = new THREE.Mesh(new THREE.PlaneGeometry(pw, pw * H / W), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
+  m.position.set(dup ? -0.72 : -0.74, dup ? 1.06 : 1.12, 0.014); m.rotation.z = 0.09; m.raycast = () => {};   // top left of the art: long pieces lie head up and right
   return m;
 }
 
@@ -533,8 +544,10 @@ export async function openPack3D(pack, results, opts = {}) {
     if (!fast) {
       s.K = 95; s.C = 12; s.x.t = 0; s.y.t = -0.1; s.z.t = 2.6; s.s.t = sNear; s.ry.t = 0; s.rz.t = 0; s.rx.t = 0; s.y.u += 4; s.z.u += 3;
       await wait(0.5);
-      nameEl.style.color = col; nameEl.textContent = `${r.card.name}${r.foil ? ' ✦ FOIL' : ''}${r.dup ? (r.gain ? ` · DUPE +${r.gain} ✧ Essence` : ' · DUPE: another copy') : ' · NEW'}`; nameEl.style.opacity = 1;
       const rar = r.card.rarity, hold = rar >= 4 ? 1.1 : 0.55;
+      if (rar >= 3) { // the big pulls are called out above the card; the rest speak for themselves
+        nameEl.style.color = col; nameEl.classList.add('loud'); nameEl.textContent = `${r.card.name}${r.foil ? ' ✦ FOIL' : ''}${r.dup ? (r.gain ? ` · DUPE +${r.gain} ✧ Essence` : ' · DUPE: another copy') : ' · NEW'}`; nameEl.style.opacity = 1;
+      }
       showBadge(c);
       // the light comes from behind: a rim round the card and soft rays, the card itself stays readable
       if (rar >= 2) { burst(new V3(c.position.x, c.position.y, c.position.z - 0.25), col, 40 + rar * 30, 2 + rar, true); godRays(c, col, [0, 0, 0.16, 0.24, 0.3, 0.35][rar], hold); c.userData.rimT = 1; }
