@@ -173,3 +173,11 @@ img.ki { width: 26px; height: 26px; object-fit: contain; filter: drop-shadow(0 2
   .bh-btn { border-width: 4px 8px; border-image-width: 6px 10px; }
   .dlg .box { border-width: 12px; border-image-width: 24px; }
 }
+
+/* pack opening: the swipe hint that runs along the seam until the Commander grabs it */
+#pack3d .p3-swipe { position: absolute; height: 6px; pointer-events: none; border-radius: 3px; background: linear-gradient(90deg, transparent, #e2ecff 45%, #fff 50%, #e2ecff 55%, transparent) no-repeat;
+  background-size: 34% 100%; animation: p3swipe 1.5s cubic-bezier(.5,0,.4,1) infinite; filter: drop-shadow(0 0 6px #6aa8ff) drop-shadow(0 0 2px #fff); opacity: .9; }
+#pack3d .p3-swipe::after { content: ''; position: absolute; top: -5px; width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(#fff, #9fc4ff 60%, transparent 70%);
+  animation: p3dot 1.5s cubic-bezier(.5,0,.4,1) infinite; }
+@keyframes p3swipe { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+@keyframes p3dot { from { left: -8px; opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } to { left: calc(100% - 8px); opacity: 0; } }
