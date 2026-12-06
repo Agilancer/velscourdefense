@@ -7,6 +7,7 @@ import { monsterImage } from '../art/monsterart.js';
 import { ART } from '../core/assets.js';
 import { D } from '../state.js';
 import * as FX from './fx.js';
+import * as SF from './spellfx.js';
 
 // a stunned hero, greyed once per picture (a canvas filter every frame is a slow path, and missing in some browsers)
 const grey = new WeakMap();
@@ -26,8 +27,8 @@ function unitSprite(look) {
   let c = unitCache.get(key);
   if (c) return c;
   let src = big;
-  const want = 150 / (big.feet - big.headTop);   // head to feet ~150 px
-  while (src.width * want < src.width / 2 - 1) {
+  const want = big.width * 150 / (big.feet - big.headTop);   // the width at which head to feet is ~150 px
+  while (src.width / 2 >= want) {
     const h = makeCanvas(Math.ceil(src.width / 2), Math.ceil(src.height / 2)), hx = h.getContext('2d');
     hx.imageSmoothingEnabled = true; hx.imageSmoothingQuality = 'high'; hx.drawImage(src, 0, 0, h.width, h.height);
     h.k = (src.k || 1) * 0.5; src = h;
@@ -145,6 +146,7 @@ export class BattleView {
     // water shimmer and the posts' daises
     for (const c of cols) if (c.water) { const [x, y] = [isoX(c.x + 0.5, c.y + 0.5), isoY(c.x + 0.5, c.y + 0.5, c.h)]; ctx.strokeStyle = 'rgba(200,240,255,0.25)'; ctx.lineWidth = 1; ctx.beginPath(); const o = Math.sin(t * 2 + c.x + c.y * 1.3) * 6; ctx.moveTo(x - 14 + o, y - 2); ctx.lineTo(x - 2 + o, y - 2); ctx.stroke(); }
     for (const p of b.map.posts) this.drawPost(ctx, p, t);
+    SF.drawGround(ctx);   // scorches, cracks, shock fronts: under the bodies
     // the depth pass: sprites in front-to-back order with raised columns cutting in front of what stands behind them
     const list = [];
     for (const c of cols) if (c.occl) list.push([c.key, 0, c]);
@@ -169,6 +171,7 @@ export class BattleView {
     FX.drawOverlays(ctx, b, t);
     FX.drawShots(ctx, b, t);
     FX.drawParticles(ctx);
+    SF.drawTop(ctx);
     // bars over everything
     for (const m of b.monsters) this.drawBar(ctx, m);
     if (this.sel) this.drawRange(ctx, this.sel.post, this.sel.def, '#9ad0ff');
@@ -264,6 +267,7 @@ export class BattleView {
     const s = 56 / (img.feet - img.headTop), w = img.width * s, h = img.height * s;
     const atk = u.anim < 0.16 ? Math.sin(u.anim / 0.16 * Math.PI) : 0, breathe = Math.sin(t * 2.4 + u.id) * 0.012;
     ctx.save(); ctx.translate(x + atk * 4 * u.face, y - lift); ctx.scale(u.face < 0 ? -1 : 1, 1); ctx.scale(1 - breathe, 1 + breathe);
+    if (u.vanish) ctx.globalAlpha = 0.15;   // the Ninja is out along his dash
     ctx.drawImage(u.stun > 0 ? stunned(img) : img, -w / 2, -img.feet * s, w, h);
     ctx.restore();
     // empower pips, the skill charge ring and stars when stunned
