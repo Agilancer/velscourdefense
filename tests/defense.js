@@ -25,7 +25,10 @@ const mobile = process.argv.includes('mobile');
   await page.goto(BASE + '/index.html');
   await page.waitForFunction(() => window.VDEF && !document.getElementById('loading'), null, { timeout: 30000 });
   await page.waitForTimeout(1200);
-  await step('hub', async () => { await shot('hub'); });
+  await step('title', async () => {
+    await shot('title');
+    await page.click('.ts-start'); await page.waitForSelector('.hub', { timeout: 5000 }); await page.waitForTimeout(900); await shot('hub');
+  });
   await step('menus', async () => {
     for (const s of ['campaign', 'squad', 'collection', 'modes', 'works', 'rewards', 'summon', 'settings']) {
       await page.evaluate((s) => window.VDEF.show(s), s); await page.waitForTimeout(s === 'summon' || s === 'collection' ? 1800 : 600); await shot('menu_' + s);

@@ -1,14 +1,14 @@
-// VELSCOUR DEFENSE frame cost on a phone: an iPhone-sized touch screen (844x390 landscape or 390x844 portrait, DPR 3),
+// VELSCOUR DEFENSE frame cost on a phone: an iPhone-sized touch screen held sideways (844x390, or 932x430 'promax'; DPR 3),
 // the CPU slowed (default 4x), a stage fought on auto at 2x speed. Prints fps, ms per frame in the sim (battle steps),
 // the view's update and draw, the worst frame, and the top self-time functions of a CPU profile.
 // Serve the repo root first (python -m http.server 8317), then:
-//   NODE_PATH=<global node_modules> node tests/perf.js [stages,comma] [portrait|landscape] [throttle] [secs]
+//   NODE_PATH=<global node_modules> node tests/perf.js [stages,comma] [landscape|promax] [throttle] [secs]
 const path = require('path'), fs = require('fs');
 const { chromium } = require('playwright');
 const BASE = process.env.BASE_URL || 'http://localhost:8317';
 const stages = (process.argv[2] || '5,62,148,230,296').split(',').map(Number);
 const orient = process.argv[3] || 'landscape', rate = +(process.argv[4] || 4), secs = +(process.argv[5] || 6);
-const VP = orient === 'portrait' ? { width: 390, height: 844 } : { width: 844, height: 390 };
+const VP = orient === 'promax' ? { width: 932, height: 430 } : { width: 844, height: 390 };   // the game is landscape only
 const CHROMIUM = '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
 fs.mkdirSync(path.join(__dirname, 'out'), { recursive: true });
 

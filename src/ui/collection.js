@@ -60,7 +60,7 @@ export function render(root) {
 function gearInfo(c) {
   const s = D.save, e = s.cards[c.id], box = el('div');
   box.innerHTML = `<h2>${escapeHtml(c.name)}</h2><div class="dim">${c.type === 'hero' ? `${escapeHtml(c.title)} · ${RARITIES[c.rarity].name} ${ART.classes[c.cls].name}` : `${RARITIES[c.rarity].name} ${TYPES[c.type]}${c.cls ? ' · ' + ART.classes[c.cls].name + ' only' : ' · any hero'}`}</div>
-    <div style="display:grid;grid-template-columns:200px 1fr;gap:12px;margin-top:10px"><div data-k="card"></div><div><p>${escapeHtml(c.text)}</p><p class="dim"><i>${escapeHtml(c.flavor || '')}</i></p>
+    <div class="gi-grid"><div data-k="card"></div><div><p>${escapeHtml(c.text)}</p><p class="dim"><i>${escapeHtml(c.flavor || '')}</i></p>
     ${c.type === 'trophy' ? (e?.n > 0 ? `<p>Your ${escapeHtml(c.arch)} trophies: <b>+${+((trophyBonus(s)[c.arch] || 0) * 100).toFixed(1)}%</b> of +${TROPHY_CAP * 100}%.</p>` : '<p class="dim">Not taken yet: it drops from this monster in battles fought with a Rift Seal, or comes in a Bestiary pack.</p>')
       : e?.n > 0 ? `<p>Copies: <b>${e.n}</b> · worn: ${wornCount(s, c.id)} · refine <b>+${e.refine || 0}</b>/5 (each +10% to its bonuses)</p>`
       : `<p class="dim">${c.type === 'hero' ? 'Not recruited yet: Rift Summons at the Summoning Altar bring heroes, and some join through the story.' : 'Not owned yet: summon gear at the Altar.'}</p>`}</div></div>`;
@@ -71,7 +71,7 @@ function gearInfo(c) {
   const spare = e?.n > 0 && c.type !== 'trophy' && c.type !== 'hero' ? freeCopies(s, c.id) - (wornCount(s, c.id) ? 0 : 1) : 0;
   if (spare > 0) btns.push({ label: `Salvage ${spare} spare · +${spare * SALVAGE[c.rarity]}✧`, cls: 'blue', fn: () => { const got = salvage(s, c.id); sfx('chest_close', 0.6); toast(`+${got} essence`); save(); refresh(); } });
   btns.push({ label: 'Close', cls: 'ghost' });
-  modal(box, btns);
+  modal(box, btns, { cls: 'gi' });
 }
 
 // ------------------------------------------------------------------ a hero's sheet
@@ -127,7 +127,7 @@ function pickGear(id, slot) {
     v.insertAdjacentHTML('beforeend', `<span class="count" style="left:4px;right:auto;color:${dp >= 0 ? '#8f8' : '#f88'}">${dp >= 0 ? '+' : ''}${fmt(dp)}</span>`);
     grid.appendChild(v);
   }
-  if (!rows.length) grid.innerHTML = '<p class="dim">No cards for this slot yet. Armory, Nocturne Forge and Reliquary packs at the Summoning Altar bring them.</p>';
+  if (!rows.length) grid.innerHTML = '<p class="dim" style="grid-column:1/-1;margin:4px 0">No cards for this slot yet. Armory, Nocturne Forge and Reliquary packs at the Summoning Altar bring them.</p>';
   box.appendChild(grid);
   const m = modal(box, cur ? [{ label: 'Take off', cls: 'red', fn: () => { equip(s, id, slot, null); save(); refresh(); } }, { label: 'Close', cls: 'ghost' }] : [{ label: 'Close', cls: 'ghost' }], { wide: true });
 }

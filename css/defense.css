@@ -367,23 +367,6 @@ h1, h2, h3, .cinzel { font-family: 'Cinzel', serif; letter-spacing: 0.04em; }
 .act-tab.on { color: #e8d0ff; border-color: #7a4ad0; background: #1e1030; }
 .act-tab.locked { opacity: .4; }
 
-/* phones held upright: the battle HUD in two rows on top, the Bastion works in a row over the tray */
-@media (orientation: portrait) and (max-width: 760px) {
-  .bhud-top { flex-wrap: wrap; gap: 5px; padding: 5px 6px; }
-  .bh-box { padding: 3px 6px; white-space: nowrap; }
-  .bh-stage { max-width: 46vw; }
-  .bh-valor { min-width: 0; flex: 1; }
-  .bh-sp { flex-basis: 100%; justify-content: flex-end; }
-  .bh-btn { padding: 5px 8px; min-width: 36px; }
-  .bossbar { top: 92px; width: 70vw; left: 8px; transform: none; }
-  .callwave { top: 88px; padding: 6px 10px; font-size: 13px; }
-  .bhud-bot { flex-direction: column; align-items: stretch; gap: 4px; }
-  .works { flex-direction: row; }
-  .work { flex: 1; width: auto; min-width: 0; }
-  .work small { display: none; }
-  .tray { width: 100%; }
-  .unit-panel { bottom: 128px; right: 6px; width: min(230px, 62vw); }
-}
 /* phones: the Cards tabs in one row that scrolls sideways, small; the hint only where there is height for it */
 @media (max-width: 760px), (max-height: 500px) {
   .coll-bar { flex-wrap: wrap; gap: 4px 10px; }
@@ -410,5 +393,4 @@ h1, h2, h3, .cinzel { font-family: 'Cinzel', serif; letter-spacing: 0.04em; }
 .navbar { height: calc(var(--nav) + env(safe-area-inset-bottom)); }
 .screen { top: calc(var(--top) + env(safe-area-inset-top)); bottom: calc(var(--nav) + env(safe-area-inset-bottom)); padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); }
 .screen.full { top: 0; bottom: 0; }
-@media (max-width: 480px) { .topbar .title { display: none; } .topbar { gap: 5px; } .topbar .cur { padding: 2px 6px 2px 3px; } }
 .awk { color: #ff5a40; text-shadow: 0 0 6px rgba(255,60,30,.6); }

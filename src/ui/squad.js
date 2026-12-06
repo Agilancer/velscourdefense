@@ -14,7 +14,7 @@ import { sfx } from '../core/audio.js';
 export function render(root) {
   const s = D.save, inSq = s.squad.filter((id) => s.cards['h:' + id]?.n > 0), scale = bigScale();
   root.innerHTML = `<div class="sq-head"><div><b class="cinzel sq-title">Squad ${inSq.length}/${SQUAD_MAX}</b>
-    <div class="dim" style="font-size:13px">Tap to add or remove. The tray in battle follows this order. Heroes are towers: short-range fighters hit hard beside the road, the rest reach far.</div></div>
+    <div class="dim sq-help">Tap to add or remove. The tray in battle follows this order. Heroes are towers: short-range fighters hit hard beside the road, the rest reach far.</div></div>
     <div class="row"><button class="btn" data-k="auto">Auto-pick</button><button class="btn green" data-k="up">Auto-upgrade squad</button></div></div>
     <div class="cards big" data-k="sq"></div><h3 class="cinzel sec-h" data-k="bh">Bench</h3><div class="cards big" data-k="bench"></div>`;
   const sq = root.querySelector('[data-k=sq]'), bench = root.querySelector('[data-k=bench]');

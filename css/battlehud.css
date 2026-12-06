@@ -85,20 +85,11 @@
   .result .mvp-nm { font-size: 12px; }
   .result .mvp-tag { font-size: 11px; }
 }
-@media (max-width: 600px) and (min-height: 521px) {
-  .result.has-mvp { padding-left: 14px; }
-  .result .mvp { position: static; width: auto; margin: 0 auto 4px; }
-}
 @media (max-height: 520px) {
   .result h1 { font-size: 30px; margin: 2px 0; }
   .result .big-stars { font-size: 32px; }
 }
 
-/* upright phones: Valor gets the second HUD row with the speed buttons, wide enough to read */
-@media (orientation: portrait) and (max-width: 760px) {
-  .bh-valor { order: 10; flex: 1 1 130px; min-width: 130px; }
-  .bh-sp { order: 11; flex-basis: auto; flex: 0 0 auto; margin-left: auto; }
-}
 /* short screens: the result's buttons stay pinned at the panel's foot however much it has to say */
 @media (max-height: 520px) {
   .modal.result { display: flex; flex-direction: column; }

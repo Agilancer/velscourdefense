@@ -5,8 +5,9 @@ import { loadArtIndex } from './core/assets.js';
 import { buildCatalog } from './data/cards.js';
 import { loadCardBack } from './cards/cardart.js';
 import { registerScreen, show, refreshChrome } from './ui/app.js';
-import { battleFrame, battleActive, battleCtl } from './ui/battle.js';
+import { battleFrame, battleActive, battleCtl, pauseBattle } from './ui/battle.js';
 import { packOpen } from './cards/pack3d.js';
+import * as title from './ui/title.js';
 import * as hub from './ui/hub.js';
 import * as campaign from './ui/campaign.js';
 import * as squad from './ui/squad.js';
@@ -43,9 +44,16 @@ function backdrop(t) {
   ctx.restore(); ctx.globalCompositeOperation = 'source-over';
 }
 
+// The game is played in landscape. Held upright, the #rotate overlay (css/landscape.css) covers everything: nothing is
+// drawn and a battle stops, and coming back sideways finds it on the pause menu.
+const upright = matchMedia('(orientation: portrait)');
+D.upright = upright.matches;
+upright.addEventListener('change', (e) => { D.upright = e.matches; if (e.matches) pauseBattle(); });
+
 let last = performance.now();
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (D.upright) { requestAnimationFrame(loop); return; }
   D.time += dt; D.frame = (D.frame || 0) + 1;
   try {
     if (battleActive()) battleFrame(dt);
@@ -68,11 +76,11 @@ async function boot() {
   buildCatalog();
   await loadCardBack();
   set(1);
-  for (const [k, m] of Object.entries({ hub, campaign, squad, collection, summon, works, modes, rewards, settings, hero: collection.heroScreen })) registerScreen(k, m);
+  for (const [k, m] of Object.entries({ title, hub, campaign, squad, collection, summon, works, modes, rewards, settings, hero: collection.heroScreen })) registerScreen(k, m);
   applyVolumes();
   document.getElementById('loading').classList.add('done');
   setTimeout(() => document.getElementById('loading').remove(), 600);
-  show('hub');
+  show('title');
   setInterval(() => { if (!battleActive() && !packOpen()) refreshChrome(); }, 30000); // the hourly bounty's dot appears on its own
   addEventListener('beforeunload', () => save(true));
   addEventListener('visibilitychange', () => { if (document.hidden) save(true); });

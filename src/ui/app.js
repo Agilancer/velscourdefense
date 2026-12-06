@@ -25,6 +25,7 @@ export function show(name, args = {}) {
   const mod = screens[name];
   if (!mod.full) { ui.appendChild(topbar(TITLES[name] || '')); ui.appendChild(navbar(name)); }
   const root = el('div', 'screen' + (mod.full ? ' full' : ''));
+  root.dataset.screen = name;
   ui.appendChild(root);
   mod.render(root, args);
   save();
@@ -67,6 +68,7 @@ export function toast(msg, ms) {
 export function modal(content, buttons = [], opts = {}) {
   const bg = el('div', 'modal-bg'), box = el('div', 'modal');
   if (opts.wide) box.style.width = 'min(980px, 100%)';
+  if (opts.cls) box.classList.add(...opts.cls.split(' '));
   if (typeof content === 'string') box.innerHTML = content; else box.appendChild(content);
   const close = () => { bg.remove(); opts.onClose?.(); };
   if (buttons.length) {

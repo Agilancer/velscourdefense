@@ -9,7 +9,7 @@ import { sfx } from '../core/audio.js';
 
 export function render(root) {
   const s = D.save;
-  root.innerHTML = `<div class="panel" style="margin-bottom:12px"><b class="cinzel" style="color:#ffdf9a">No purchases, ever.</b>
+  root.innerHTML = `<div class="panel sm-note"><b class="cinzel" style="color:#ffdf9a">No purchases, ever.</b>
     <span class="dim">Soul Shards come from battles, the daily login, the hourly bounty, quests and achievements. Odds are shown on every pack.
     Hero pity: ${s.pity.hero}/50 summons since your last Legendary.</span></div><div class="packs" data-k="packs"></div>`;
   const grid = root.querySelector('[data-k=packs]');
@@ -17,9 +17,9 @@ export function render(root) {
     const box = el('div', 'pack panel');
     const how = canOpen(s, p), ten = p.ten && canOpen(s, p, true);
     const credit = s.freePacks?.[p.id] || 0;
-    box.innerHTML = `<div data-k="art" style="height:220px"></div><h3 class="cinzel">${escapeHtml(p.name)}</h3><div class="dim" style="font-size:13px">${escapeHtml(p.sub)}</div>
+    box.innerHTML = `<div data-k="art" class="pk-art"></div><h3 class="cinzel">${escapeHtml(p.name)}</h3><div class="dim pk-sub">${escapeHtml(p.sub)}</div>
       <div class="odds">${p.odds.map((w, r) => (w ? `<span class="r${r}">${RARITIES[r].name[0]} ${w}%</span>` : '')).filter(Boolean).join(' · ')}</div>
-      <div class="dim" style="font-size:12px">${escapeHtml(p.text)}</div>
+      <div class="dim pk-text">${escapeHtml(p.text)}</div>
       <div class="row" style="justify-content:center"></div>`;
     packPreview(p).then((c) => box.querySelector('[data-k=art]').appendChild(c));
     const row = box.querySelector('.row');
@@ -28,7 +28,7 @@ export function render(root) {
     btn.onclick = () => go(p, false);
     row.appendChild(btn);
     if (p.ten) { const b10 = el('button', 'btn ' + (ten ? 'blue' : ''), `×10 · ◆${fmt(p.ten)}`); b10.disabled = !ten; b10.onclick = () => go(p, true); row.appendChild(b10); }
-    if (!how && !p.daily) box.querySelector('.row').insertAdjacentHTML('beforeend', `<div class="dim" style="font-size:12px;width:100%">Need ◆${p.price - s.shards} more</div>`);
+    if (!how && !p.daily) box.querySelector('.row').insertAdjacentHTML('beforeend', `<div class="dim pk-need">Need ◆${p.price - s.shards} more</div>`);
     grid.appendChild(box);
   }
 }

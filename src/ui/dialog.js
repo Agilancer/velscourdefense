@@ -52,7 +52,8 @@ export function playStageDialogs(n, at, opts = {}) {
         if (i >= full.length) { clearInterval(typing); typing = null; if (auto) schedule(); }
       }, 22);
     };
-    const schedule = () => { clearTimeout(autoT); autoT = setTimeout(next, 900 + full.length * 28); };
+    // auto waits while the phone is held upright (the turn-your-device overlay hides the scene)
+    const schedule = () => { clearTimeout(autoT); autoT = setTimeout(() => (D.upright ? schedule() : next()), 900 + full.length * 28); };
     const next = () => {
       if (typing) { clearInterval(typing); typing = null; text.textContent = full; if (auto) schedule(); return; }
       li++;
