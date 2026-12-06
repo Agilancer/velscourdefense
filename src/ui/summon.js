@@ -23,7 +23,7 @@ export function render(root) {
       <div class="row" style="justify-content:center"></div>`;
     packPreview(p).then((c) => box.querySelector('[data-k=art]').appendChild(c));
     const row = box.querySelector('.row');
-    const btn = el('button', 'btn ' + (how ? 'green dot' : ''), p.daily ? (how ? 'Open free ✦' : 'Opened today') : how === 'legend' ? 'Use Legend Ticket ★' : how === 'ticket' ? `Use Hero Ticket (${s.tickets.hero})` : how === 'credit' ? `Open free (${credit})` : `Open · ◆${p.price}`);
+    const btn = el('button', 'btn ' + (how ? 'green' : '') + (how && how !== 'shards' ? ' dot' : ''), p.daily ? (how ? 'Open free ✦' : 'Opened today') : how === 'legend' ? 'Use Legend Ticket ★' : how === 'ticket' ? `Use Hero Ticket (${s.tickets.hero})` : how === 'credit' ? `Open free (${credit})` : `Open · ◆${p.price}`);
     btn.disabled = !how;
     btn.onclick = () => go(p, false);
     row.appendChild(btn);

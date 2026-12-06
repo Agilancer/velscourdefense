@@ -4,7 +4,7 @@ import { el, escapeHtml, fmt } from '../core/util.js';
 import { CARDS, POOLS, TYPES, SLOTS } from '../data/cards.js';
 import { KITS, RARITIES, CLASS_IDS } from '../data/kits.js';
 import { ART } from '../core/assets.js';
-import { unitDef, levelCap, trophyBonus } from '../meta/power.js';
+import { unitDef, levelCap, trophyBonus, ownedHeroes } from '../meta/power.js';
 import { levelUp, canLevel, levelUpCost, ascend, canAscend, ascendNeed, wearable, equip, autoEquip, canRefine, refine, refineNeed, salvage, freeCopies, wornCount } from '../meta/upgrade.js';
 import { SALVAGE, TROPHY_CAP, MAX_STARS } from '../data/cards.js';
 /** Five stars, awakened ones (6-10) crimson. */
@@ -23,13 +23,14 @@ import { sfx } from '../core/audio.js';
 const state = { type: 'hero', cls: 'all', all: { hero: true } };
 export function render(root) {
   const s = D.save, tabs = el('div', 'tabs');
-  const newOf = (t) => s.newCards.some((id) => CARDS[id]?.type === t);
+  // a tab's dot: a card in it that can be raised now (only heroes level, ascend and awaken)
+  const actOf = (t) => t === 'hero' && ownedHeroes(s).some((id) => heroDot(s, id));
   for (const t of Object.keys(TYPES)) {
-    const b = el('button', 'tab' + (state.type === t ? ' on' : '') + (newOf(t) ? ' dot' : ''), t === 'trophy' ? 'Trophies' : t === 'hero' ? 'Heroes' : TYPES[t] + 's');
+    const b = el('button', 'tab' + (state.type === t ? ' on' : '') + (actOf(t) ? ' dot' : ''), t === 'trophy' ? 'Trophies' : t === 'hero' ? 'Heroes' : TYPES[t] + 's');
     b.onclick = () => { state.type = t; refresh(); };
     tabs.appendChild(b);
   }
-  const cls = el('select', 'tab'); cls.innerHTML = `<option value="all">All classes</option>` + CLASS_IDS.map((c) => `<option value="${c}" ${state.cls === c ? 'selected' : ''}>${ART.classes[c].name}</option>`).join('');
+  const cls = el('select', 'tab'); cls.innerHTML = `<option value="all">All</option>` + CLASS_IDS.map((c) => `<option value="${c}" ${state.cls === c ? 'selected' : ''}>${ART.classes[c].name}</option>`).join('');
   cls.onchange = () => { state.cls = cls.value; refresh(); };
   const all = !!state.all[state.type], has = (c) => s.cards[c.id]?.n > 0;
   const own = el('button', 'tab' + (all ? '' : ' on'), all ? 'All cards' : 'Owned'); own.onclick = () => { state.all[state.type] = !all; refresh(); };
