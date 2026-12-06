@@ -45,6 +45,8 @@ Screenshots go to `tests/out/` (git-ignored). Look at them: layout bugs don't th
   and the sound names in `src/`); `node tools/art_index.mjs <velscour checkout>` refreshes the snapshot of VELSCOUR's
   data. A newer VELSCOUR has classes Defense has no heroes for (Monk, Rogue, Ninja), so run `defense.js` and
   `iphone.js` after any refresh.
+- The icon is Defense's own, not VELSCOUR's: the Bastion Heart on a battlemented shield over crossed swords, painted
+  by `python tools/make_icon.py` into `assets/icon/` (favicons, 192/512, Apple touch, maskable; `manifest.webmanifest`).
 - The save is `localStorage['velscour_defense_v1']` (keep the key: players' saves from when Defense lived at
   /velscour/defense/ are on the same origin). If you change its shape, extend `migrate()` in `src/state.js`.
 - Difficulty is fitted by a headless sim, not by hand: after battle or economy changes run `calibrate.mjs 0.9` and
