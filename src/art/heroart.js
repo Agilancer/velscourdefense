@@ -88,7 +88,12 @@ export async function loadHeroHD(L) {
   await Promise.all(jobs);
 }
 /** Whether a look can be drawn at hd 4 from the painted art right now. */
-export const heroHDReady = (L) => !!(gear[L.cls] && hdImgs.get(hdArmorPath(L.cls, clamp(L.armor | 0, 1, gear[L.cls].meta.armor.n)))?.img);
+export const heroHDReady = (L) => {
+  if (!gear[L.cls] || !hdImgs.get(hdArmorPath(L.cls, clamp(L.armor | 0, 1, gear[L.cls].meta.armor.n)))?.img) return false;
+  const cl = ART.classes[L.cls];   // the held pieces' paintings too, or a pixel weapon would stand in for them
+  for (const [set, i] of [[cl.weapon, L.weapon], [cl.offhand, L.offhand]]) { const p = set && i >= 0 && heldHDPaths(set, i); if (p && !p.every((q) => hdImgs.get(q)?.img)) return false; }
+  return true;
+};
 
 // ------------------------------------------------------------------ finishes
 const lutCache = new Map();
@@ -335,11 +340,15 @@ export function heroCanvas(L, hd = 2) {
     pieces.push({ set, i, fin, d, hand: S.meta.hand, x: F[0] + d.off[0], y: F[1] + d.off[1], shadow: S.meta.shadow, behind: !!S.meta.behind });
   }
   if (pieces.length === 2 && pieces[0].hand === pieces[1].hand) pieces.shift();
+  // a painted hero whose weapon's painting has not landed yet borrows the pixel piece (smoothed) and is not kept, so
+  // the next call draws the painted one: a cached pixel sword on a painting would stay for good
+  let stopgap = false;
   const sprite = (p) => {
     const b = big && heldCanvasHD(p.set, p.i, p.fin, L.element);
+    if (big && !b) stopgap = true;
     return b ? { s: b.img, x0: p.x + b.ox, y0: p.y + b.oy, q: HDK } : { s: heldCanvas(p.set, p.i, p.fin, L.element, 'held'), x0: p.x, y0: p.y, q: 1 };
   };
-  const put = (S, dx = 0, dy = 0, img = S.s) => { x.imageSmoothingEnabled = S.q > 1 && S.q !== hd; x.imageSmoothingQuality = 'high'; x.drawImage(img, (S.x0 + dx) * hd, (S.y0 + dy) * hd, img.width * hd / S.q, img.height * hd / S.q); };
+  const put = (S, dx = 0, dy = 0, img = S.s) => { x.imageSmoothingEnabled = (S.q > 1 && S.q !== hd) || (!!big && S.q === 1); x.imageSmoothingQuality = 'high'; x.drawImage(img, (S.x0 + dx) * hd, (S.y0 + dy) * hd, img.width * hd / S.q, img.height * hd / S.q); };
   for (const p of pieces) if (p.behind) { const S = sprite(p); if (S.s) put(S); }
   if (big) x.drawImage(big, 0, 0);
   else { x.imageSmoothingEnabled = false; x.drawImage(armorCanvas(L.cls, L.armor, L.armorFin), 0, 0, FRAME_W * hd, FRAME_H * hd); }
@@ -373,6 +382,7 @@ export function heroCanvas(L, hd = 2) {
   }
   c.feet = meta.feet * hd; c.headTop = meta.headTop * hd; c.hd = hd; c.hdArt = !!big;
   c.pts = pieces.map((p) => ({ set: p.set, x: p.x, y: p.y, pts: p.d.pts, rarity: p.d.rarity }));
+  if (stopgap) { c.stopgap = true; return c; }
   return lru(heroCache, big ? 40 : 64, key, c);
 }
 

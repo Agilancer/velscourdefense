@@ -99,3 +99,11 @@
   .bh-valor { order: 10; flex: 1 1 130px; min-width: 130px; }
   .bh-sp { order: 11; flex-basis: auto; flex: 0 0 auto; margin-left: auto; }
 }
+/* short screens: the result's buttons stay pinned at the panel's foot however much it has to say */
+@media (max-height: 520px) {
+  .modal.result { display: flex; flex-direction: column; }
+  .result [data-k=btns] { position: sticky; bottom: -6px; z-index: 2; margin-top: 6px !important; padding: 8px 0 4px; background: linear-gradient(rgba(8,12,26,0), #080c1a 35%); }
+  .result .panel .dim, .result .seal-note { font-size: 11px; }
+  .result .loot { margin: 4px 0; }
+  .result h1 { white-space: nowrap; }
+}

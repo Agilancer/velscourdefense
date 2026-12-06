@@ -391,12 +391,26 @@ export function drawParticles(ctx) {
   }
   ctx.globalAlpha = 1;
 }
+// Labels never sit on one another: oldest first, each keeps its place and a newer one that would overlap a label
+// still showing is lifted a line at a time (the lift only grows, so nothing jitters).
+const placed = [];
 export function drawTexts(ctx) {
   ctx.textAlign = 'center';
+  placed.length = 0;
   for (const f of texts) {
-    const e = 1 - (1 - f.t) * (1 - f.t), [x, y] = P(f.x + f.dx * f.t, f.y - f.dx * f.t, f.z + e * 1.2);
+    const e = 1 - (1 - f.t) * (1 - f.t), [x, y0] = P(f.x + f.dx * f.t, f.y - f.dx * f.t, f.z + e * 1.2);
+    const sz = Math.round(f.size * (1 + 0.55 * Math.max(0, 1 - f.t / 0.12))), hw = f.text.length * f.size * 0.29 + 3, hh = f.size * 0.55 + 1;
+    let lift = f.lift || 0;
+    for (let k = 0; k < 6; k++) {
+      const y = y0 - lift;
+      if (!placed.some((q) => Math.abs(q.x - x) < q.hw + hw && Math.abs(q.y - y) < q.hh + hh)) break;
+      lift += f.size + 2;
+    }
+    f.lift = lift;
+    const y = y0 - lift;
+    placed.push({ x, y, hw, hh });
     ctx.globalAlpha = Math.min(1, (1 - f.t) * 2.5);
-    ctx.font = `bold ${Math.round(f.size * (1 + 0.55 * Math.max(0, 1 - f.t / 0.12)))}px "Alegreya Sans", sans-serif`;
+    ctx.font = `bold ${sz}px "Alegreya Sans", sans-serif`;
     ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ctx.strokeText(f.text, x, y); ctx.fillStyle = f.col; ctx.fillText(f.text, x, y);
   }
   ctx.globalAlpha = 1;

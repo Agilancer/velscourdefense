@@ -2,7 +2,7 @@
 // diorama of tile columns, heroes on their posts, the horde on the road, the rift tears and the Bastion Heart.
 import { TAU, clamp, rgba, rand, makeCanvas, drawFiltered } from '../core/util.js';
 import { isoX, isoY, HW, HH, HZ, TW, dressMap, loadTheme, THEMES } from '../art/terrain.js';
-import { heroCanvas, ELEMENT_COL, HDK, lookKey } from '../art/heroart.js';
+import { heroCanvas, heroHDReady, loadHeroHD, ELEMENT_COL, HDK, lookKey } from '../art/heroart.js';
 import { monsterImage } from '../art/monsterart.js';
 import { ART } from '../core/assets.js';
 import { D } from '../state.js';
@@ -35,11 +35,13 @@ function rimmed(img) {
   return c;
 }
 function unitSprite(look) {
-  const big = heroCanvas(look, HDK);
-  if (!big) return null;
-  const key = lookKey(look) + (big.hdArt ? 'p' : '');
+  // kept per look and per whether all its paintings are in (armour and weapons): a stand-in is drawn again once they land
+  const ready = heroHDReady(look), key = lookKey(look) + (ready ? 'p' : '');
   let c = unitCache.get(key);
   if (c) return c;
+  const big = heroCanvas(look, HDK);
+  if (!big) return null;
+  if (!ready) loadHeroHD(look).catch(() => {});
   let src = big;
   const want = big.width * 150 / (big.feet - big.headTop);   // the width at which head to feet is ~150 px
   while (src.width / 2 >= want) {
