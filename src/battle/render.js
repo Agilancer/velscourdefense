@@ -84,12 +84,12 @@ export class BattleView {
     for (const p of map.posts) keep(p.x + 0.5, p.y + 0.5, map.H(p.x, p.y), UNIT_H + 18, 16);
     keep(map.heart[0] + 0.5, map.heart[1] + 0.5, map.H(map.heart[0], map.heart[1]), 84, 26);
     for (const [sx, sy] of map.spawns) keep(sx + 0.5, sy + 0.5, map.H(sx, sy), 76, 22);
-    // landscape: the field as wide as the screen, the edges of the board free to run under the HUD, the things that
-    // matter inside the clear band between them; upright phones show the whole board across their width (pinch to zoom)
-    this.baseZoom = portrait ? Math.min(fitW, fitH) * 0.985 : Math.min(fitW * 1.02, H / (ky1 - ky0), (D.W - 12) / (kx1 - kx0));
+    // the field as wide as the screen (upright phones: up to half as wide again), the bare edges of the board free to run
+    // under the HUD or off the side, the things that matter inside the clear band between them
+    this.baseZoom = portrait ? Math.min(fitW * 1.45, H / (ky1 - ky0), (D.W - 8) / (kx1 - kx0)) : Math.min(fitW * 1.02, H / (ky1 - ky0), (D.W - 12) / (kx1 - kx0));
     this.minZoom = Math.min(1, fitW * 0.97 / this.baseZoom);   // pinched all the way out, the whole field shows
     this.userZoom = Math.max(this.minZoom, this.userZoom ?? 1); this.panX ??= 0; this.panY ??= 0;
-    this.mcx = portrait ? (x0 + x1) / 2 : (kx0 + kx1) / 2; this.mcy = portrait ? (y0 + y1) / 2 : (ky0 + ky1) / 2; this.mw = x1 - x0; this.mh = y1 - y0;
+    this.mcx = (kx0 + kx1) / 2; this.mcy = (ky0 + ky1) / 2; this.mw = x1 - x0; this.mh = y1 - y0;
     this.ox = m.left + W / 2; this.oy = m.top + H / 2; this.vw = W; this.vh = H;
     this.applyView();
     this.sky = null;

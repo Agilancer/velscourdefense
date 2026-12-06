@@ -301,7 +301,7 @@ async function endBattle() {
   save(true);
   document.getElementById('ui').innerHTML = '';
   const endless = mode?.kind === 'endless';
-  ctl.view.banner(endless ? `${res.held} WAVES HELD` : b.won ? (b.stars === 3 ? 'COMPLETE VICTORY!' : 'QUEST CLEAR') : 'THE HEART BREAKS', b.won || endless ? '#ffdf9a' : '#ff5040');
+  ctl.view.banner(endless ? `${res.held} ${res.held === 1 ? 'WAVE' : 'WAVES'} HELD` : b.won ? (b.stars === 3 ? 'COMPLETE VICTORY!' : 'QUEST CLEAR') : 'THE HEART BREAKS', b.won || endless ? '#ffdf9a' : '#ff5040');
   sfx(b.won || (endless && res.held) ? 'chest_open' : 'sword_blocked', 0.8);
   await new Promise((r) => setTimeout(r, 1600));
   if (b.won && !mode) await playStageDialogs(n, 'end', { title: `Stage ${n} · ${L.name}` });
@@ -314,7 +314,7 @@ const lootRow = (res) => `<div class="loot"><div class="cur gold"><i>◉</i>+<b 
 function resultScreen(res) {
   const { b, n, L, mode } = ctl, s = D.save, ui = document.getElementById('ui');
   const pct = Math.round((b.pct || 0) * 100), endless = mode?.kind === 'endless';
-  const title = endless ? `${res.held} waves held` : b.won ? (b.stars === 3 ? 'Complete Victory!' : 'Quest Clear') : 'Defeat';
+  const title = endless ? `${res.held} ${res.held === 1 ? 'wave' : 'waves'} held` : b.won ? (b.stars === 3 ? 'Complete Victory!' : 'Quest Clear') : 'Defeat';
   const seal = res.sealed === false || b.sealed === false ? `<div class="seal-note">No Rift Seal: ${mode ? 'a training run paid a fraction' : 'only a seventh of the gold'}. Seals refill one every 30 minutes (${seals(s)} now).</div>` : '';
   // the MVP: whoever dealt the most damage, full figure on the left of the panel
   let mvp = -1; (b.dealt || []).forEach((v, i) => { if (v > (b.dealt[mvp] || 0)) mvp = i; });
@@ -324,8 +324,8 @@ function resultScreen(res) {
     ${md ? `<div class="mvp"><div class="mvp-tag">MVP</div><div class="mvp-nm">${escapeHtml(md.name)}</div><div class="mvp-d">${fmt(Math.round(b.dealt[mvp]))} damage</div></div>` : ''}
     <div class="dim cinzel">${mode ? `${mode.icon} ${escapeHtml(mode.name)}` : `Stage ${n} · ${escapeHtml(L.name)}`}</div>
     <h1 class="cinzel" style="color:${b.won || endless ? '#ffdf9a' : '#ff6a50'}">${title}</h1>
-    ${endless ? `<div class="dim">Best: ${bestWave(s, mode.id)} waves${b.mutations ? ` · ${b.mutations} mutations (+${b.mutations * 15}% pay)` : ''}</div>` : `<div class="big-stars">${[1, 2, 3].map((k) => `<span class="stamp${k <= b.stars ? '' : ' off'}" style="animation-delay:${0.45 + (k - 1) * 0.34}s">★</span>`).join('')}</div>`}
-    <div class="dim">${b.won ? '' : `Enemy ${pct}% destroyed · `}${b.kills} slain · ${b.leaked ? `${b.leaked} reached the Heart` : 'the Heart untouched'}</div>
+    ${endless ? `<div class="dim">Best: ${bestWave(s, mode.id)} ${bestWave(s, mode.id) === 1 ? 'wave' : 'waves'}${b.mutations ? ` · ${b.mutations} mutations (+${b.mutations * 15}% pay)` : ''}</div>` : `<div class="big-stars">${[1, 2, 3].map((k) => `<span class="stamp${k <= b.stars ? '' : ' off'}" style="animation-delay:${0.45 + (k - 1) * 0.34}s">★</span>`).join('')}</div>`}
+    <div class="dim">${b.won || endless ? '' : `Enemy ${pct}% destroyed · `}${b.kills} slain · ${b.leaked ? `${b.leaked} reached the Heart` : 'the Heart untouched'}</div>
     ${lootRow(res)}${seal}
     ${res.recruit ? `<div class="panel" style="margin:8px auto;max-width:420px"><b style="color:#ffdf9a">${escapeHtml(res.recruit.name)}</b> joins the Bastion! <div class="dim">Their Rift Card is in your collection and squad.</div></div>` : ''}
     ${!b.won && !mode ? `<div class="dim" style="margin:8px 0">Bastion's Resolve: your heroes strike ${Math.round(resolveOf(s, n) * 100)}% harder here until you win. Level heroes, ascend them with essence, equip gear, or play the Modes for more.</div>` : ''}
