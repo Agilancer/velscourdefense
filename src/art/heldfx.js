@@ -176,6 +176,8 @@ export function drawHeldFx(ctx, h, t, map, s, opts = {}) {
     const [x, y] = M(sp), pulse = fx ? 0.78 + 0.22 * Math.sin(t * 3 + i * 1.7) : 0.9, per = 2.4 + i * 0.7, u = ((t + hr(sd, i + 31) * per) / per) % 1, gl = fx && u < 0.14 ? Math.sin(u / 0.14 * Math.PI) : 0;
     dot(ctx, x, y, gr * 2, gc, 0.3 * pulse + 0.45 * gl);
     ctx.globalCompositeOperation = op; ctx.globalAlpha = 1; ctx.drawImage(stoneSprite(gc), x - gr, y - gr, gr * 2, gr * 2);
+    // its setting: a near-black bezel 1.5 screen px wide round the stone, so it sits in the metal and is not stuck on it
+    ctx.strokeStyle = '#0c0808'; ctx.lineWidth = px1 * 1.5; ctx.globalAlpha = 0.95; ctx.beginPath(); ctx.arc(x, y, gr * 0.72 + px1 * 0.75, 0, 6.29); ctx.stroke();
     ctx.fillStyle = '#ffffff'; ctx.globalAlpha = 0.95; ctx.fillRect(x - gr * 0.42 - px1 / 2, y - gr * 0.46 - px1 / 2, px1, px1);
     ctx.globalCompositeOperation = 'lighter';
     if (gl > 0) star(ctx, x - gr * 0.3, y - gr * 0.35, gr * 1.6 * gl, lighten(gc, 0.4), 0.95);
@@ -408,7 +410,8 @@ export function drawHeroFx(ctx, img, L, t, map, s, pass = 'front', opts = {}) {
   const gem = L.gem ? { name: L.gem, rarity: L.gemR | 0, refine: L.gemRef | 0 } : null, gc = gem && gemColor(gem.name);
   if (pass !== 'back') {
     (img.pieces || []).forEach((pc, i) => {
-      const nGem = gc ? Math.min(pc.pts.slots.length, 1 + ((gem.refine | 0) >> 1)) : 0;   // +2 and +4 set one more
+      // +2 and +4 set one more; an axe (the Barbarian's two) takes one, in its eye, where its head meets the haft
+      const nGem = gc ? Math.min(pc.pts.slots.length, L.cls === 'barbarian' ? 1 : 1 + ((gem.refine | 0) >> 1)) : 0;
       let h = { rarity: pc.rarity, element: L.element || pc.element, refine: pc.slot === 'weapon' ? L.wRef | 0 : L.oRef | 0, pts: pc.pts, art: pc.art, gem: gem?.name, gems: Array.from({ length: nGem }, () => gc), behindN: pc.behindN };
       if (pc.behind) h = hiltOnly(h);
       const second = pc.slot !== 'weapon' && img.pieces.some((p) => p.slot === 'weapon');   // the off-hand: fewer motes

@@ -373,7 +373,7 @@ function fallen(ctx, s, t) {
     }
     case 'cannon': {
       // a cannonball lobbed from the Gunner's emplacement on a high arc, smoking, its mark burning on the ground
-      const u = s.u, g = s._g || (s._g = muzzleOf(u)), [ux, uy] = P(g.x, g.y, g.z), [, fy] = P(g.x, g.y, u.z), x = lerp(ux, gx, k), H = 90 + Math.hypot(gx - ux, gy - uy) * 0.35, y = lerp(uy, gy - 4, k) - H * 4 * k * (1 - k);
+      const u = s.u, g = s._g || (s._g = muzzleOf(u, s)), [ux, uy] = P(g.x, g.y, g.z), [, fy] = P(g.x, g.y, u.z), x = lerp(ux, gx, k), H = 90 + Math.hypot(gx - ux, gy - uy) * 0.35, y = lerp(uy, gy - 4, k) - H * 4 * k * (1 - k);
       const tr = track(s, x, y); s._look = [[4, '#c8c0b8', 0.2, { taper: 0.8, add: false }]];
       target(ctx, gx, gy, (s.splash || 1) * K.R2PX, '#ff7a30', k, t);
       shadowAt(ctx, lerp(ux, gx, k), lerp(fy, gy, k), 4 + 5 * k, 0.3);
@@ -407,10 +407,21 @@ function fallen(ctx, s, t) {
     case 'supernova': supernova(ctx, s, t, gx, gy, k); break;
   }
 }
+/**
+ * Where the Gunner's cannon stands: beside him on the foe's side and a step nearer the camera, its carriage clear of his
+ * figure (its back 25 px from his middle), its barrel along the aim (VELSCOUR's sheet faces right: flipped for a foe on
+ * the left). So nothing it fires crosses him. H: the cannon's height, px.
+ */
+export function gunSpot(u, w, H = 60) {
+  const sx = w && w !== u ? (w.x - u.x) - (w.y - u.y) : 0, side = sx > 0.05 ? 1 : sx < -0.05 ? -1 : (u.face || 1);
+  const px = side * (0.4 * H + 24), py = 12;   // screen px from his feet
+  const x = u.x + (px / 32 + py / 16) / 2, y = u.y + (py / 16 - px / 32) / 2;
+  return { x, y, side, muzzle: W(x, y, u.z, side * 0.6 * H, 0.7 * H) };
+}
 /** where the Gunner's cannon is firing from: the gun its Cannonade hauled up (battle/skillart.js), else where it would be */
-function muzzleOf(u) {
-  const g = u._gun, side = u.face || 1;
-  return g && g.until > performance.now() ? g : W(u.x - side * 0.62 - 0.18, u.y + side * 0.62 - 0.18, u.z, side * 36, 42);
+function muzzleOf(u, s) {
+  const g = u._gun;
+  return g && g.until > performance.now() ? g : gunSpot(u, s).muzzle;
 }
 /** a marked spot: a ring of runes turning and closing in as the blow nears, a pulsing centre */
 function target(ctx, x, y, R, col, k, t, fine = false) {   // fine: thin 1 px rings at 0.3 and a faint centre (a wide mark)
@@ -440,7 +451,7 @@ function supernova(ctx, s, t, gx, gy, k) {
   // motes stream in from over the area (never from its sides, across the heroes in front), up and into the star
   if (em(0.9)) { const a = rand(TAU), d = R * rand(0.2, 0.7); K.mote({ k: 'spark', x: s.x + Math.cos(a) * d / 45, y: s.y + Math.sin(a) * d / 45, z: s.z + rand(0.6, 2.4), vx: -Math.cos(a) * d / 45 * 4, vy: -Math.sin(a) * d / 45 * 4, vz: rand(2, 4), g: 0, drag: 0.4, life: rand(0.2, 0.35), size: 1.3, col: '#a898ff', head: '#ffffff' }); }
   K.glow(ctx, gx, cy, core * 2.2, '#6a50ff', 0.5 + 0.3 * k); K.star(ctx, gx, cy, core * 2.4, '#d8d4ff', 0.55 + 0.3 * k, spin * 0.2);
-  K.hot(ctx, gx, cy, core * 0.7, '#ffffff', 0.9);
+  K.hot(ctx, gx, cy, core * 0.7, '#e0d8ff', 0.9);   // tinted: it burns for the whole fall
   ctx.globalCompositeOperation = 'source-over'; K.glow(ctx, gx, cy, core * 0.45, '#020004', 0.9 * k);   // the hole at its heart
 }
 // the Dragoon's leap: a lance of blue light drawn along his arc, embers off its edge
@@ -545,26 +556,35 @@ export function impact(e) {
       K.add(new Embers(e.x, e.y, e.z, e.r), 'ground');
       break;
     case 'supernova':
-      implode(e.x, e.y, e.z, e.r + 0.5, IMPLODE.nova, 24); fireBlast(e.x, e.y, e.z, e.r * 0.5, { pal: NOVA });
-      shards(e.x, e.y, e.z + 0.5, 8, ['#dcd8ff', '#a898ff', '#8a78ff'], 1.4, { add: true, size: 0.8 });
-      K.add(new Nova(e.x, e.y, e.z, e.r || 2.2));
+      // (the scorch it leaves: violet-black, 0.6 of the area, gone in 0.6 s)
+      K.under(new Nova(e.x, e.y, e.z, e.r || 2.2));   // first: its star is the one at full strength (spellfx.js popAt)
+      implode(e.x, e.y, e.z, e.r + 0.5, IMPLODE.nova, 24); fireBlast(e.x, e.y, e.z, e.r * 0.5, { pal: NOVA, scorch: [(e.r || 2.2) * 0.6, 0.6, '#120822'] });
+      shards(e.x, e.y, e.z + 0.5, 8, ['#b8b0ff', '#a898ff', '#8a78ff'], 1.4, { add: true, size: 0.8 });
       break;
     case 'cut': crossFlare(e.x, e.y, e.z, { color: '#9a8aff', s: 0.9, dur: 0.22 }); sparks(e.x, e.y, e.z + 0.9, 8, '#b8a8ff', 1.1); puffs(e.x, e.y, e.z + 0.4, 2, '#3a2468', 8, { alpha: 0.45 }); break;
     default: sparks(e.x, e.y, e.z + 0.5, 5, EL(s.el), 0.9);
   }
 }
-const NOVA = { ...PAL.arcane, heart: ['#d8d4ff', '#a898ff', '#8a78ff', '#6a5aff', '#4a3ad0', '#24188a'], spark: '#c8c0ff', light: '#6a5aff', ring: '#d8d0ff', smoke: '#2e2a5a', smokeA: 0.25, floorA: 0.15 };
+const NOVA = { ...PAL.arcane, heart: ['#b4a8ff', '#a898ff', '#8a78ff', '#6a5aff', '#4a3ad0', '#24188a'], spark: '#c8c0ff', light: '#6a5aff', ring: '#d8d0ff', smoke: '#2e2a5a', smokeA: 0.25, floorA: 0.15, core: '#d8ccff' };
 /** the Supernova's burst: a white-violet star for a blink, two thin shock rings running out to the edge, embers falling */
 class Nova {
   constructor(x, y, z, r) {
-    Object.assign(this, { x, y, z, r, t: 0, dur: 0.6 });
-    for (let i = 0; i < (K.low ? 14 : 28); i++) { const a = rand(TAU), d = rand(0, r); K.mote({ k: 'spark', x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, z: z + rand(2, 4), vx: Math.cos(a) * 0.5, vy: Math.sin(a) * 0.5, vz: rand(-1, 0.5), g: 3, drag: 0.8, life: rand(0.6, 1.1), size: rand(1.2, 2), col: chance(0.5) ? '#a898ff' : '#ece8ff', head: '#ffffff' }); }
+    Object.assign(this, { x, y, z, r, t: 0, dur: 0.6, dim: K.popAt(x, y, Math.min(r, 1.2)) });
+    for (let i = 0; i < (K.low ? 10 : 18); i++) { const a = rand(TAU), d = rand(0, r); K.mote({ k: 'spark', x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, z: z + rand(2, 4), vx: Math.cos(a) * 0.5, vy: Math.sin(a) * 0.5, vz: rand(-1, 0.5), g: 3, drag: 0.8, life: rand(0.6, 1.1), size: rand(1.2, 2), col: chance(0.5) ? '#a898ff' : '#c8c0ff', head: '#e4e0ff' }); }
   }
   update(dt) { this.t += dt; return this.t < this.dur; }
+  // the star in the air (screen for the wide glow: it lifts toward white, never past it); the rings on the floor, in the
+  // ground layer under the bodies
   draw(ctx) {
-    const [x, y] = P(this.x, this.y, this.z), R = this.r * K.R2PX, [, cy] = P(this.x, this.y, this.z, 50);
+    if (this.t >= 0.14) return;
+    const [x, cy] = P(this.x, this.y, this.z, 50), f = 1 - this.t / 0.14, dim = this.dim;
+    ctx.globalCompositeOperation = 'screen'; K.glow(ctx, x, cy, 44, '#7a6aff', 0.6 * f);
+    ctx.globalCompositeOperation = 'lighter'; K.hot(ctx, x, cy, 18 * (0.6 + 0.4 * f), '#d8ccff', 0.8 * f * dim); K.star(ctx, x, cy, 56, '#d8d4ff', 0.7 * f * dim, this.t * 4);
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  }
+  drawFloor(ctx) {
+    const [x, y] = P(this.x, this.y, this.z), R = this.r * K.R2PX;
     ctx.globalCompositeOperation = 'lighter';
-    if (this.t < 0.14) { const f = 1 - this.t / 0.14; K.glow(ctx, x, cy, 44, '#7a6aff', 0.6 * f); K.hot(ctx, x, cy, 18 * (0.6 + 0.4 * f), '#eeeaff', 0.8 * f); K.star(ctx, x, cy, 56, '#d8d4ff', 0.7 * f, this.t * 4); }
     for (const d of [0, 0.1]) {
       const k = (this.t - d) / 0.3;
       if (k <= 0 || k >= 1) continue;

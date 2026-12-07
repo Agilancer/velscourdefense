@@ -246,6 +246,24 @@ function drawMotes(ctx) {
 // ---------------------------------------------------------------- the effects
 const effects = { ground: [], top: [] };
 const add = (e, layer = 'top') => { const L = effects[layer]; if (L.length > (host.low ? 70 : 140)) L.shift(); L.push(e); return e; };
+/** what a blast lays on the floor (its dark, its light, its rings), drawn in the ground layer, under the bodies */
+class Under {
+  constructor(of) { this.of = of; this.t = 0; }
+  update(dt) { this.t += dt; return this.t < this.of.dur; }
+  draw(ctx) { this.of.drawFloor(ctx); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
+}
+const under = (e) => { add(new Under(e), 'ground'); return add(e); };
+// the exposure budget: the big pops of late (where, how wide, when). One going off within 1.5 tiles and 0.3 s of another
+// draws its hot core and star at 0.35 (a crowd under a barrage must not burn to white), and a foe inside one in its first
+// 0.15 s skips its hit flash (battle/render.js: the pop is the flash)
+const pops = []; let clock = 0;
+function popAt(x, y, r) {
+  let dim = 1;
+  for (const p of pops) if (clock - p.t < 0.3 && Math.hypot(p.x - x, p.y - y) < 1.5) { dim = 0.35; break; }
+  pops.push({ x, y, r, t: clock }); if (pops.length > 32) pops.shift();
+  return dim;
+}
+export const inPop = (x, y) => pops.some((p) => clock - p.t < 0.15 && Math.hypot(p.x - x, p.y - y) < p.r);
 
 const HOLDS = [2, 1, 3, 1, 2];
 /** the canonical bolt from one point to another (levels), re-jagged on a 2-1-3 frame hold, eroding at the end */
@@ -378,7 +396,8 @@ class Shock {
     ctx.globalAlpha = 0.95 * f * Math.sqrt(f); ctx.lineWidth = Math.round(1 + 2.4 * f); ctx.beginPath(); floorEllipse(ctx, x, y, R, 0.15, Math.PI - 0.15); ctx.stroke();
     ctx.globalAlpha = 0.9 * f * f; ctx.lineWidth = Math.round(1 + 1.4 * f); ctx.beginPath(); floorEllipse(ctx, x, y, R, -0.15, 0.15); floorEllipse(ctx, x, y, R, Math.PI - 0.15, Math.PI + 0.15); ctx.stroke();
     ctx.globalAlpha = 0.55 * f * f * f; ctx.lineWidth = 1; ctx.beginPath(); floorEllipse(ctx, x, y, R, Math.PI + 0.15, TAU - 0.15); ctx.stroke();
-    if (k < 0.25) { ctx.strokeStyle = '#ffffff'; ctx.globalAlpha = 0.6 * (1 - k / 0.25); ctx.beginPath(); floorEllipse(ctx, x, y, R, 0.5, Math.PI - 0.5); ctx.stroke(); }
+    const wk = 0.08 / this.dur;   // its white edge: a blink (0.08 s), then only its colour
+    if (k < wk) { ctx.strokeStyle = '#ffffff'; ctx.globalAlpha = 0.6 * (1 - k / wk); ctx.beginPath(); floorEllipse(ctx, x, y, R, 0.5, Math.PI - 0.5); ctx.stroke(); }
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   }
 }
@@ -387,9 +406,9 @@ export const shockwave = (x, y, z, r, o) => add(new Shock(x, y, z, r, o), 'groun
 // the layered fire explosion: an additive heart wrapped in soot that swallows it as it cools and climbs, then smoke
 const HEART = ['#ffe9a8', '#ffc45a', '#ff9a30', '#f06a1c', '#c8420e', '#8a2608'];
 export const PAL = {
-  fire: { heart: HEART, soot: '#3a1408', smoke: '#3a2c26', spark: '#ffc050', light: '#ff6a18', ring: '#ffc890' },
+  fire: { heart: HEART, soot: '#3a1408', smoke: '#3a2c26', spark: '#ffc050', light: '#ff6a18', ring: '#ffc890', core: '#ffe0a0' },
   holy: { heart: ['#ffffff', '#fff6d0', '#ffe08a', '#ffc860', '#d09a30', '#8a6418'], soot: '#4a3410', smoke: '#7a6440', spark: '#fff0a0', light: '#ffd060', ring: '#fff0c0' },
-  arcane: { heart: ['#ffffff', '#f0d0ff', '#d090ff', '#a060ff', '#6a30d0', '#3a1080'], soot: '#1a0830', smoke: '#5a4a70', spark: '#e0b0ff', light: '#a060ff', ring: '#e0c0ff' },
+  arcane: { heart: ['#ffffff', '#f0d0ff', '#d090ff', '#a060ff', '#6a30d0', '#3a1080'], soot: '#1a0830', smoke: '#5a4a70', spark: '#e0b0ff', light: '#a060ff', ring: '#e0c0ff', core: '#d8ccff' },
   frost: { heart: ['#ffffff', '#e0f8ff', '#90d8ff', '#40a0ff', '#2060d0', '#102870'], soot: '#0a1830', smoke: '#8aa0b8', spark: '#c0f0ff', light: '#60c0ff', ring: '#d0f4ff' },
   poison: { heart: ['#f0fff0', '#d0ffa0', '#a0e060', '#70c040', '#409020', '#205010'], soot: '#102008', smoke: '#44543a', spark: '#d0ff90', light: '#80e040', ring: '#d0ffb0' },
   shadow: { heart: ['#ffffff', '#e0d0ff', '#9a7aff', '#6a4ad0', '#3a2090', '#1a0840'], soot: '#06020c', smoke: '#3a3048', spark: '#c0a8ff', light: '#7a5aff', ring: '#c8b8ff' },
@@ -409,7 +428,9 @@ class FireBlast {
     const n = clamp(Math.round(4 + r * 3), 5, 11);
     this.lumps = Array.from({ length: n }, (_, i) => { const a = (i / n) * TAU + rand(-0.4, 0.4), d = i ? rand(0.32, 0.62) : 0; return { dx: Math.cos(a) * d, dy: Math.sin(a) * d * 0.8 - (i ? rand(0, 0.15) : 0.12), s: i ? rand(0.4, 0.55) : 0.66, v: i & 3, up: rand(0.6, 1.4), hs: rand(0.85, 1.1) }; });
     sparks(x, y, z + 0.5, Math.min(22, 5 + r * 6), pal.spark, 0.8 + r * 0.3);
-    if (r >= 0.5) add(new Scorch(x, y, z, r * 0.8, pal.soot), 'ground');
+    if (o.scorch) add(new Scorch(x, y, z, ...o.scorch), 'ground'); else if (r >= 0.5) add(new Scorch(x, y, z, r * 0.8, pal.soot), 'ground');
+    this.dim = r >= 0.6 ? popAt(x, y, r * 0.9) : 1;   // its core and flash at 0.35 if another went off right here just now
+    this.core = pal.core || mixHex(pal.heart[1], pal.heart[2], 0.3);
     if (r >= 1) shards(x, y, z, Math.min(10, 3 + r * 3), ['#2a1a12', '#4a2a1a', '#1a1210'], 1 + r * 0.3, { lit: '#ff9a40' });
   }
   geo() { const fbk = Math.min(1, this.t / this.fb), g = easeOut3(Math.min(1, this.t / 0.08)), [x, y] = P(this.x, this.y, this.z); return { x, y, fbk, cy: y - 6 - this.R * (0.34 + 0.3 * easeOut(fbk)), sz: this.R * 0.54 * (0.45 + 0.55 * g + 0.3 * fbk) }; }
@@ -422,23 +443,31 @@ class FireBlast {
     }
     return this.t < this.dur;
   }
+  // what it lays on the floor: drawn in the ground layer (fireBlast() adds an Under), so the bodies stand over it
+  drawFloor(ctx) {
+    const t = this.t, R = this.R, [x, y] = P(this.x, this.y, this.z), fb = this.fb, m = this.meteor;
+    floorGlow(ctx, x, y, R * 1.05, '#100604', (m ? 0.6 : 0.5) * Math.max(0, 1 - t / (fb + (m ? 0.35 : 0.2))));
+    ctx.globalCompositeOperation = 'lighter';
+    if (m) floorGlow(ctx, x, y, R * 0.8, '#ff5a10', 0.34 * Math.max(0, 1 - t / fb));
+    else floorGlow(ctx, x, y, R * 0.95, this.pal.light, (this.pal.floorA ?? 0.45) * Math.max(0, 1 - t / fb));
+    const rt = (t - 0.06) / 0.26;
+    if ((m || this.ring) && rt > 0 && rt < 1) ring(ctx, x, y, R * (0.35 + 0.65 * easeOut3(rt)), m ? '#ffc890' : this.pal.ring, (m ? 0.5 : 0.65) * (1 - rt) * (1 - rt));
+  }
   draw(ctx) {
     if (this.meteor) return this.drawMeteor(ctx);
-    const t = this.t, R = this.R, { x, y, fbk, cy, sz } = this.geo();
-    floorGlow(ctx, x, y, R * 1.05, '#100604', 0.5 * Math.max(0, 1 - t / (this.fb + 0.2)));
-    ctx.globalCompositeOperation = 'lighter';
-    floorGlow(ctx, x, y, R * 0.95, this.pal.light, (this.pal.floorA ?? 0.45) * Math.max(0, 1 - t / this.fb));
-    if (t < 0.045) { glow(ctx, x, cy, R * 1.4, this.pal.heart[0], 0.5); hot(ctx, x, cy, R * 0.32, '#fff0c8', 0.75); }
-    const rt = (t - 0.06) / 0.26;
-    if (this.ring && rt > 0 && rt < 1) ring(ctx, x, y, R * (0.35 + 0.65 * easeOut3(rt)), this.pal.ring, 0.65 * (1 - rt) * (1 - rt));
+    const t = this.t, R = this.R, { x, fbk, cy, sz } = this.geo(), dim = this.dim;
+    // the blink as it goes off: a wide glow in screen (it brightens toward white, never past it) and a white point
+    if (t < 0.045) { ctx.globalCompositeOperation = 'screen'; glow(ctx, x, cy, Math.min(R * 1.4, 60), this.pal.heart[0], 0.45 * dim); ctx.globalCompositeOperation = 'lighter'; hot(ctx, x, cy, R * 0.32, '#ffffff', 0.6 * dim); }
     const fa = 1 - Math.max(0, (t - this.fb) / 0.22);
     if (fa > 0) {
       ctx.globalCompositeOperation = 'source-over';
       const sa = Math.min(0.9, 0.25 + fbk * 0.9) * fa;
       for (const L of this.lumps) lumpAt(ctx, puffSprite(this.pal.soot, L.v), x + L.dx * sz + 2, cy + L.dy * sz - L.up * fbk * R * 0.1 + 3, sz * L.s * 1.38, sa);
       ctx.globalCompositeOperation = 'lighter';
-      for (const L of this.lumps) { const c = this.pal.heart[Math.min(5, Math.floor(fbk * 4.6 + (L.dx || L.dy > -0.1 ? 0.7 : 0)))]; lumpAt(ctx, puffSprite(c, (L.v + 1) & 3), x + L.dx * sz - 1, cy + L.dy * sz - L.up * fbk * R * 0.1 - 1.5, sz * L.s * (1.05 - 0.5 * fbk) * L.hs, 0.9 * (1 - fbk * fbk * 0.5) * fa); }
-      hot(ctx, x, cy, sz * 0.4 * (1 - fbk), '#ffe8b0', 0.85 * (1 - fbk));
+      // (its palest heart at 0.75; a pop on top of another's starts a step cooler and dimmer, so a barrage stays fire)
+      const h0 = dim < 1 ? 1 : 0, ha = dim < 1 ? 0.65 : 1;
+      for (const L of this.lumps) { const i = Math.min(5, h0 + Math.floor(fbk * 4.6 + (L.dx || L.dy > -0.1 ? 0.7 : 0))); lumpAt(ctx, puffSprite(this.pal.heart[i], (L.v + 1) & 3), x + L.dx * sz - 1, cy + L.dy * sz - L.up * fbk * R * 0.1 - 1.5, sz * L.s * (1.05 - 0.5 * fbk) * L.hs, (i ? 0.9 : 0.75) * ha * (1 - fbk * fbk * 0.5) * fa); }
+      hot(ctx, x, cy, sz * 0.4 * (1 - fbk), this.core, 0.85 * (1 - fbk) * dim);
     }
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   }
@@ -448,12 +477,7 @@ class FireBlast {
 // set up-left, so the edge stays dark; a white-yellow core in the inner third for a beat; a column climbing 50 px under a
 // flat dark cap; burning rocks thrown out on arcs, each with a short fire trail
 FireBlast.prototype.drawMeteor = function (ctx) {
-  const t = this.t, R = this.R, { x, y, fbk, cy, sz } = this.geo(), fb = this.fb;
-  floorGlow(ctx, x, y, R * 1.05, '#100604', 0.6 * Math.max(0, 1 - t / (fb + 0.35)));
-  ctx.globalCompositeOperation = 'lighter';
-  floorGlow(ctx, x, y, R * 0.8, '#ff5a10', 0.34 * Math.max(0, 1 - t / fb));
-  const rt = (t - 0.06) / 0.26;
-  if (rt > 0 && rt < 1) ring(ctx, x, y, R * (0.35 + 0.65 * easeOut3(rt)), '#ffc890', 0.5 * (1 - rt) * (1 - rt));
+  const t = this.t, R = this.R, { x, fbk, cy, sz } = this.geo(), fb = this.fb;
   const fa = 1 - Math.max(0, (t - fb) / 0.3), cu = easeOut(Math.min(1, t / 0.4)), ca = fa * Math.min(1, t / 0.05);
   if (fa > 0) {
     const top = cy - sz * (0.3 + 0.9 * cu), col = [0.2, 0.36, 0.52, 0.68, 0.84, 1].map((k, i) => [x + Math.sin(i * 1.7 + t * 3) * 2.5, cy + (top - cy) * k, sz * (0.3 - k * 0.12)]);
@@ -472,7 +496,7 @@ FireBlast.prototype.drawMeteor = function (ctx) {
     for (const L of this.bill) { const [bx, by] = B(L), d = Math.hypot(L.dx, L.dy); if (d > 0.6) continue; lumpAt(ctx, puffSprite(fire, (L.v + 1) & 3), x + (bx - x) * 0.8 - 1.5, cy + (by - cy) * 0.8 - 2.5, sz * L.s * 0.72, 0.62 * fk); }
     for (const [cx2, cy2, r2] of col.slice(0, 4)) lumpAt(ctx, puffSprite(fire, 1), cx2 - 1, cy2 - 1.5, r2 * 0.62, 0.5 * (1 - fbk) * ca * addK);
     if (fbk < 0.6) lumpAt(ctx, puffSprite('#ffc050', 0), x - 2, cy - 3, sz * 0.36, 0.55 * (1 - fbk / 0.6) * fa * addK);
-    if (t < 0.12) hot(ctx, x - 1, cy - 2, sz * 0.32, '#fff4d8', 0.95 * (1 - t / 0.12));
+    if (t < 0.12) hot(ctx, x - 1, cy - 2, sz * 0.32, t < 0.06 ? '#fff4d8' : '#ffe0a0', 0.95 * (1 - t / 0.12) * this.dim);
   }
   // the ejecta: a dark rock with a hot face, its last few places drawn as a tapering trail of fire
   ctx.lineCap = 'round';
@@ -488,20 +512,23 @@ FireBlast.prototype.drawMeteor = function (ctx) {
   }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 };
-export function fireBlast(x, y, z, r, o = {}) { add(new FireBlast(x, y, z, r, o)); if (r >= 1.6) shockwave(x, y, z, r * 1.1, { delay: 0.06, color: (o.pal || PAL.fire).ring }); }
+export function fireBlast(x, y, z, r, o = {}) { under(new FireBlast(x, y, z, r, o)); if (r >= 1.6) shockwave(x, y, z, r * 1.1, { delay: 0.06, color: (o.pal || PAL.fire).ring }); }
 
 /** motes spiral in on comet paths onto a gathering core with a tilted accretion arc; then a pop, a star, rings, sparks */
 const VOIDPAL = ['#ffffff', '#f0d0ff', '#c060ff', '#5a10c0'], SUNPAL = ['#ffffff', '#fff0a0', '#ff9a28', '#c03008'], NOVAPAL = ['#ffffff', '#e0dcff', '#8a78ff', '#3a24c0'];
+// the pop's hot centre, tinted (pure white only for a blink)
+const CORE = new Map([[VOIDPAL, '#e0b8ff'], [SUNPAL, '#ffe0a0'], [NOVAPAL, '#d8ccff']]);
 export const IMPLODE = { void: VOIDPAL, sun: SUNPAL, nova: NOVAPAL, frost: ['#ffffff', '#e0f8ff', '#80d0ff', '#2060d0'], holy: ['#ffffff', '#fff6d0', '#ffd860', '#b08020'] };
+CORE.set(IMPLODE.frost, '#b8e8ff').set(IMPLODE.holy, '#ffe6a0');
 class Implode {
   constructor(x, y, z, r, pal, lift = 20) {
-    Object.assign(this, { x, y, z, r, t: 0, dur: 0.75, pal, R: r * R2PX, popT: 0.18, dark: pal === VOIDPAL || pal === NOVAPAL, tilt: rand(-0.5, 0.5), lift });
+    Object.assign(this, { x, y, z, r, t: 0, dur: 0.75, pal, R: r * R2PX, popT: 0.18, dark: pal === VOIDPAL || pal === NOVAPAL, tilt: rand(-0.5, 0.5), lift, core: CORE.get(pal) || pal[1] });
     const tw = Math.random() < 0.5 ? -1 : 1;
     this.motes = Array.from({ length: N(20) }, () => ({ a: rand(TAU), d: rand(0.8, 1.7), z: rand(-14, 34), w: rand(1, 2.6), tw: tw * rand(0.9, 2), dl: rand(0, 0.06), c: Math.random() < 0.6 ? 1 : 2 }));
   }
   update(dt) {
     this.t += dt;
-    if (!this.popped && this.t >= this.popT) { this.popped = true; sparks(this.x, this.y, this.z + this.lift / 15, 24, this.pal[2], 1.2 + this.r * 0.3, 0.6); host.flash(this.pal[2], 0.15, this.x, this.y, this.z); host.shake(3 + this.r * 2); }
+    if (!this.popped && this.t >= this.popT) { this.popped = true; this.dim = popAt(this.x, this.y, Math.min(this.r, 1.2)); sparks(this.x, this.y, this.z + this.lift / 15, 24, this.pal[2], 1.2 + this.r * 0.3, 0.6); host.flash(this.pal[2], 0.15, this.x, this.y, this.z); host.shake(3 + this.r * 2); }
     return this.t < this.dur;
   }
   draw(ctx) {
@@ -523,19 +550,27 @@ class Implode {
       if (this.dark) { ctx.globalCompositeOperation = 'source-over'; glow(ctx, x, cy, cr * 1.6, '#020004', 0.95); ctx.globalCompositeOperation = 'lighter'; hot(ctx, x + cr * 0.6, cy - cr * 0.2, 2.5, this.pal[1], 0.8 * e); }
       else hot(ctx, x, cy, cr * 1.5, this.pal[1], 0.5 + 0.4 * e);
     } else {
-      // the pop: its light held to ~1.2 tiles (a big one must not wash a crowd in colour), the hot centre only for 0.15 s
-      const k = (this.t - this.popT) / (this.dur - this.popT), g = k < 0.15 ? k / 0.15 : 1, f = 1 - k, Rc = Math.min(R, 1.2 * R2PX), hk = (this.t - this.popT) / 0.15;
+      // the pop: its light held to ~1.2 tiles (a big one must not wash a crowd in colour), its glow in screen (it lifts
+      // toward white and never past it), a tinted hot centre for 0.15 s and white only for a blink; rings and floor
+      // light in the ground layer (drawFloor)
+      const k = (this.t - this.popT) / (this.dur - this.popT), g = k < 0.15 ? k / 0.15 : 1, f = 1 - k, Rc = Math.min(R, 1.2 * R2PX), hk = (this.t - this.popT) / 0.15, dim = this.dim ?? 1;
+      ctx.globalCompositeOperation = 'screen'; glow(ctx, x, cy, Rc * g, this.pal[2], 0.5 * f * f);
       ctx.globalCompositeOperation = 'lighter';
-      glow(ctx, x, cy, Rc * g, this.pal[2], 0.5 * f * f); if (hk < 1) hot(ctx, x, cy, Rc * 0.2 * g, this.pal[1], 0.8 * (1 - hk));
-      star(ctx, x, cy, Rc * 1.1 * g * (1 - k * 0.5), this.pal[2], 0.6 * f, 0.2);
-      ring(ctx, x, y, R * (0.2 + 0.8 * easeOut3(k)), this.pal[2], 0.7 * f * f); ring(ctx, x, y, R * (0.15 + 0.75 * easeOut3(k)), this.pal[1], 0.4 * f * f);
-      floorGlow(ctx, x, y, Rc, this.pal[2], 0.15 * f);
-      if (k < 0.07) hot(ctx, x, cy, R * 0.14, '#ffffff', 1);
+      if (hk < 1) hot(ctx, x, cy, Rc * 0.2 * g, this.core, 0.8 * (1 - hk) * dim);
+      star(ctx, x, cy, Rc * 1.1 * g * (1 - k * 0.5), this.pal[2], 0.6 * f * dim, 0.2);
+      if (k < 0.07) hot(ctx, x, cy, R * 0.14, '#ffffff', dim);
     }
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   }
+  drawFloor(ctx) {
+    if (this.t < this.popT) return;
+    const [x, y] = P(this.x, this.y, this.z), R = this.R, k = (this.t - this.popT) / (this.dur - this.popT), f = 1 - k;
+    ctx.globalCompositeOperation = 'lighter';
+    ring(ctx, x, y, R * (0.2 + 0.8 * easeOut3(k)), this.pal[2], 0.7 * f * f); ring(ctx, x, y, R * (0.15 + 0.75 * easeOut3(k)), this.pal[1], 0.4 * f * f);
+    floorGlow(ctx, x, y, Math.min(R, 1.2 * R2PX), this.pal[2], 0.15 * f);
+  }
 }
-export function implode(x, y, z, r, pal = VOIDPAL, lift) { add(new Implode(x, y, z, r, pal, lift)); if (r >= 1.6) shockwave(x, y, z, r, { delay: 0.18, color: pal[1] }); }
+export function implode(x, y, z, r, pal = VOIDPAL, lift) { under(new Implode(x, y, z, r, pal, lift)); if (r >= 1.6) shockwave(x, y, z, r, { delay: 0.18, color: mixHex(pal[1], pal[2], 0.5) }); }
 
 /** a slam's mark: a dent of tilted slabs and angular cracks racing out, tapered dark seams with a lit lip */
 function taperPath(path, p, w0, w1) {
@@ -765,14 +800,15 @@ export { sparks, puffs, shards };
 
 // ---------------------------------------------------------------- the frame
 export function update(dt) {
-  addK = Math.max(0.6, Math.min(1, 1.1 - 0.012 * (effects.top.length + effects.ground.length))) * (host.low ? 0.85 : 1);
+  clock += dt; while (pops.length && clock - pops[0].t > 0.4) pops.shift();
+  addK =Math.max(0.6, Math.min(1, 1.1 - 0.012 * (effects.top.length + effects.ground.length))) * (host.low ? 0.85 : 1);
   for (const L of [effects.ground, effects.top]) for (let i = L.length - 1; i >= 0; i--) if (!L[i].update(dt)) L.splice(i, 1);
   updateMotes(dt);
 }
 export function drawGround(ctx) { for (const e of effects.ground) e.draw(ctx); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
 export function drawTop(ctx) { for (const e of effects.top) e.draw(ctx); drawMotes(ctx); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
-export function clear() { effects.ground.length = 0; effects.top.length = 0; motes.length = 0; }
+export function clear() { effects.ground.length = 0; effects.top.length = 0; motes.length = 0; pops.length = 0; }
 export const count = () => effects.ground.length + effects.top.length + motes.length;
 // the kit's brushes and layers, for battle/shotart.js (projectiles) and battle/skillart.js (the skills' set pieces)
-export const K = { glow, hot, floorGlow, ring, streak, star, add, mote, glowSprite, hotSprite, ringSprite, puffSprite, tongueSprite, P, N, deep, ISO, R2PX, floorEllipse, Scorch, Cracks,
+export const K = { glow, hot, floorGlow, ring, streak, star, add, under, popAt, mote, glowSprite, hotSprite, ringSprite, puffSprite, tongueSprite, P, N, deep, ISO, R2PX, floorEllipse, Scorch, Cracks,
   get low() { return host.low; }, get addK() { return addK; }, shake: (a) => host.shake(a), flash: (c, d, x, y, z) => host.flash(c, d, x, y, z), easeOut, easeOut3, lerp, clamp };
