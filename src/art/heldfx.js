@@ -20,10 +20,11 @@ import { FRAME_W } from './heroart.js';
 
 const COL = {
   holy: [255, 216, 96], fire: [255, 106, 32], cold: [122, 208, 255], light: [170, 190, 255], poison: [138, 255, 80],
-  shadow: [160, 112, 255], arcane: [74, 168, 255], acid: [80, 255, 144], blood: [255, 48, 64], astral: [200, 210, 255], phys: [255, 216, 160],
+  shadow: [160, 112, 255], arcane: [74, 168, 255], acid: [80, 255, 144], blood: [192, 24, 48], astral: [200, 210, 255], phys: [255, 216, 160],
 };
 export const fxColor = (e) => COL[e] || COL.arcane;
 const lighten = (c, k) => [c[0] + (255 - c[0]) * k | 0, c[1] + (255 - c[1]) * k | 0, c[2] + (255 - c[2]) * k | 0];
+const darken = (c, k) => [c[0] * (1 - k) | 0, c[1] * (1 - k) | 0, c[2] * (1 - k) | 0];
 /** A stable pseudo-random number in [0, 1) for integers a, b. */
 const hr = (a, b = 0) => { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x632be5ab, 0xc2b2ae35); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; return (h >>> 0) / 4294967296; };
 const lerp = (p, q, u) => [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u];
@@ -59,6 +60,26 @@ function glintSprite(c) {
   glints.set(key, s);
   return s;
 }
+/** A cut stone set in a socket, 32 px, cached per colour: a dark bezel, the stone lit from the top left, a white specular. */
+const stones = new Map();
+function stoneSprite(c) {
+  const key = ckey(c);
+  let s = stones.get(key);
+  if (s) return s;
+  s = makeCanvas(32, 32);
+  const x = s.getContext('2d');
+  x.fillStyle = '#120c10'; x.beginPath(); x.arc(16, 16, 15, 0, 6.29); x.fill();   // the bezel
+  x.strokeStyle = 'rgba(200,170,120,0.55)'; x.lineWidth = 1.5; x.beginPath(); x.arc(16, 16, 14, 3.3, 5.6); x.stroke();   // its lit lip
+  const g = x.createRadialGradient(12, 11, 1, 16, 16, 12); g.addColorStop(0, `rgb(${lighten(c, 0.6)})`); g.addColorStop(0.45, `rgb(${c})`); g.addColorStop(1, `rgb(${darken(c, 0.55)})`);
+  x.fillStyle = g; x.beginPath(); x.arc(16, 16, 11.5, 0, 6.29); x.fill();
+  x.strokeStyle = `rgba(${lighten(c, 0.3)},0.5)`; x.lineWidth = 1; x.beginPath();   // facets
+  for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + 0.3; x.moveTo(16 + Math.cos(a) * 5, 16 + Math.sin(a) * 5); x.lineTo(16 + Math.cos(a) * 11, 16 + Math.sin(a) * 11); }
+  x.stroke(); x.beginPath(); for (let i = 0; i <= 6; i++) { const a = i * Math.PI / 3 + 0.3; x.lineTo(16 + Math.cos(a) * 5, 16 + Math.sin(a) * 5); } x.stroke();
+  x.fillStyle = '#ffffff'; x.globalAlpha = 0.95; x.beginPath(); x.arc(11.5, 10.5, 2.6, 0, 6.29); x.fill();   // the specular
+  if (stones.size > 48) stones.delete(stones.keys().next().value);
+  stones.set(key, s);
+  return s;
+}
 function dot(ctx, x, y, r, c, a) {
   if (a <= 0.02 || r <= 0.05) return;
   ctx.globalAlpha = Math.min(1, a); ctx.drawImage(glowSprite(c), x - r, y - r, r * 2, r * 2);
@@ -72,30 +93,30 @@ function star(ctx, x, y, r, c, a) {
 // A piece's picture (heroart.js pieces[].art: img, and x, y, w, h in frame art px) baked once per colour into an outer
 // glow (its silhouette grown and softened, the piece itself mostly knocked out so its painting stays crisp) and a strip
 // of SH frames of a band of light sweeping it from grip to tip. Kept per picture (a WeakMap: gone with the hero canvas).
-const AK = 2, AP = 6, SH = 8;   // bake px per art px, padding in art px, sweep frames
+const AK = 2, AP = 6, APW = 11, SH = 8;   // bake px per art px, padding in art px (the wide glow's), sweep frames
 const bakes = new WeakMap();
-function silhouette(art, W, H, col) {
+function silhouette(art, W, H, col, ap = AP) {
   const c = makeCanvas(W, H), x = c.getContext('2d');
-  x.drawImage(art.img, AP * AK, AP * AK, art.w * AK, art.h * AK);
+  x.drawImage(art.img, ap * AK, ap * AK, art.w * AK, art.h * AK);
   x.globalCompositeOperation = 'source-in'; x.fillStyle = col; x.fillRect(0, 0, W, H);
   return c;
 }
-function bakeOf(art, c, dir) {
+function bakeOf(art, c, dir, wide) {
   let m = bakes.get(art.img);
   if (!m) bakes.set(art.img, (m = new Map()));
-  const key = c.join(',');
+  const key = c.join(',') + (wide ? 'w' : '');
   let b = m.get(key);
   if (b) return b;
-  const W = Math.ceil((art.w + AP * 2) * AK), H = Math.ceil((art.h + AP * 2) * AK), sil = silhouette(art, W, H, '#fff');
+  const ap = wide ? APW : AP, W = Math.ceil((art.w + ap * 2) * AK), H = Math.ceil((art.h + ap * 2) * AK), sil = silhouette(art, W, H, '#fff', ap);
   // the glow: rings of the silhouette at a quarter size, smoothed back up (a soft blur with no canvas filter: Safari)
   const q = 4, sw = Math.ceil(W / q), sh = Math.ceil(H / q), sm = makeCanvas(sw, sh), mx = sm.getContext('2d');
-  for (const [r, al] of [[0.8, 0.55], [2.2, 0.4], [3.8, 0.22]]) for (let i = 0; i < 8; i++) { const an = i * Math.PI / 4 + r; mx.globalAlpha = al; mx.drawImage(sil, Math.cos(an) * r * AK / q, Math.sin(an) * r * AK / q, sw, sh); }
+  for (const [r, al] of wide ? [[1.4, 0.6], [4.2, 0.45], [7.6, 0.26]] : [[0.8, 0.55], [2.2, 0.4], [3.8, 0.22]]) for (let i = 0; i < 8; i++) { const an = i * Math.PI / 4 + r; mx.globalAlpha = al; mx.drawImage(sil, Math.cos(an) * r * AK / q, Math.sin(an) * r * AK / q, sw, sh); }
   const glow = makeCanvas(W, H), gx = glow.getContext('2d');
   gx.imageSmoothingQuality = 'high'; gx.drawImage(sm, 0, 0, W, H); gx.drawImage(sm, 0, 0, W, H);
-  gx.globalCompositeOperation = 'destination-out'; gx.globalAlpha = 0.82; gx.drawImage(sil, 0, 0);   // keep the painting crisp
+  gx.globalCompositeOperation = 'destination-out'; gx.globalAlpha = 1; gx.drawImage(sil, 0, 0); gx.drawImage(sil, 0, 0);   // outside the piece only: its paint keeps its value
   gx.globalAlpha = 1; gx.globalCompositeOperation = 'source-in'; gx.fillStyle = `rgb(${c})`; gx.fillRect(0, 0, W, H);
   // the sweep: the piece in a pale tint, masked to a band crossing it along dir (grip to tip), SH frames in a row
-  const sweep = makeCanvas(W * SH, H), wx = sweep.getContext('2d'), lit = silhouette(art, W, H, `rgb(${lighten(c, 0.6)})`);
+  const sweep = makeCanvas(W * SH, H), wx = sweep.getContext('2d'), lit = silhouette(art, W, H, `rgb(${lighten(c, 0.6)})`, ap);
   const [dx, dy] = dir, cx = W / 2, cy = H / 2, half = (Math.abs(dx) * W + Math.abs(dy) * H) / 2, bw = half * 0.42;
   for (let f = 0; f < SH; f++) {
     const fr = makeCanvas(W, H), fx = fr.getContext('2d'), u = -1.15 + 2.3 * f / (SH - 1), px = cx + dx * half * u, py = cy + dy * half * u;
@@ -104,7 +125,7 @@ function bakeOf(art, c, dir) {
     fx.drawImage(lit, 0, 0); fx.globalCompositeOperation = 'destination-in'; fx.fillStyle = g; fx.fillRect(0, 0, W, H);
     wx.drawImage(fr, f * W, 0);
   }
-  b = { glow, sweep, W, H };
+  b = { glow, sweep, W, H, ap };
   if (m.size > 6) m.delete(m.keys().next().value);
   m.set(key, b);
   return b;
@@ -119,7 +140,10 @@ function bakeOf(art, c, dir) {
 export function drawHeldFx(ctx, h, t, map, s, opts = {}) {
   if (!h || !h.pts) return;
   const P = h.pts, c = fxColor(h.element), ref = h.refine | 0, R = Math.min(5, (h.rarity | 0) + (ref >= 3 ? 1 : 0)), sd = (opts.seed | 0) + 7;
-  const q = (opts.quality ?? 1) * (1 + ref * 0.08), z = s * (opts.size ?? 1) * (1 + ref * 0.05), br = 1 + ref * 0.1;   // enchanted: brighter, busier
+  // scr: screen px per canvas px (a zoomed-out phone): below ~0.75 screen px per art px the glow is baked wider and
+  // brighter and no mote is smaller than ~2 screen px, so the gear still reads on a 60 px hero
+  const scr = opts.scr || 0, small = scr > 0 && s * scr < 0.75;
+  const q = (opts.quality ?? 1) * (1 + ref * 0.08), z = Math.max(s * (opts.size ?? 1) * (1 + ref * 0.05), scr ? 1.8 / scr : 0), br = 1 + ref * 0.1;   // enchanted: brighter, busier
   const M = (p) => map(p[0], p[1]);
   const op = ctx.globalCompositeOperation;
   ctx.globalCompositeOperation = 'lighter';
@@ -127,31 +151,30 @@ export function drawHeldFx(ctx, h, t, map, s, opts = {}) {
   const line = P.line || [[head[0], head[1] + hrad], P.tip || [head[0], head[1] - hrad]];
   // the enchant: the piece's own shape glowing in its element (Epic and up, or refined), breathing, and now and then a
   // band of light sweeping it grip to tip (refined +2, or Legendary)
-  const aura = R >= 3 || ref > 0 ? Math.min(0.58, [0.04, 0.12, 0.15, 0.2, 0.26, 0.32][R] + ref * 0.055) : 0;
+  // (the glow lies outside the piece's own pixels, so its paint keeps its value; Legendary and up pulse slowly, 1.5 s)
+  const aura = R >= 3 || ref > 0 ? Math.min(small ? 0.62 : 0.5, ([0.04, 0.12, 0.15, 0.2, 0.26, 0.32][R] + ref * 0.055) * (small ? 1.35 : 1)) : 0;
   if (A && aura > 0) {
-    const L = Math.hypot(line[1][0] - line[0][0], line[1][1] - line[0][1]) || 1, B = bakeOf(A, c, [(line[1][0] - line[0][0]) / L, (line[1][1] - line[0][1]) / L]);
-    const [x0, y0] = map(A.x - AP, A.y - AP), [x1, y1] = map(A.x - AP + B.W / AK, A.y - AP + B.H / AK);
-    ctx.globalAlpha = Math.min(1, aura * (fx ? 0.82 + 0.18 * Math.sin(t * 2.3 + sd) : 0.9));
+    const L = Math.hypot(line[1][0] - line[0][0], line[1][1] - line[0][1]) || 1, B = bakeOf(A, c, [(line[1][0] - line[0][0]) / L, (line[1][1] - line[0][1]) / L], small);
+    const [x0, y0] = map(A.x - B.ap, A.y - B.ap), [x1, y1] = map(A.x - B.ap + B.W / AK, A.y - B.ap + B.H / AK);
+    ctx.globalAlpha = Math.min(1, aura * (!fx ? 0.9 : R >= 4 ? 0.62 + 0.38 * Math.sin(t * 4.19 + sd) : 0.82 + 0.18 * Math.sin(t * 2.3 + sd)));
     ctx.drawImage(B.glow, x0, y0, x1 - x0, y1 - y0);
     if (fx && (ref >= 2 || R >= 4)) {
       const per = 2.8 - Math.min(1, ref * 0.15), u = ((t + hr(sd, 77) * per) / per) % 1, dur = 0.55 / per;
-      if (u < dur) { ctx.globalAlpha = Math.min(1, 0.5 + ref * 0.08) * Math.sin(u / dur * Math.PI); ctx.drawImage(B.sweep, Math.floor(u / dur * SH) * B.W, 0, B.W, B.H, x0, y0, x1 - x0, y1 - y0); }
+      if (u < dur) { ctx.globalAlpha = Math.min(1, 0.32 + ref * 0.06) * Math.sin(u / dur * Math.PI); ctx.drawImage(B.sweep, Math.floor(u / dur * SH) * B.W, 0, B.W, B.H, x0, y0, x1 - x0, y1 - y0); }
     }
   }
-  // gems: the relic's jewel set in each socket (its art, a halo under it), a glint crossing it now and then
-  const gimg = h.gem && gemImage(h.gem, Math.max(6, Math.min(48, Math.ceil(z * 2.4 * (opts.dpr || 2)))));
+  // gems: the relic's stone set in the piece's sockets, one to a socket and never two close together: a small cut stone
+  // (~5 art px) in a dark bezel with a white specular, a faint halo of its colour, a glint crossing it now and then
+  const gr = Math.max(s * 2.4, scr ? 1.6 / scr : 0), used = [];
   (h.gems || []).forEach((gc, i) => {
-    const sp = P.slots[i % P.slots.length]; if (!sp) return;
+    const sp = P.slots.find((p) => !used.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 7)); if (!sp) return;
+    used.push(sp);
     const [x, y] = M(sp), pulse = fx ? 0.78 + 0.22 * Math.sin(t * 3 + i * 1.7) : 0.9;
-    dot(ctx, x, y, z * 2.4, gc, 0.5 * pulse);
-    if (gimg) { // in a dark setting, so it reads as set into the piece
-      const gh = z * 1.95, gw = gh * gimg.width / gimg.height;
-      ctx.globalCompositeOperation = op; ctx.globalAlpha = 0.5; ctx.fillStyle = '#0d0a10'; ctx.beginPath(); ctx.arc(x, y, gh * 0.62, 0, 6.29); ctx.fill();
-      ctx.globalAlpha = 1; ctx.drawImage(gimg, x - gw / 2, y - gh / 2, gw, gh);
-      ctx.globalCompositeOperation = 'lighter';
-    } else dot(ctx, x, y, z * 1.1, lighten(gc, 0.45), 0.95 * pulse);
+    dot(ctx, x, y, gr * 2.2, gc, 0.32 * pulse);
+    ctx.globalCompositeOperation = op; ctx.globalAlpha = 1; ctx.drawImage(stoneSprite(gc), x - gr, y - gr, gr * 2, gr * 2);
+    ctx.globalCompositeOperation = 'lighter';
     const per = 2.4 + i * 0.7, u = ((t + hr(sd, i + 31) * per) / per) % 1;
-    if (fx && u < 0.14) star(ctx, x + z * 0.4, y - z * 0.4, z * 1.6 * Math.sin(u / 0.14 * Math.PI), lighten(gc, 0.4), 0.95);
+    if (fx && u < 0.14) star(ctx, x - gr * 0.3, y - gr * 0.35, gr * 1.6 * Math.sin(u / 0.14 * Math.PI), lighten(gc, 0.4), 0.95);
   });
   if (!fx || R < 2) { ctx.globalCompositeOperation = op; ctx.globalAlpha = 1; return; }
   const [hx, hy] = M(head);
@@ -260,6 +283,22 @@ export function gemColor(name) {
   }
   return c;
 }
+/** Whether a gem's art is a square cut (it fills its box): those are turned 45 degrees, so no jewel reads as a die. */
+const squares = new Map();
+function isSquare(name) {
+  let q = squares.get(name);
+  if (q !== undefined) return q;
+  const cell = atlas?.meta[name];
+  if (!cell || !atlas.img) return false;
+  const w = 24, h = Math.max(1, Math.round(24 * cell.h / cell.w)), cv = makeCanvas(w, h), x = cv.getContext('2d', { willReadFrequently: true });
+  x.drawImage(atlas.img, cell.x, cell.y, cell.w, cell.h, 0, 0, w, h);
+  const d = x.getImageData(0, 0, w, h).data;
+  let n = 0, x0 = w, x1 = 0, y0 = h, y1 = 0;
+  for (let i = 0; i < w * h; i++) if (d[i * 4 + 3] > 128) { n++; const px = i % w, py = (i / w) | 0; x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py); }
+  q = n > 0 && n / ((x1 - x0 + 1) * (y1 - y0 + 1)) > 0.8;
+  squares.set(name, q);
+  return q;
+}
 /** The gem's art stepped down to `px` tall (crisp at small sizes), cached. */
 function gemImage(name, px) {
   const key = name + '|' + px;
@@ -285,7 +324,7 @@ function gemImage(name, px) {
  * rx its half-width in canvas px, gs the jewel's height. pass 'back' draws the half behind the hero (before it), 'front'
  * the half in front, 'both' all of it. A ribbon of light trails it and sparkles fall off the ribbon; an Epic relic draws a
  * faint ring of its path, a Mythic one wears a glint ring, a refined one (+3) a second jewel and at +5 rays.
- * opts.phase fixes its angle (a card's one instant: pi/4 is front right).
+ * opts.phase fixes its angle (a card's one instant: 0.12 is out at the right side, in front).
  */
 export function drawRelicOrbit(ctx, gem, t, cx, cy, rx, gs, pass = 'both', opts = {}) {
   if (!gem?.name) return;
@@ -304,7 +343,7 @@ export function drawRelicOrbit(ctx, gem, t, cx, cy, rx, gs, pass = 'both', opts 
   if (ref >= 3) jewels.push({ a0: Math.PI, k: 0.62 });   // a refined relic: a second, smaller jewel opposite
   for (const J of jewels) {
     const a = (opts.phase ?? t * speed + hr(sd) * 6.28) + J.a0, [x, y] = P(a, J.a0);   // phase: a still picture's, in front
-    const depth = 0.75 + 0.25 * Math.sin(a), size = gs * J.k * depth;   // smaller and dimmer behind
+    const near = (1 + Math.sin(a)) / 2, depth = 0.5 + 0.5 * near, size = gs * J.k * (0.85 + 0.15 * near);   // behind: 0.85x, at half
     // its trail: a ribbon of light along the path behind it, tapering, each piece in the pass its half belongs to
     const tn = R >= 3 ? 11 : R >= 1 ? 8 : 6, span = 0.75 + R * 0.13 + ref * 0.05;
     ctx.strokeStyle = `rgb(${col})`; ctx.lineCap = 'butt';
@@ -325,18 +364,20 @@ export function drawRelicOrbit(ctx, gem, t, cx, cy, rx, gs, pass = 'both', opts 
       else dot(ctx, px, py - u * gs * 0.9, r * 0.7, pale, (1 - u) * 0.6);
     }
     if (!inPass(a)) continue;
-    dot(ctx, x, y, size * 1.05, col, 0.42 * depth);   // its halo
-    // the jewel itself, its art, then lit from within
+    dot(ctx, x, y, size * 1.25, col, 0.42 * depth);   // its halo, ~2.5x its radius
+    // the jewel itself, its art (a square cut turned on its point), then lit from within
     ctx.globalCompositeOperation = op;
-    const img = gemImage(gem.name, Math.max(8, Math.min(96, Math.ceil(size * (opts.dpr || 2)))));
-    const w = img ? size * img.width / img.height : size;
-    if (img) { ctx.globalAlpha = Math.min(1, 0.72 + depth * 0.3); ctx.drawImage(img, x - w / 2, y - size / 2, w, size); }
+    const img = gemImage(gem.name, Math.max(8, Math.min(96, Math.ceil(size * (opts.dpr || 2))))), sq = img && isSquare(gem.name), k = sq ? 0.8 : 1;
+    const w = img ? size * k * img.width / img.height : size, hh = size * k, T = sq && ctx.getTransform();
+    if (sq) { ctx.translate(x, y); ctx.rotate(Math.PI / 4); ctx.translate(-x, -y); }
+    if (img) { ctx.globalAlpha = depth; ctx.drawImage(img, x - w / 2, y - hh / 2, w, hh); }
     ctx.globalCompositeOperation = 'lighter';
-    if (img) { ctx.globalAlpha = (0.22 + 0.1 * Math.sin(t * 3.1 + J.a0)) * depth; ctx.drawImage(img, x - w / 2, y - size / 2, w, size); }
-    else dot(ctx, x, y, size * 0.5, pale, 1);
-    // a glint crossing it, a ring at Mythic, rays at +5
-    const per = 1.7, u = ((t + hr(sd, 9) * per) / per) % 1;
-    if (fx && u < 0.2) star(ctx, x + size * 0.18, y - size * 0.22, size * 0.6 * Math.sin(u / 0.2 * Math.PI), pale, 0.95);
+    if (img) { ctx.globalAlpha = (0.22 + 0.1 * Math.sin(t * 3.1 + J.a0)) * depth; ctx.drawImage(img, x - w / 2, y - hh / 2, w, hh); }
+    else dot(ctx, x, y, size * 0.5, pale, depth);
+    if (sq) ctx.setTransform(T);
+    dot(ctx, x - size * 0.16, y - size * 0.2, size * 0.2, [255, 255, 255], 0.7 * depth);   // a facet catching the light
+    // a four-point glint pulsing on it, a ring at Mythic, rays at +5
+    if (fx) star(ctx, x + size * 0.18, y - size * 0.22, size * (0.32 + 0.22 * Math.sin(t * 4.2 + J.a0)), pale, 0.8 * depth);
     if (R >= 5) { ctx.globalAlpha = 0.5 * depth; ctx.strokeStyle = `rgb(${pale})`; ctx.lineWidth = Math.max(0.6, size * 0.06); ctx.beginPath(); ctx.ellipse(x, y, size * 0.95, size * 0.32, Math.sin(t * 1.3) * 0.4, 0, Math.PI * 2); ctx.stroke(); }
     if (ref >= 5) { ctx.globalAlpha = 0.28 * depth; ctx.strokeStyle = `rgb(${lighten(col, 0.6)})`; ctx.lineWidth = Math.max(0.5, size * 0.05); for (let i = 0; i < 6; i++) { const q = t * 0.8 + i * Math.PI / 3, L = size * (0.95 + 0.25 * Math.sin(t * 3 + i)); ctx.beginPath(); ctx.moveTo(x + Math.cos(q) * size * 0.6, y + Math.sin(q) * size * 0.6); ctx.lineTo(x + Math.cos(q) * L, y + Math.sin(q) * L); ctx.stroke(); } }
   }
@@ -371,8 +412,8 @@ export function drawHeroFx(ctx, img, L, t, map, s, pass = 'front', opts = {}) {
     });
   }
   if (gem && opts.orbit !== false) {
-    const hk = img.width / FRAME_W, head = img.headTop / hk, feet = img.feet / hk, [cx, cy] = map(64, head + (feet - head) * 0.42), [ex] = map(64 + 30, 0);
-    const gs = s * (opts.gemSize ?? 12) * (1 + (gem.rarity | 0) * 0.06);
+    const hk = img.width / FRAME_W, head = img.headTop / hk, feet = img.feet / hk, [cx, cy] = map(64, head + (feet - head) * 0.42), [ex] = map(64 + 32, 0);
+    const gs = s * (opts.gemSize ?? 12) * 0.62 * (1 + (gem.rarity | 0) * 0.05);   // ~6-7 px on a 78 px hero
     drawRelicOrbit(ctx, gem, t, cx, cy, Math.abs(ex - cx), gs, pass === 'back' ? 'back' : opts.orbitPass || 'front', opts);
   }
 }

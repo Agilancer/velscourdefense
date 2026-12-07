@@ -91,8 +91,9 @@ const BALL = (big) => sprite(big ? 'cannonball' : 'bomb', big ? 13 : 12, big ? 1
   if (!big) { x.fillStyle = '#6a5a40'; x.fillRect(-1.1, -4.6, 2.2, 1.6); x.strokeStyle = '#c8a878'; x.lineWidth = 0.6; x.beginPath(); x.moveTo(0, -4.6); x.quadraticCurveTo(1.6, -5.6, 2.2, -5.4); x.stroke(); }
 });
 const ROCK = () => sprite('meteor', 34, 34, (x) => {
-  const pts = []; for (let i = 0; i < 11; i++) { const a = i / 11 * TAU, r = 12.5 + ((i * 7919) % 5) - 2; pts.push([Math.cos(a) * r, Math.sin(a) * r]); }
-  x.beginPath(); pts.forEach(([px, py]) => x.lineTo(px, py)); x.closePath();
+  const pts = []; for (let i = 0; i < 16; i++) { const a = i / 16 * TAU, r = 12.2 + 1.8 * Math.sin(i * 2.7) + 1.2 * Math.cos(i * 5.3); pts.push([Math.cos(a) * r, Math.sin(a) * r]); }
+  x.beginPath(); pts.forEach(([px, py], i) => { const [qx, qy] = pts[(i + 1) % 16]; if (!i) x.moveTo((px + qx) / 2, (py + qy) / 2); else x.quadraticCurveTo(px, py, (px + qx) / 2, (py + qy) / 2); });
+  x.quadraticCurveTo(pts[0][0], pts[0][1], (pts[0][0] + pts[1][0]) / 2, (pts[0][1] + pts[1][1]) / 2); x.closePath();   // lumpy, never a polygon
   const g = x.createRadialGradient(-5, -5, 1, 0, 0, 15); g.addColorStop(0, '#8a6a58'); g.addColorStop(0.45, '#3a2620'); g.addColorStop(1, '#120a08');
   x.fillStyle = g; x.fill();
   x.save(); x.clip();
@@ -396,7 +397,7 @@ function fallen(ctx, s, t) {
       }
       for (const l of s._look) ribbon(ctx, tr, ...l);
       K.glow(ctx, x, y, 44, '#ff5a10', 0.55); K.glow(ctx, x, y, 24, '#ffb040', 0.7);
-      ctx.globalCompositeOperation = 'source-over'; put(ctx, ROCK(), x, y, t * 2.6, 1.3);
+      ctx.globalCompositeOperation = 'source-over'; put(ctx, ROCK(), x, y, t * 2.6, 1.7);
       ctx.globalCompositeOperation = 'lighter'; K.hot(ctx, x - 6, y + 8, 12, '#ffd080', 0.55);
       break;
     }
@@ -415,7 +416,7 @@ function target(ctx, x, y, R, col, k, t) {
   K.ring(ctx, x, y, r, col, a); K.ring(ctx, x, y, r * 0.62, col, a * 0.6);
   ctx.strokeStyle = col; ctx.lineWidth = 1.2; ctx.globalAlpha = a * K.addK;
   for (let i = 0; i < 8; i++) { const q = t * 1.6 + i * TAU / 8; ctx.beginPath(); ctx.moveTo(x + Math.cos(q) * r * 0.7, y + Math.sin(q) * r * 0.7 * K.ISO); ctx.lineTo(x + Math.cos(q + 0.18) * r * 0.86, y + Math.sin(q + 0.18) * r * 0.86 * K.ISO); ctx.stroke(); }
-  K.floorGlow(ctx, x, y, r * 0.3, col, (0.3 + 0.3 * Math.sin(t * 14)) * k);
+  K.floorGlow(ctx, x, y, r * 0.3, col, (0.2 + 0.1 * Math.sin(t * 14)) * k);
   ctx.globalAlpha = 1;
 }
 // the Supernova: a star kindles over the crowd and swallows the light around it, an accretion disc whirling faster and
@@ -547,7 +548,7 @@ export function impact(e) {
     default: sparks(e.x, e.y, e.z + 0.5, 5, EL(s.el), 0.9);
   }
 }
-const NOVA = { ...PAL.arcane, smoke: '#3a2a5a', smokeA: 0.3 };
+const NOVA = { ...PAL.arcane, smoke: '#3a2a5a', smokeA: 0.25, floorA: 0.25 };
 /** the Supernova's burst: a white-violet star for a blink, two thin shock rings running out to the edge, embers falling */
 class Nova {
   constructor(x, y, z, r) {

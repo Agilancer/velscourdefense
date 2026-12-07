@@ -25,7 +25,7 @@ const EL = (el) => ELEMENT_COL[el] || '#ffffff';
 /** p: { x, y, z (levels), vx, vy (tiles/s), vz (levels/s), g, life, size, size1, color, add, kind } */
 export function spawn(p) {
   if (parts.length >= P_MAX) parts.shift();
-  p.t = 0; p.size1 ??= p.size; p.g ??= 0; p.vx ??= 0; p.vy ??= 0; p.vz ??= 0;
+  p.t = -(p.delay || 0); p.size1 ??= p.size;   // delay: it waits (unseen) that long p.g ??= 0; p.vx ??= 0; p.vy ??= 0; p.vz ??= 0;
   parts.push(p);
 }
 export function burst(x, y, z, col, n = 10, sp = 2, o = {}) {
@@ -62,6 +62,7 @@ export function updateFx(dt) {
     const p = parts[i];
     p.t += dt;
     if (p.t >= p.life) { parts.splice(i, 1); continue; }
+    if (p.t < 0) continue;
     p.vz -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
     if (p.floor !== undefined && p.z < p.floor) { p.z = p.floor; p.vz *= -0.3; p.vx *= 0.6; p.vy *= 0.6; }
   }
@@ -183,21 +184,24 @@ function skillFx(e, R) {
   SK.skill(e, R);
   if (BIG.has(e.id)) R.hitStop?.(0.075);
   switch (e.id) {
-    case 'dawnbreak': SF.pillar(w.x, w.y, w.z, '#ffe9a0', 1.05); SF.shockwave(w.x, w.y, w.z, 2.4, { color: '#ffe080', delay: 0.08 }); SF.crossFlare(w.x, w.y, w.z, { s: 1.4, dur: 0.5, lift: 30 }); burst(w.x, w.y, w.z + 1, '#fff0b0', 20, 3, { up: 2 }); sfx('firebuff', 1); break;
+    case 'dawnbreak':   // a slim warm shaft behind the Paladin (he stands in it), gone into the sun's rays by 0.3 s
+      SF.pillar(w.x, w.y, w.z, '#ffd870', 0.9, { dur: 0.32, maxW: 28, core: '#fff0c0', coreA: 0.7, floor: 0.35, layer: 'ground' }); SF.shockwave(w.x, w.y, w.z, 2.4, { color: '#ffe080', delay: 0.08 }); burst(w.x, w.y, w.z + 1, '#fff0b0', 20, 3, { up: 2 }); sfx('firebuff', 1); break;
     case 'whirlwind': SF.shockwave(u.x, u.y, u.z, 1.5, { color: '#ffb070' }); sfx('wave_attack', 0.8); break;
     case 'obliterate': SF.frostBurst(w.x, w.y, w.z, 1.8); sfx('ice_freeze', 1); R.shake(8); break;
     case 'phalanx': SF.groundSlam(w.x, w.y, w.z, 1.7, { ring: '#fff6c0', glow: '#fff0b0' }); SF.crossFlare(w.x, w.y, w.z, { s: 1.1, color: '#fff6c0' }); sfx('sword_parry', 1); R.shake(6); break;
     case 'wyrmfire': sfx('firespray', 1); R.shake(5); break;   // Cinder breathes it (battle/skillart.js)
     case 'crescendo': {
-      SF.shockwave(u.x, u.y, u.z, 3.2, { color: '#ff8ab0', dur: 0.8 }); SF.shockwave(u.x, u.y, u.z, 2.4, { color: '#ffe0f0', delay: 0.15, dust: false }); SF.crossFlare(u.x, u.y, u.z, { color: '#ff8ab0', s: 1.2, dur: 0.5, lift: 34 });
-      for (let i = 0; i < 26; i++) { const a = rand(TAU); spawn({ x: u.x, y: u.y, z: u.z + 1.5, vx: Math.cos(a) * rand(1, 3), vy: Math.sin(a) * rand(1, 3), vz: rand(0.5, 2), g: 0, life: rand(1, 1.6), size: 12, size1: 9, color: chance(0.5) ? '#ff8ab0' : '#ffe080', add: true, kind: 'note', glyph: chance(0.5) ? '♪' : '♫' }); }
+      // the chord rings out of the lute: notes fan up and away from the Bard (never piled on him), growing as they go
+      SF.shockwave(u.x, u.y, u.z, 3.2, { color: '#ff8ab0', dur: 0.8 }); SF.shockwave(u.x, u.y, u.z, 2.4, { color: '#ffe0f0', delay: 0.15, dust: false });
+      SF.crossFlare(u.x, u.y, u.z, { color: '#ff8ab0', s: 0.8, dur: 0.4, lift: 20, layer: 'ground' });
+      for (let i = 0; i < 8; i++) { const a = (i + rand(-0.25, 0.25)) / 8 * TAU, sp = rand(1.8, 2.6); spawn({ x: u.x + Math.cos(a) * 0.45, y: u.y + Math.sin(a) * 0.45, z: u.z + 1.3, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(1.6, 2.6), g: 0, life: rand(0.75, 1.05), delay: (i % 2) * 0.1, size: 7, size1: 12, color: i % 2 ? '#ff8ab0' : '#ffe080', add: true, kind: 'note', glyph: i % 3 ? '♪' : '♫' }); }
       playJingle(); // the only time the Bard plays music
       break;
     }
     case 'legion': SF.implode(u.x, u.y, u.z, 1.2, ['#ffffff', '#d0ffd8', '#60e080', '#106030'], 20); sfx('rock_wall', 0.7); break;
     case 'thundertotem': SF.skyStrike(w.x, w.y, w.z, { big: 1.3, r: 1.8, alpha: 0.6 }); sfx('spell_impact', 0.8); break;
     case 'jellywall': SF.shockwave(w.x, w.y, w.z, 1.4, { color: '#8ad8ff', dustCol: '#4a7aa0' }); sfx('waterspray', 0.9); break;
-    case 'murder': SF.puffs(u.x, u.y, u.z, 6, '#1a1418', 12, { alpha: 0.55, spread: 1.6 }); sfx('wave_attack', 0.9); break;
+    case 'murder': SF.puffs(u.x, u.y, u.z, 6, '#1a1418', 12, { alpha: 0.3, spread: 1.6 }); sfx('wave_attack', 0.9); break;
     case 'eclipse': SF.implode(u.x, u.y, u.z, 1.3, ['#ffffff', '#e0fcff', '#7af0d0', '#1a6a60'], 24); sfx('wave_attack', 0.9); break;
     case 'volley': sfx('bow_attack', 1); break;
     case 'dive': sfx('sword_attack', 1); break;
@@ -206,7 +210,7 @@ function skillFx(e, R) {
     case 'cannonade': sfx('torch_attack_strike', 1); break;
     case 'palms': SF.implode(u.x, u.y, u.z, 1.1, SF.IMPLODE.holy, 18); sfx('firebuff', 0.6); break;
     case 'knives': SF.crossFlare(u.x, u.y, u.z, { color: '#ff4050', s: 0.9, dur: 0.3, lift: 22 }); sfx('sword_attack', 0.7); break;
-    case 'cuts': if (u.vanish) SF.shadowDash([[u.x, u.y, u.z], ...u.vanish.path], '#9a8aff'); SF.puffs(u.x, u.y, u.z, 4, '#1a1428', 9, { alpha: 0.6 }); sfx('wave_attack', 0.8); break;
+    case 'cuts': if (u.vanish) SF.shadowDash([[u.x, u.y, u.z], ...u.vanish.path], '#9a8aff'); SF.puffs(u.x, u.y, u.z, 4, '#3a2468', 9, { alpha: 0.3 }); sfx('wave_attack', 0.8); break;
   }
 }
 
@@ -283,7 +287,7 @@ export function drawOverlays(ctx, b, t) {
 }
 export function drawParticles(ctx) {
   for (const p of parts) {
-    if (!p.life) continue;
+    if (!p.life || p.t < 0) continue;
     const k = p.t / p.life, s = p.size + (p.size1 - p.size) * k, [x, y] = P(p.x, p.y, p.z), a = 1 - k * k;
     if (p.kind === 'note') { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a * 0.6; ctx.drawImage(glow(p.color), x - s, y - s, s * 2, s * 2); ctx.globalCompositeOperation = 'source-over'; SA.drawNote(ctx, x, y, p.glyph, s * 1.3, a); continue; }
     if (p.kind === 'crow') { SA.drawCrow(ctx, x, y, Math.atan2(p.vy, p.vx), p.t + p.life, 13, a); continue; }

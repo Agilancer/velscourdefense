@@ -11,8 +11,23 @@ import * as FX from './fx.js';
 import * as SF from './spellfx.js';
 import { drawProp3D, preloadProps3D, prop3DPoint } from '../art/props3d.js';
 import { loadSummons, drawSummon } from '../art/summons.js';
-import { standing } from './skillart.js';
+import { standing, drawSky } from './skillart.js';
 
+// how much less a pale picture flashes white (its mean lightness, measured once)
+const pale = new WeakMap();
+function paleK(img) {
+  let k = pale.get(img);
+  if (k !== undefined) return k;
+  k = 1;
+  try {
+    const c = document.createElement('canvas'); c.width = c.height = 16; const x = c.getContext('2d', { willReadFrequently: true });
+    x.drawImage(img, 0, 0, 16, 16); const d = x.getImageData(0, 0, 16, 16).data; let L = 0, n = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128) { L += (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255; n++; }
+    if (n) k = 1 - 0.55 * clamp((L / n - 0.4) / 0.35, 0, 1);
+  } catch { /* a tainted canvas: flash as usual */ }
+  pale.set(img, k);
+  return k;
+}
 // a stunned hero, greyed once per picture (a canvas filter every frame is a slow path, and missing in some browsers)
 const grey = new WeakMap();
 function stunned(img) {
@@ -171,6 +186,7 @@ export class BattleView {
     for (const c of cols) if (c.water) { const [x, y] = [isoX(c.x + 0.5, c.y + 0.5), isoY(c.x + 0.5, c.y + 0.5, c.h)]; ctx.strokeStyle = 'rgba(200,240,255,0.25)'; ctx.lineWidth = 1; ctx.beginPath(); const o = Math.sin(t * 2 + c.x + c.y * 1.3) * 6; ctx.moveTo(x - 14 + o, y - 2); ctx.lineTo(x - 2 + o, y - 2); ctx.stroke(); }
     for (const p of b.map.posts) this.drawPost(ctx, p, t);
     SF.drawGround(ctx);   // scorches, cracks, shock fronts: under the bodies
+    drawSky(ctx, b, t);   // the eclipse's dark moon: behind whoever stands in front of it
     // the depth pass: sprites in front-to-back order with raised columns cutting in front of what stands behind them
     const list = [];
     for (const c of cols) if (c.occl) list.push([c.key, 0, c]);
@@ -273,10 +289,11 @@ export class BattleView {
     ctx.restore();
   }
   drawMonster(ctx, m, t) {
-    // a hit flashes it: a cream silhouette over the paint for 0.07 s, at most one every 0.3 s (zones tick far faster)
-    if (m.hitT > (m._ph ?? 0) && t - (m._fs ?? -9) > 0.3) m._fs = t;
+    // a hit flashes it: a cream silhouette over the paint for 0.07 s, at most one every 0.3 s (zones tick far faster); a
+    // blow after a quiet spell at 0.55, one in a run of hits (a zone ticking) at 0.35, and less on pale art
+    if (m.hitT > (m._ph ?? 0) && t - (m._fs ?? -9) > 0.3) { m._fk = t - (m._fs ?? -9) < 0.5 ? 0.35 : 0.55; m._fs = t; }
     m._ph = m.hitT;
-    const img = monsterImage(m.art, m.elite ? 'elite' : 'base'), fl = Math.max(0, 1 - (t - (m._fs ?? -9)) / 0.07) * 0.55;
+    const img = monsterImage(m.art, m.elite ? 'elite' : 'base'), fl = Math.max(0, 1 - (t - (m._fs ?? -9)) / 0.07) * (m._fk ?? 0.55) * (img ? paleK(img) : 1);
     const fly = m.air ? 1.3 + Math.sin(m.anim * 4) * 0.15 : 0;
     const x = isoX(m.x, m.y), gy = isoY(m.x, m.y, m.z), y = gy - fly * HZ, h = this.mH(m);
     ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(x, gy, h * 0.24, h * 0.09, 0, 0, TAU); ctx.fill();
@@ -332,9 +349,9 @@ export class BattleView {
     }
     ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.beginPath(); ctx.ellipse(x, y, 19, 8, 0, 0, TAU); ctx.fill();
     const el = ELEMENT_COL[u.def.kit.el] || '#fff';
-    if (u.lvl > 1 || u.cast > 0 || u.buffs.length) { // empowered heroes glow brighter
-      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(0.85, 0.12 * u.lvl + (u.cast > 0 ? 0.6 : 0) + (u.buffs.length ? 0.2 : 0));
-      ctx.drawImage(FX.glow(u.cast > 0 ? '#ffffff' : u.buffs.some((b) => b.song) ? '#ff8ab0' : el), x - 40, y - 102 - lift, 80, 118); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    if (!u.vanish && (u.lvl > 1 || u.cast > 0 || u.buffs.length)) { // empowered heroes glow brighter (a cast in his element's light, never a white column)
+      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(0.6, 0.12 * u.lvl + (u.cast > 0 ? 0.35 : 0) + (u.buffs.length ? 0.2 : 0));
+      ctx.drawImage(FX.glow(u.buffs.some((b) => b.song) && !(u.cast > 0) ? '#ff8ab0' : el), x - 40, y - 102 - lift, 80, 118); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     }
     if (!img) return;
     const s = UNIT_H / (img.feet - img.headTop), w = img.width * s, h = img.height * s;
@@ -345,7 +362,7 @@ export class BattleView {
     if (gearFx) img.pieces ??= heroCanvas(look, HDK)?.pieces || null;
     const ak = w / FRAME_W, map = (ax, ay) => [-w / 2 + ax * ak, -img.feet * s + ay * h / FRAME_H], zk = Math.min(1.4, Math.max(1, 0.85 / this.zoom));   // zoomed out (a phone): a little bigger
     this.fxLow ??= typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;   // a touch screen: half the motes
-    const fxo = { size: 2.1 * zk, gemSize: 12.5 * zk, quality: this.fxLow ? 0.5 : 1, seed: u.id * 7, dpr: D.dpr * this.zoom };
+    const fxo = { size: 2.1 * zk, gemSize: 12.5 * zk, quality: this.fxLow ? 0.5 : 1, seed: u.id * 7, dpr: D.dpr * this.zoom, scr: this.zoom };
     if (gearFx && img.pieces && look.gem) drawHeroFx(ctx, img, look, t, map, ak, 'back', fxo);
     if (u.vanish) ctx.globalAlpha = 0.15;   // the Ninja is out along his dash
     ctx.drawImage(u.stun > 0 ? stunned(img) : img, -w / 2, -img.feet * s, w, h);
@@ -397,7 +414,7 @@ export class BattleView {
     // the Bastion's works stand round it: Heart Ward crystals circling it, the war drum and the rally standard at its sides
     const W = b.works, back = [], front = [];
     for (let i = 0; i < W.ward; i++) { const a = t * 0.9 + i * TAU / Math.max(1, W.ward); (Math.sin(a) < 0 ? back : front).push(a); }
-    const ward = (a) => drawProp3D(ctx, 'ward_crystal', x + Math.cos(a) * 30, y + Math.sin(a) * 15 - 16, { t: t + a, lit: 1.2 + 0.4 * beat, color: '#8ad8ff', scale: 0.42, bob: Math.sin(t * 2 + a) * 3 });
+    const ward = (a) => drawProp3D(ctx, 'ward_crystal', x + Math.cos(a) * 30, y + Math.sin(a) * 15 - 16, { t: t + a, lit: 0.62 + 0.25 * beat, color: '#6ab0e0', scale: 0.38, bob: Math.sin(t * 2 + a) * 3 });   // (dim: the Heart outshines them)
     if ((W.drums || W.rally) && !this.worksArt) this.worksArt = loadSummons(['drum', 'kingbanner']).catch(() => {});
     // (a shade over them, so the crystal stays the brightest thing there)
     if (W.drums) { const o = { state: (t * 2.5) % 1 < 0.2 ? 'active' : 'idle' }; if (drawSummon(ctx, 'drum', x - 36, y + 2, 36, o)) drawSummon(ctx, 'drum', x - 36, y + 2, 36, { ...o, tint: '#0a0c18', alpha: 0.3 }); }
@@ -406,7 +423,7 @@ export class BattleView {
     ctx.globalCompositeOperation = 'lighter';
     const slow = 0.5 + 0.5 * Math.sin(t * Math.PI);   // a slow two-second breath under the beat
     SF.K.floorGlow(ctx, x, y, 46 + 8 * beat + 4 * slow, col, 0.24 + 0.12 * slow + 0.2 * beat + 0.4 * hit);
-    SF.K.glow(ctx, x, y - 44, 58, '#3a6ab0', 0.32);   // a cool backlight, so the dark frame stands off the dark ground
+    SF.K.glow(ctx, x, y - 46, 66, '#3a6ab0', 0.48);   // a cool backlight, so the dark frame stands off the dark ground
     const sh = ctx.createLinearGradient(0, y - 150, 0, y - 20); sh.addColorStop(0, rgba(col, 0)); sh.addColorStop(1, rgba(col, (0.1 + 0.06 * slow) * SF.K.addK));
     ctx.fillStyle = sh; ctx.fillRect(x - 7, y - 150, 14, 130);   // a faint shaft of light going up
     ctx.globalCompositeOperation = 'source-over';

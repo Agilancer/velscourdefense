@@ -442,7 +442,7 @@ function drawArt(ctx, card, entry, X, Y, W, H) {
       const s = 1.6 * (H * 0.86) / (img.feet - img.headTop * 0.75), w = img.width * s, top = img.headTop - img.height * 0.045, x0 = X + W / 2 - w / 2, y0 = Y + H * 0.04 - top * s;
       // one instant of the weapon's enchant and the relic's jewel (art/heldfx.js): its back half behind the hero
       const ak = img.width / FRAME_W * s, map = (ax, ay) => [x0 + ax * ak, y0 + ay * ak], fxt = 1.37 + (hashStr(card.id) % 100) / 37;
-      const fxo = { size: 1.25, gemSize: 10, seed: hashStr(card.id) % 97, dpr: ctx.getTransform().a, phase: 0.7 };
+      const fxo = { size: 1.25, gemSize: 10, seed: hashStr(card.id) % 97, dpr: ctx.getTransform().a, phase: 0.12 };   // the jewel out at the side, never over the chest or face
       if (img.pieces && look.gem) drawHeroFx(ctx, img, look, fxt, map, ak, 'back', fxo);
       ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(img, x0, y0, w, img.height * s);
       if (img.pieces) drawHeroFx(ctx, img, look, fxt, map, ak, 'front', fxo);

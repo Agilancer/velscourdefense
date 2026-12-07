@@ -5,7 +5,7 @@
 // ice spikes erupting under the Death Knight's foe. And the skills that stay on the field (zones) drawn whole: the
 // totem under its thundercloud, the jelly dome, the whirlwind's ribbons, the eclipse blade, the raven murder.
 // skill(e, R) runs on the sim's 'skill' event; drawZone(ctx, z, t, b) for each zone, under the camera transform.
-import { TAU, rand, chance, clamp, rgba, makeCanvas, RNG } from '../core/util.js';
+import { TAU, rand, randi, chance, clamp, rgba, makeCanvas, RNG } from '../core/util.js';
 import { isoX, isoY, HZ } from '../art/terrain.js';
 import { drawSummon } from '../art/summons.js';
 import { K, sparks, puffs, shards, crossFlare, forkStrike, mixHex } from './spellfx.js';
@@ -88,9 +88,10 @@ class Apparition {
   // o: h px, dur, state (u: one frame of it), flip (VELSCOUR's sheets face right), col (its spirit light), lift px, vx vy
   // (tiles/s), beats [s] (its 'atk' frame, onBeat), ghost (fainter), trail (afterimages and speed lines), enter (rises in,
   // growing), pop (lands with a punch), kick (px of recoil on a beat), burst (motes of this colour as it goes), body (its
-  // sprite's alpha), stand (among the bodies)
+  // sprite's alpha), glaze (its light laid over the paint), aura (its glow, x), rim (the rim's colour), lean (radians
+  // forward), fade (s: coming apart), stand (among the bodies, in depth order)
   constructor(id, x, y, z, o) { Object.assign(this, { id, x, y, z, t: -(o.delay || 0), h: 60, dur: 1.2, state: 'idle', atk: 'attack', lift: 0, vx: 0, vy: 0, col: '#ffffff', ghost: 0, beats: [], bi: 0, hitT: 9, kick: 0 }, o); this.lit = mixHex(this.col, '#ffffff', 0.45); }
-  get out() { const D = Math.min(0.35, this.dur * 0.35); return clamp((this.t - (this.dur - D)) / D, 0, 1); }
+  get out() { const D = this.fade || Math.min(0.35, this.dur * 0.35); return clamp((this.t - (this.dur - D)) / D, 0, 1); }
   update(dt) {
     this.t += dt;
     if (this.t >= 0) { this.x += this.vx * dt; this.y += this.vy * dt; }
@@ -110,22 +111,22 @@ class Apparition {
     const fx = this.flip ? -1 : 1, kick = this.kick * Math.max(0, 1 - this.hitT / 0.12);
     const [x0, y] = P(this.x, this.y, this.z, this.lift + (this.lift ? Math.sin(this.t * 3) * 3 : 0) - (1 - en) * 20), x = x0 - fx * kick;
     const st = this.hitT < 0.12 && this.beats.length ? this.atk : this.t < 0.3 && this.rise ? 'summoned' : this.state;
-    const o = { state: st, u: st === 'summoned' ? this.t / 0.3 : st === this.state ? this.u : undefined, t: this.t, fps: 8, flip: this.flip, cut: out };
+    const o = { state: st, u: st === 'summoned' ? this.t / 0.3 : st === this.state ? this.u : undefined, t: this.t, fps: 8, flip: this.flip, cut: out, lean: this.lean }, aura = this.aura ?? 1;
     ctx.globalCompositeOperation = 'lighter';
-    K.glow(ctx, x, y - h * 0.5, h * 0.8, this.col, 0.28 * a);
-    if (!this.lift) K.floorGlow(ctx, x, y, h * 0.45, this.col, 0.35 * a);
+    K.glow(ctx, x, y - h * 0.5, h * 0.8, this.col, 0.28 * a * aura);
+    if (!this.lift) K.floorGlow(ctx, x, y, h * 0.45, this.col, 0.35 * a * aura);
     if (this.trail && (this.vx || this.vy) && out < 1) {   // afterimages along its charge, speed lines behind it
       const sx = (this.vx - this.vy) * 32, sy = (this.vx + this.vy) * 16, ang = Math.atan2(sy, sx) + Math.PI;
-      [0.25, 0.15, 0.08].forEach((g, i) => { const [tx, ty] = P(this.x - this.vx * 0.05 * (i + 1), this.y - this.vy * 0.05 * (i + 1), this.z, this.lift); drawSummon(ctx, this.id, tx, ty, h, { ...o, tint: this.lit, alpha: g * a }); });
+      [0.18, 0.1, 0.05].forEach((g, i) => { const [tx, ty] = P(this.x - this.vx * 0.05 * (i + 1), this.y - this.vy * 0.05 * (i + 1), this.z, this.lift); drawSummon(ctx, this.id, tx, ty, h, { ...o, tint: this.lit, alpha: g * a }); });
       for (let i = 0; i < 3; i++) { const l = h * (0.7 + (i % 2) * 0.3); K.streak(ctx, x + Math.cos(ang) * (h * 0.25 + l / 2), y - h * (0.3 + i * 0.2) + Math.sin(ang) * (h * 0.25 + l / 2), l, 1.1, this.lit, 0.5 * a, ang); }
     }
     // a rim of its light, the body a little see-through, the light laid over it, and a white flare as it appears
-    for (const [ox, oy] of RIM) drawSummon(ctx, this.id, x + ox * 1.5, y + oy * 1.5, h, { ...o, tint: this.col, alpha: (this.ghost ? 0.45 : 0.3) * a });
+    for (const [ox, oy] of RIM) drawSummon(ctx, this.id, x + ox * 1.5, y + oy * 1.5, h, { ...o, tint: this.rim || this.col, alpha: (this.ghost ? 0.45 : 0.3) * a });
     ctx.globalCompositeOperation = 'source-over';
-    if (!drawSummon(ctx, this.id, x, y, h, { ...o, alpha: (this.body ?? (this.ghost ? 0.7 : 0.8)) * a })) return;
+    if (!drawSummon(ctx, this.id, x, y, h, { ...o, alpha: (this.body ?? 0.8) * a })) return;
     ctx.globalCompositeOperation = 'lighter';
-    drawSummon(ctx, this.id, x, y, h, { ...o, tint: this.lit, alpha: (this.ghost ? 0.35 : 0.12) * a });
-    const fl = Math.max(0, 1 - this.t / 0.2) * 0.7;
+    drawSummon(ctx, this.id, x, y, h, { ...o, tint: this.lit, alpha: (this.glaze ?? (this.ghost ? 0.2 : 0.12)) * a });
+    const fl = Math.max(0, 1 - this.t / 0.1) * 0.42;
     if (fl > 0.02) drawSummon(ctx, this.id, x, y, h, { ...o, tint: '#ffffff', alpha: fl });
     if (out > 0 && out < 1) K.glow(ctx, x, y - h * out, h * 0.35, this.lit, 0.5 * a);   // the line where it comes apart
     this.after?.(ctx, x, y, h, a);
@@ -143,7 +144,7 @@ export function clearSkills() { stand.length = 0; lit.length = 0; }
 // sweeping across the cone onto the foes, three layers (a dark red skin, orange body, a white-yellow core), flames
 // catching on the ground where it lands
 class Breath {
-  constructor(wyrm, u, ang, r) { Object.assign(this, { wyrm, u, ang, r, t: -0.18, dur: 1.15 }); }
+  constructor(wyrm, u, ang, r) { Object.assign(this, { wyrm, u, ang, r, t: -0.2, dur: 1 }); }
   update(dt) {
     this.t += dt;
     if (this.t > 0 && this.t < this.dur - 0.25 && Math.random() < dt * (K.low ? 18 : 40)) {
@@ -158,8 +159,8 @@ class Breath {
     if (t < 0 || !w.mouth) return;
     const k = t / this.dur, a = Math.min(1, t / 0.08) * (k > 0.75 ? (1 - k) / 0.25 : 1), [mx, my] = w.mouth, aim = this.aim;
     const [ex, ey] = P(this.u.x + Math.cos(aim) * this.r * 0.85, this.u.y + Math.sin(aim) * this.r * 0.85, this.u.z, 6);
-    // the jet leaves the jaws forward, then bends down onto the ground
-    const cx = mx + (ex - mx) * 0.75, cy = my + (ey - my) * 0.25, pts = [];
+    // the jet leaves the jaws forward (the way the wyrm faces, never straight down), then bends down onto the ground
+    const fx = w.flip ? -1 : 1, cx = mx + fx * Math.max(60, Math.abs(ex - mx) * 0.8), cy = my + (ey - my) * 0.18, pts = [];
     for (let i = 0; i <= 16; i++) { const q = i / 16, p = 1 - q; pts.push(p * p * mx + 2 * p * q * cx + q * q * ex, p * p * my + 2 * p * q * cy + q * q * ey); }
     ctx.globalCompositeOperation = 'lighter';
     wedge(ctx, pts, 3, 40, '#a01c04', 0.32 * a, t, 0.3);
@@ -206,7 +207,7 @@ class Sun {
     // god rays: wedges of light from the sun to the ground, swinging slowly
     for (let i = 0; i < 5; i++) {
       const q = (i - 2) * 0.17 + Math.sin(this.t * 1.3 + i) * 0.05, w = 7 + (i % 2) * 5, ex = gx + Math.tan(q) * (gy - sy);
-      const g = ctx.createLinearGradient(gx, sy, gx, gy); g.addColorStop(0, `rgba(255,236,160,${0.4 * a * K.addK})`); g.addColorStop(1, 'rgba(255,236,160,0)');
+      const g = ctx.createLinearGradient(gx, sy, gx, gy); g.addColorStop(0, `rgba(255,236,160,${0.3 * a * K.addK})`); g.addColorStop(0.6, `rgba(255,236,160,${0.08 * a * K.addK})`); g.addColorStop(1, 'rgba(255,236,160,0)');
       ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(gx - 3, sy); ctx.lineTo(gx + 3, sy); ctx.lineTo(ex + w * 2.5, gy + 6); ctx.lineTo(ex - w * 2.5, gy + 6); ctx.closePath(); ctx.fill();
     }
     for (let i = 0; i < 12; i++) K.streak(ctx, gx, sy, (60 + 30 * ((i * 5) % 3)) * a, 1.2, '#ffe080', 0.55 * a, i * TAU / 12 + this.t * 0.6);
@@ -282,18 +283,24 @@ export function skill(e, R) {
       // into gold motes as they strike
       rune(w.x, w.y, w.z, 1.7, col, { dur: 1.2 });
       const dx = w.x - u.x, dy = w.y - u.y, l = Math.hypot(dx, dy) || 1, nx = dx / l, ny = dy / l, flip = (dx - dy) < 0;
-      ['kn_lance', 'kn_squire', 'kn_flame', 'kn_frost'].forEach((id, i) => {
-        const side = (i - 1.5) * 0.45;
-        appear(id, u.x - ny * side - nx * 0.3, u.y + nx * side - ny * 0.3, u.z, { h: 64, dur: 0.8, delay: i * 0.05, vx: nx * l * 1.25, vy: ny * l * 1.25, flip, col: '#ffd870', ghost: 1, state: 'idle', stand: true, trail: true, pop: true, burst: '#ffe8a0' });
+      ['kn_lance', 'kn_squire', 'kn_flame', 'kn_frost'].forEach((id, i) => {   // a wedge: the middle two lead, 0.6 tiles apart
+        const side = (i - 1.5) * 0.6, fwd = 0.12 - Math.abs(i - 1.5) * 0.16;
+        appear(id, u.x - ny * side + nx * (fwd - 0.3), u.y + nx * side + ny * (fwd - 0.3), u.z, { h: 64, dur: 0.8, delay: [0.08, 0, 0.04, 0.12][i], vx: nx * l * 1.25, vy: ny * l * 1.25, flip, col: '#ffd870', rim: '#c8a040', ghost: 1, aura: 0.25, body: 0.85, glaze: 0.14, lean: 0.17, state: 'idle', stand: true, trail: true, pop: true, burst: '#ffe8a0' });
       });
       break;
     }
     case 'wyrmfire': {
       // Cinder, the elder wyrm, rises behind the Dragon Knight and breathes a sheet of fire across the cone
       rune(u.x, u.y, u.z, 1.4, col, { dur: 1.5, spin: 1.4 });
-      const ax = Math.cos(w.ang), ay = Math.sin(w.ang), fx = (ax - ay) < 0 ? -1 : 1;
-      const wy = appear('elderwyrm', u.x - ax * 0.55 - fx * 0.25, u.y - ay * 0.55 + fx * 0.25, u.z, { h: 130, dur: 1.55, lift: 22, state: 'idle', u: 0, atk: 'idle', flip: fx < 0, col: '#ff7a2a', enter: true, pop: true, body: 0.62,
-        after(ctx, x, y, h) { this.mouth = [x + fx * 0.4 * h, y - 0.69 * h]; } });
+      // it stands behind him (drawn before him), its jaws just over his shoulder, the paint at 0.88 and its light faint;
+      // its eye glints and its jaws glow as it draws breath
+      const ax = Math.cos(w.ang), ay = Math.sin(w.ang), fx = (ax - ay) < 0 ? -1 : 1, sx = fx * 0.36;
+      const wy = appear('elderwyrm', u.x - 0.55 - sx, u.y - 0.55 + sx, u.z, { h: 110, dur: 1.3, fade: 0.55, lift: 6, state: 'idle', u: 0, atk: 'idle', flip: fx < 0, col: '#ff7a2a', enter: true, pop: true, body: 0.88, glaze: 0.08, aura: 0.35, stand: true,
+        after(ctx, x, y, h, al) {
+          this.mouth = [x + fx * 0.38 * h, y - 0.69 * h];
+          const g = clamp(1 - Math.abs(this.t - 0.22) / 0.2, 0, 1);
+          if (g > 0) { K.star(ctx, x + fx * 0.27 * h, y - 0.725 * h, 9, '#ffe9a0', 0.9 * g * al, 0.3); K.hot(ctx, x + fx * 0.27 * h, y - 0.725 * h, 2.5, '#ffffff', g * al); K.glow(ctx, this.mouth[0], this.mouth[1], 16, '#ff8a30', 0.7 * g * al); }
+        } });
       K.add(new Breath(wy, u, w.ang, 3.4));
       break;
     }
@@ -303,7 +310,7 @@ export function skill(e, R) {
       const cx = u.x - side * 0.62 - 0.18, cy = u.y + side * 0.62 - 0.18;
       u._gun = { ...W(cx, cy, u.z, side * 0.6 * H, 0.7 * H), side, until: performance.now() + (n * 0.22 + 1) * 1000 };
       appear('turret', cx, cy, u.z, { h: H, stand: true, dur: n * 0.22 + 0.75, flip: side < 0, col: '#ff9a40', rise: true, kick: 3, beats: Array.from({ length: n }, (_, i) => 0.02 + i * 0.22),
-        onBeat: (a) => { puffs(u._gun.x, u._gun.y, u._gun.z - 0.4, 2, '#8a8078', 7, { alpha: 0.4, up: 0.8 }); sparks(u._gun.x, u._gun.y, u._gun.z, 4, '#ffc060', 0.8, 0.4); K.shake(2); },
+        onBeat: (a) => { puffs(u._gun.x, u._gun.y, u._gun.z - 0.4, 2, '#4a3a30', 7, { alpha: 0.3, up: 0.8 }); sparks(u._gun.x, u._gun.y, u._gun.z, 4, '#ffc060', 0.8, 0.4); K.shake(2); },
         after(ctx, x, y, h, al) { if (this.hitT < 0.09 && this.bi) muzzle(ctx, x + side * 0.6 * h, y - 0.7 * h, side, 1 - this.hitT / 0.09, al); } });
       break;
     }
@@ -336,6 +343,30 @@ function arcRibbon(ctx, x, y, rx, ry, a0, a1, w, col, alpha) {
   for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; pts.push(x + Math.cos(a) * rx, y + Math.sin(a) * ry); }
   ribbon(ctx, pts, w, col, alpha, { taper: 1.1, mid: 0.6, midA: 0.5 });
 }
+/**
+ * What hangs in the sky, drawn before the bodies so the heroes in front of it hide it: the Moonblade's dark moon over his
+ * head, a deep teal disc lit at its limb, a crescent of white on one side, a corona of long streaks, the diamond-ring flare
+ * as it forms.
+ */
+export function drawSky(ctx, b, t) {
+  for (const z of b.zones) {
+    if (z.kind !== 'eclipse') continue;
+    z._T ??= z.t;
+    const age = z._T - z.t, F = Math.min(1, z.t * 2, age * 4) * 0.85, [x, y] = P(z.x, z.y, z.z);
+    const mx = x, my = y - 106, r = 12, form = Math.max(0, 1 - age / 0.3);
+    ctx.globalCompositeOperation = 'lighter';
+    K.glow(ctx, mx, my, 62, '#1a8a70', 0.45 * F); K.glow(ctx, mx, my, 30, '#7af0d0', 0.55 * F);
+    for (let i = 0; i < 12; i++) K.streak(ctx, mx, my, 2 * (40 + 30 * ((i * 7) % 3) / 2), 2, i % 2 ? '#7af0d0' : '#e0fff8', 0.8 * F, i * TAU / 12 + t * 0.25);   // the corona
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = F;
+    const dg = ctx.createRadialGradient(mx - 3, my - 3, 1, mx, my, r); dg.addColorStop(0, '#0c2a28'); dg.addColorStop(0.8, '#03100f'); dg.addColorStop(1, '#1a6a5a');
+    ctx.fillStyle = dg; ctx.beginPath(); ctx.arc(mx, my, r, 0, TAU); ctx.fill();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = '#bff8ea'; ctx.lineWidth = 3; ctx.globalAlpha = 0.85 * F * K.addK; ctx.beginPath(); ctx.arc(mx, my, r, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.6; ctx.globalAlpha = F; ctx.beginPath(); ctx.arc(mx, my, r - 0.5, -2.2, -0.2); ctx.stroke();   // the lit limb
+    K.star(ctx, mx + 9, my - 8, 16 + 14 * form, '#ffffff', (0.5 + 0.5 * form) * F, t * 0.3); K.hot(ctx, mx + 9, my - 8, 3 + 3 * form, '#ffffff', F);   // the diamond ring
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  }
+}
 export function drawZone(ctx, z, t, b) {
   z._T ??= z.t;
   const age = z._T - z.t, fade = Math.min(1, z.t * 2, age * 4), [x, y] = P(z.x, z.y, z.z), R = z.r * K.R2PX;
@@ -353,20 +384,27 @@ export function drawZone(ctx, z, t, b) {
       if (!drawSummon(ctx, 'totem_thunder', x, y + 2, 62, { state: rise < 1 ? 'summoned' : zap ? 'attack' : 'idle', u: rise < 1 ? rise : undefined, alpha: fade })) {
         ctx.globalAlpha = fade; ctx.fillStyle = '#5a3a1e'; ctx.fillRect(x - 5, y - 46, 10, 46); ctx.fillStyle = '#5ac8a0'; ctx.fillRect(x - 8, y - 50, 16, 10);
       }
-      // the cloud: dark lumps with light moving inside them
-      for (let i = 0; i < 5; i++) {   // a dark violet underside, slate lumps over it
-        const px = x + (i - 2) * 13 + Math.sin(t * 0.8 + i) * 3, py = cy + Math.abs(i - 2) * 3 + Math.cos(t + i * 2) * 2, s = 16 - Math.abs(i - 2) * 2;
-        ctx.globalAlpha = 0.9 * fade; ctx.drawImage(K.puffSprite('#241a34', i), px - s * 1.1, py - s * 0.45, s * 2.2, s * 1.3);
-        ctx.globalAlpha = 0.85 * fade; ctx.drawImage(K.puffSprite('#3a4050', i + 1), px - s, py - s * 0.85, s * 2, s * 1.3);
+      // the cloud: one flat-bottomed mass, a dozen lumps of mixed size over a wide flat base, dark violet under, slate
+      // over, the lumps turning slowly; each bolt lights one lump from inside
+      z._cl ??= Array.from({ length: 12 }, (_, i) => { const u = (i + 0.5) / 12 * 2 - 1, edge = Math.abs(u); return { dx: u * 36 + rand(-3, 3), dy: -(1 - edge * edge) * 10 - rand(0, 4), s: 8 + (1 - edge) * 11 + rand(0, 3), v: i & 3, ph: rand(TAU) }; }).sort((p, q) => q.dy - p.dy);
+      ctx.globalAlpha = 0.85 * fade; ctx.drawImage(K.puffSprite('#2a2438', 0), x - 46, cy - 6, 92, 16);   // the flat base
+      for (const L of z._cl) {   // the underside first, then the lit tops over it
+        const px = x + L.dx + Math.sin(t * 0.7 + L.ph) * 2, py = cy + L.dy + Math.cos(t * 0.9 + L.ph) * 1.2;
+        ctx.globalAlpha = 0.9 * fade; ctx.drawImage(K.puffSprite('#2a2438', L.v), px - L.s, py - L.s * 0.55, L.s * 2, L.s * 1.25);
+      }
+      for (const L of z._cl) {
+        const px = x + L.dx + Math.sin(t * 0.7 + L.ph) * 2, py = cy + L.dy + Math.cos(t * 0.9 + L.ph) * 1.2;
+        ctx.globalAlpha = 0.8 * fade; ctx.drawImage(K.puffSprite('#5a5870', L.v + 1), px - L.s * 0.85, py - L.s * 0.95, L.s * 1.7, L.s * 1.15);
       }
       ctx.globalCompositeOperation = 'lighter';
-      K.glow(ctx, x + Math.sin(t * 7) * 18, cy, 26, '#8ab0ff', (0.12 + 0.28 * Math.max(0, Math.sin(t * 23))) * fade);
-      if (zap) K.glow(ctx, x, cy, 44, '#c8e0ff', 0.4 * fade);
+      K.glow(ctx, x + Math.sin(t * 3) * 22, cy - 4, 20, '#8ab0ff', (0.08 + 0.16 * Math.max(0, Math.sin(t * 11))) * fade);
+      const zk = z._zapT !== undefined ? 1 - (t - z._zapT) / 0.16 : 0;
+      if (zk > 0) { const L = z._cl[z._zi | 0] || z._cl[0]; K.glow(ctx, x + L.dx, cy + L.dy - L.s * 0.3, L.s * 2.2, '#c8e0ff', 0.6 * zk * fade); K.hot(ctx, x + L.dx, cy + L.dy - L.s * 0.3, L.s * 0.5, '#ffffff', 0.5 * zk * fade); }
       ctx.globalCompositeOperation = 'source-over';
       if (run && !(t < z.nextZap) && rise >= 1) {
         z.nextZap = t + rand(0.14, 0.28);
         const foes = b.monsters.filter((m) => (m.x - z.x) ** 2 + (m.y - z.y) ** 2 < z.r * z.r);
-        if (foes.length) { const m = foes[Math.floor(rand(foes.length))]; z._zapT = t; forkStrike(z.x, z.y, z.z, m.x, m.y, m.z, { color: '#a8d0ff', w: 3, dur: 0.2, branches: 2, lift0: 96, lift1: 16, alpha: 0.8 }); }
+        if (foes.length) { const m = foes[Math.floor(rand(foes.length))]; z._zapT = t; z._zi = randi(0, 11); forkStrike(z.x, z.y, z.z, m.x, m.y, m.z, { color: '#a8d0ff', w: 3, dur: 0.2, branches: 2, lift0: 96, lift1: 16, alpha: 0.8 }); }
       }
       break;
     }
@@ -396,7 +434,8 @@ export function drawZone(ctx, z, t, b) {
       K.floorGlow(ctx, x, y, R * 0.9, '#ff9a50', 0.22 * fade);
       for (let i = 0; i < 4; i++) {
         const a = t * (15 - i * 1.5) + i * 1.6, rr = R * (0.5 + i * 0.1), lift = 6 + i * 12;
-        arcRibbon(ctx, x, y - lift, rr, rr * K.ISO, a - 2.4, a, 7 - i, i % 2 ? '#ffffff' : '#ffb070', (0.85 - i * 0.1) * fade);
+        if (i % 2) for (let j = 0; j < 3; j++) arcRibbon(ctx, x, y - lift - (j - 1) * 3, rr * (1 + (j - 1) * 0.05), rr * K.ISO * (1 + (j - 1) * 0.05), a - 2.1 + j * 0.25, a - j * 0.12, 1.8 - j * 0.3, j === 1 ? '#ffffff' : '#ffe0c0', (0.75 - i * 0.1) * fade);   // the white bands: 3 thin strands of wind
+        else arcRibbon(ctx, x, y - lift, rr, rr * K.ISO, a - 2.4, a, 7 - i, '#ffb070', (0.85 - i * 0.1) * fade);
         if (i === 1) { const hx = x + Math.cos(a) * rr, hy = y - lift + Math.sin(a) * rr * K.ISO; K.star(ctx, hx, hy, 12, '#ffffff', 0.9 * fade, t * 9); K.hot(ctx, hx, hy, 3, '#ffffff', fade); }
       }
       ctx.globalCompositeOperation = 'source-over';
@@ -404,19 +443,9 @@ export function drawZone(ctx, z, t, b) {
       break;
     }
     case 'eclipse': {
-      // a dark moon over the Moonblade's head: a deep teal disc lit at its limb, a crescent of white on one side, a corona
-      // of long streaks, the diamond-ring flare as it forms; the great moon-blade circling him on a teal wake
-      const [rx, ry] = P(z.x + Math.cos(z.ang) * z.r, z.y + Math.sin(z.ang) * z.r, z.z + 1), mx = x, my = y - 106, r = 12, form = Math.max(0, 1 - age / 0.3);
+      // the great moon-blade circling him on a teal wake (its dark moon is in the sky: drawSky)
+      const [rx, ry] = P(z.x + Math.cos(z.ang) * z.r, z.y + Math.sin(z.ang) * z.r, z.z + 1);
       ctx.globalCompositeOperation = 'lighter';
-      K.glow(ctx, mx, my, 62, '#1a8a70', 0.45 * fade); K.glow(ctx, mx, my, 30, '#7af0d0', 0.55 * fade);
-      for (let i = 0; i < 12; i++) K.streak(ctx, mx, my, 2 * (40 + 30 * ((i * 7) % 3) / 2), 2, i % 2 ? '#7af0d0' : '#e0fff8', 0.8 * fade, i * TAU / 12 + t * 0.25);   // the corona
-      ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = fade;
-      const dg = ctx.createRadialGradient(mx - 3, my - 3, 1, mx, my, r); dg.addColorStop(0, '#0c2a28'); dg.addColorStop(0.8, '#03100f'); dg.addColorStop(1, '#1a6a5a');
-      ctx.fillStyle = dg; ctx.beginPath(); ctx.arc(mx, my, r, 0, TAU); ctx.fill();
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.strokeStyle = '#bff8ea'; ctx.lineWidth = 3; ctx.globalAlpha = 0.85 * fade * K.addK; ctx.beginPath(); ctx.arc(mx, my, r, 0, TAU); ctx.stroke();
-      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.6; ctx.globalAlpha = fade; ctx.beginPath(); ctx.arc(mx, my, r - 0.5, -2.2, -0.2); ctx.stroke();   // the lit limb
-      K.star(ctx, mx + 9, my - 8, 16 + 14 * form, '#ffffff', (0.5 + 0.5 * form) * fade, t * 0.3); K.hot(ctx, mx + 9, my - 8, 3 + 3 * form, '#ffffff', fade);   // the diamond ring
       z._tr ??= [];
       z._tr.push(rx, ry); if (z._tr.length > 20) z._tr.splice(0, 2);
       ribbon(ctx, z._tr, 9, '#1a8a70', 0.45 * fade, { taper: 1.1 }); ribbon(ctx, z._tr, 3.6, '#7af0d0', 0.8 * fade, { taper: 1.4 });
