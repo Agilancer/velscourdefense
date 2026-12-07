@@ -243,7 +243,7 @@ const HOLDS = [2, 1, 3, 1, 2];
 /** the canonical bolt from one point to another (levels), re-jagged on a 2-1-3 frame hold, eroding at the end */
 class ForkStrike {
   constructor(x0, y0, z0, x1, y1, z1, o = {}) {
-    Object.assign(this, { x0, y0, z0, x1, y1, z1, t: 0, dur: o.dur || 0.3, col: o.color || '#a8ccff', w: o.w || 3, n: o.branches ?? 3, hold: 0, hi: 0, lift0: o.lift0 ?? 18, lift1: o.lift1 ?? 14 });
+    Object.assign(this, { x0, y0, z0, x1, y1, z1, t: 0, dur: o.dur || 0.3, col: o.color || '#a8ccff', w: o.w || 3, n: o.branches ?? 3, hold: 0, hi: 0, lift0: o.lift0 ?? 18, lift1: o.lift1 ?? 14, A: o.alpha ?? 1 });
     this.body = deep(this.col); this.build();
     sparks(x1, y1, z1 + 0.6, 5, this.col, 0.8);
   }
@@ -258,7 +258,7 @@ class ForkStrike {
     return this.t < this.dur;
   }
   draw(ctx) {
-    const k = this.t / this.dur, a = k < 0.06 ? 1 : (1 - k) * (0.75 + 0.25 * Math.sin(this.t * 90)), branchA = Math.max(0, 1 - k * 2.2);
+    const k = this.t / this.dur, a = (k < 0.06 ? 1 : (1 - k) * (0.75 + 0.25 * Math.sin(this.t * 90))) * this.A, branchA = Math.max(0, 1 - k * 2.2);
     underlay(ctx, [this.segs[0]], this.w, a);
     ctx.globalCompositeOperation = 'lighter';
     drawBolt(ctx, [this.segs[0]], this.col, a, this.w, 1, this.body);
@@ -276,7 +276,7 @@ export const forkStrike = (x0, y0, z0, x1, y1, z1, o) => add(new ForkStrike(x0, 
  *  floor, a crackling shock ring a beat later, sparks and smoke. color gold for holy light. */
 class SkyStrike {
   constructor(x, y, z, o = {}) {
-    Object.assign(this, { x, y, z, t: 0, lead: o.lead ?? 0.12, r: o.r || 1, col: o.color || '#a8ccff', w: o.w || 4, big: o.big || 1, hold: 0, hi: 0 });
+    Object.assign(this, { x, y, z, t: 0, lead: o.lead ?? 0.12, r: o.r || 1, col: o.color || '#a8ccff', w: o.w || 4, big: o.big || 1, hold: 0, hi: 0, A: o.alpha ?? 1 });
     this.dur = this.lead + 0.42; this.body = deep(this.col); this.disc = 40 * this.big;
     const [gx, gy] = P(x, y, z), top = gy - 300 * this.big, sx = gx - 50 * this.big + rand(-20, 20);
     this.g = [gx, gy]; this.top = [sx, top];
@@ -290,7 +290,7 @@ class SkyStrike {
       sparks(this.x, this.y, this.z + 0.1, 16 * this.big, this.col, 1.1 * this.big);
       puffs(this.x, this.y, this.z, 3, '#2a2c3c', 10 * this.big, { alpha: 0.38 });
       add(new Scorch(this.x, this.y, this.z, 0.45 * this.big, '#080a1a'), 'ground');
-      host.shake(3 + 3 * this.big); if (this.big >= 1.2) host.flash(this.col, 0.12);
+      host.shake(3 + 3 * this.big); if (this.big >= 1.2) host.flash(this.col, 0.12, this.x, this.y, this.z);
     }
     if (this.t >= this.lead && (this.hold -= dt * 60) <= 0 && this.t < this.dur - 0.15) { this.hold = HOLDS[this.hi++ % 5]; this.build(); }
     return this.t < this.dur;
@@ -308,11 +308,11 @@ class SkyStrike {
       floorGlow(ctx, gx, gy, 18 * this.big * f, this.body, 0.45 * f);
     }
     if (this.t >= this.lead) {
-      const u = this.t - this.lead, k = u / (this.dur - this.lead), a = u < 0.05 ? 1 : (1 - k) * (0.7 + 0.3 * Math.sin(u * 80)), branchA = Math.max(0, 1 - k * 2.4);
+      const u = this.t - this.lead, k = u / (this.dur - this.lead), a = (u < 0.05 ? 1 : (1 - k) * (0.7 + 0.3 * Math.sin(u * 80))) * this.A, branchA = Math.max(0, 1 - k * 2.4);
       underlay(ctx, [this.segs[0]], this.w, a); ctx.globalCompositeOperation = 'lighter';
       drawBolt(ctx, [this.segs[0]], this.col, a, this.w, 0.8, this.body);
       if (branchA > 0) drawBolt(ctx, this.segs.slice(1), this.col, a * branchA, this.w, 1, this.body);
-      if (u < 0.034) floorGlow(ctx, gx, gy, this.disc, '#ffffff', 0.6);
+      if (u < 0.034) floorGlow(ctx, gx, gy, this.disc, '#ffffff', 0.6 * this.A);
       floorGlow(ctx, gx, gy, this.disc * 0.85, this.body, 0.5 * (1 - k));
       if (u > 0.08) { const q = Math.min(1, (u - 0.08) / 0.3); crackle(ctx, gx, gy, this.r * R2PX * (0.2 + 0.8 * easeOut(q)), 1 - q, this.col, u, 3); }
       coreLine(ctx, this.segs[0].p, Math.round(this.w * 0.55), Math.max(0, 1 - k));
@@ -403,7 +403,7 @@ class FireBlast {
     if (!this.smoked && this.t > this.fb * 0.65) { // the soot becomes the smoke
       this.smoked = true;
       const { cy, y, sz } = this.geo();
-      for (const L of this.lumps) { if (Math.random() < 0.35 && this.r < 1) continue; const lr = sz * L.s * 1.15; mote({ k: 'puff', x: this.x + L.dx * sz / 64, y: this.y - L.dx * sz / 64, z: this.z + (y - (cy + L.dy * sz)) / 15, vz: rand(0.6, 1.5), drag: 0.6, life: rand(1.3, 2.2), size: lr * 0.85, size1: lr * 1.7, col: this.pal.smoke, alpha: 0.55, v: L.v, vr: rand(-0.4, 0.4) }); }
+      for (const L of this.lumps) { if (Math.random() < 0.35 && this.r < 1) continue; const lr = sz * L.s * 1.15; mote({ k: 'puff', x: this.x + L.dx * sz / 64, y: this.y - L.dx * sz / 64, z: this.z + (y - (cy + L.dy * sz)) / 15, vz: rand(0.6, 1.5), drag: 0.6, life: rand(1.3, 2.2), size: lr * 0.85, size1: lr * 1.7, col: this.pal.smoke, alpha: this.pal.smokeA ?? 0.55, v: L.v, vr: rand(-0.4, 0.4) }); }
     }
     return this.t < this.dur;
   }
@@ -440,7 +440,7 @@ class Implode {
   }
   update(dt) {
     this.t += dt;
-    if (!this.popped && this.t >= this.popT) { this.popped = true; sparks(this.x, this.y, this.z + this.lift / 15, 24, this.pal[2], 1.2 + this.r * 0.3, 0.6); host.flash(this.pal[2], 0.15); host.shake(3 + this.r * 2); }
+    if (!this.popped && this.t >= this.popT) { this.popped = true; sparks(this.x, this.y, this.z + this.lift / 15, 24, this.pal[2], 1.2 + this.r * 0.3, 0.6); host.flash(this.pal[2], 0.15, this.x, this.y, this.z); host.shake(3 + this.r * 2); }
     return this.t < this.dur;
   }
   draw(ctx) {
@@ -519,13 +519,13 @@ class Cracks {
   draw(ctx) {
     const k = this.t / this.life, grow = easeOut3(Math.min(1, this.t / 0.14)), fade = Math.min(1, (1 - k) * 3);
     ctx.save();
-    floorGlow(ctx, this.cx, this.cy, this.R * 0.36, '#0a0604', 0.55 * fade);
+    floorGlow(ctx, this.cx, this.cy, this.R * 0.36, '#0a0604', 0.4 * fade);
     ctx.globalAlpha = 0.3 * fade; ctx.fillStyle = '#000000'; ctx.fill(this.shade);
     ctx.globalAlpha = 0.16 * fade; ctx.fillStyle = '#fff0dc'; ctx.fill(this.lit);
     ctx.beginPath(); ctx.ellipse(this.cx, this.cy, this.R * 1.08 * grow + 2, (this.R * 1.08 * grow + 2) * ISO, 0, 0, TAU); ctx.clip();
-    ctx.globalAlpha = 0.92 * fade; ctx.fillStyle = '#0a0604'; ctx.fill(this.path);
-    ctx.globalAlpha = 0.45 * fade; ctx.fillStyle = '#f0e0c8'; ctx.fill(this.lip);
-    if (this.glowCol && this.t < 1.2) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.8 * (1 - this.t / 1.2); ctx.fillStyle = this.glowCol; ctx.fill(this.path); }
+    ctx.globalAlpha = 0.62 * fade; ctx.fillStyle = '#24160c'; ctx.fill(this.path);   // dark earth, not ink, with a warm lip
+    ctx.globalAlpha = 0.4 * fade; ctx.fillStyle = '#ffd8a8'; ctx.fill(this.lip);
+    if (this.t < 1) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (this.glowCol ? 0.8 : 0.45) * (1 - this.t); ctx.fillStyle = this.glowCol || '#ff7a30'; ctx.fill(this.path); }   // embers cooling in the seams
     ctx.restore();
   }
 }
@@ -536,7 +536,7 @@ export function groundSlam(x, y, z, r, o = {}) {
     mote({ k: 'puff', x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, z, vx: Math.cos(a) * s, vy: Math.sin(a) * s, vz: rand(0.6, 1.6), drag: 3, life: rand(0.8, 1.3), size: 6 + r * 1.5, size1: 14 + r * 4, col: o.dust || '#7a6a58', alpha: 0.5, v: randi(0, 3), vr: rand(-1, 1), sq: 0.7 });
   }
   shards(x, y, z, Math.min(14, 5 + r * 4), o.chunks || ['#5a4a3a', '#6a5a48', '#3a3028'], 0.9 + r * 0.4, { size: 1.1 + r * 0.15 });
-  add(new Cracks(x, y, z, r * 0.95, 3.5, o.glow || null), 'ground');
+  add(new Cracks(x, y, z, r * 0.95, 1.6, o.glow || null), 'ground');
   if (r >= 1.2 || o.shock) shockwave(x, y, z, r * 1.15, { color: o.ring || '#ffe0b0' });
   host.shake(Math.min(12, 2 + r * 3));
 }
@@ -546,7 +546,7 @@ class Pillar {
   constructor(x, y, z, col, r = 1) { Object.assign(this, { x, y, z, col, r, t: 0, dur: 0.9 }); this.body = deep(col, 0.25); }
   update(dt) {
     const was = this.t; this.t += dt;
-    if (was < 0.08 && this.t >= 0.08) { sparks(this.x, this.y, this.z + 0.1, 18, this.col, 1.2, 1.3); host.flash(this.col, 0.12); host.shake(5); }
+    if (was < 0.08 && this.t >= 0.08) { sparks(this.x, this.y, this.z + 0.1, 18, this.col, 1.2, 1.3); host.flash(this.col, 0.12, this.x, this.y, this.z); host.shake(5); }
     if (this.t > 0.08 && Math.random() < 0.6) { const a = rand(TAU), d = rand(0, this.r * 0.5); mote({ k: 'ember', x: this.x + Math.cos(a) * d, y: this.y + Math.sin(a) * d, z: this.z + rand(0, 1), vz: rand(3, 8), life: rand(0.4, 0.8), size: rand(1.5, 2.5), col: this.col }); }
     return this.t < this.dur;
   }
@@ -701,4 +701,4 @@ export function clear() { effects.ground.length = 0; effects.top.length = 0; mot
 export const count = () => effects.ground.length + effects.top.length + motes.length;
 // the kit's brushes and layers, for battle/shotart.js (projectiles) and battle/skillart.js (the skills' set pieces)
 export const K = { glow, hot, floorGlow, ring, streak, star, add, mote, glowSprite, hotSprite, ringSprite, puffSprite, tongueSprite, P, N, deep, ISO, R2PX, floorEllipse, Scorch, Cracks,
-  get low() { return host.low; }, get addK() { return addK; }, shake: (a) => host.shake(a), flash: (c, d) => host.flash(c, d), easeOut, easeOut3, lerp, clamp };
+  get low() { return host.low; }, get addK() { return addK; }, shake: (a) => host.shake(a), flash: (c, d, x, y, z) => host.flash(c, d, x, y, z), easeOut, easeOut3, lerp, clamp };

@@ -205,10 +205,16 @@ export class BattleView {
     ctx.globalAlpha = 1;
     if (this.sel) this.drawRange(ctx, this.sel.post, this.sel.def, '#9ad0ff');
     if (this.deployPreview) this.drawRange(ctx, this.deployPreview.post, this.deployPreview.def, '#ffd060');
+    // a big blast lights the field round it for a moment
+    for (const f of FX.flashes) if (f.kind === 'flash') {
+      const r = D.H * 0.5 * dpr / ctx.getTransform().d, k = f.t / f.dur;
+      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.12 * (k < 0.15 ? k / 0.15 : (1 - k) / 0.85);
+      ctx.drawImage(FX.glow(f.col), isoX(f.x, f.y) - r, isoY(f.x, f.y, f.z) - 20 - r, r * 2, r * 2);
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    }
     const T = ctx.getTransform();   // labels stay below the top HUD (world y of its lower edge)
     FX.drawTexts(ctx, ((this.margins.top + 6) * dpr - T.f) / T.d);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    for (const f of FX.flashes) if (f.kind === 'flash') { ctx.globalAlpha = 0.35 * (1 - f.t / f.dur); ctx.fillStyle = f.col; ctx.fillRect(0, 0, D.W, D.H); }
     ctx.drawImage(this.vignette(), 0, 0, D.W, D.H);
     const low = b.heart / b.heartMax;
     if (low < 0.3 && b.heart > 0 && !b.done) { ctx.globalAlpha = (0.3 - low) / 0.3 * 0.5 + 0.25 * Math.max(0, Math.sin(t * 5.2)) ** 6; ctx.drawImage(this.vignette('#a00010'), 0, 0, D.W, D.H); ctx.globalAlpha = 1; }
@@ -266,7 +272,10 @@ export class BattleView {
     ctx.restore();
   }
   drawMonster(ctx, m, t) {
-    const img = monsterImage(m.art, m.hitT > 0 ? 'flash' : m.elite ? 'elite' : 'base');
+    // a hit flashes it: a cream silhouette over the paint for 0.07 s, at most one every 0.3 s (zones tick far faster)
+    if (m.hitT > (m._ph ?? 0) && t - (m._fs ?? -9) > 0.3) m._fs = t;
+    m._ph = m.hitT;
+    const img = monsterImage(m.art, m.elite ? 'elite' : 'base'), fl = Math.max(0, 1 - (t - (m._fs ?? -9)) / 0.07) * 0.55;
     const fly = m.air ? 1.3 + Math.sin(m.anim * 4) * 0.15 : 0;
     const x = isoX(m.x, m.y), gy = isoY(m.x, m.y, m.z), y = gy - fly * HZ, h = this.mH(m);
     ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(x, gy, h * 0.24, h * 0.09, 0, 0, TAU); ctx.fill();
@@ -275,9 +284,11 @@ export class BattleView {
     const bob = walking ? Math.abs(Math.sin(m.anim * 9)) * 2 : 0, sq = walking ? 1 + Math.sin(m.anim * 18) * 0.03 : 1;
     ctx.save(); ctx.translate(x, y - bob); ctx.scale(m.face < 0 ? -1 : 1, 1);
     if (m.boss || m.lt || m.elite) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5 + Math.sin(t * 5) * 0.2; ctx.drawImage(FX.glow(m.boss ? '#ff2020' : m.lt ? '#ff8020' : '#c02040'), -w * 0.7, -h * 1.1, w * 1.4, h * 1.25); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
-    const rim = m.hitT > 0 ? null : rimmed(img), k = w / img.width;
+    const rim = rimmed(img), k = w / img.width;
     if (rim) ctx.drawImage(rim, -w * img.fx - rim.P * k, -h * sq - rim.P * k * sq, rim.width * k, rim.height * k * sq);
     else ctx.drawImage(img, -w * img.fx, -h * sq, w, h * sq);
+    const fim = fl > 0 && monsterImage(m.art, 'flash');
+    if (fim) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = fl; ctx.drawImage(fim, -w * img.fx, -h * sq, w, h * sq); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
     if (m.slowT > 0 && m.slow > 0.05) { ctx.globalCompositeOperation = 'source-atop'; }
     ctx.restore();
     if (m.slowT > 0 && m.slow > 0.05) { ctx.globalAlpha = 0.35; ctx.drawImage(FX.glow('#7ad8ff'), x - w * 0.5, y - h, w, h); ctx.globalAlpha = 1; }
@@ -296,7 +307,7 @@ export class BattleView {
     ctx.globalCompositeOperation = 'lighter';
     SF.K.floorGlow(ctx, x, y, 22 + 10 * (1 - rise), '#60e080', (0.25 + 0.5 * (1 - rise)) * fade);
     ctx.globalCompositeOperation = 'source-over';
-    const flip = s.foe ? isoX(s.foe.x, s.foe.y) > x : s.face > 0;   // the sheets face left
+    const flip = s.foe ? isoX(s.foe.x, s.foe.y) < x : s.face < 0;   // VELSCOUR's sheets face right
     if (rise < 1) { ctx.save(); ctx.beginPath(); ctx.rect(x - 60, y - 120, 120, 120 + 3); ctx.clip(); }
     const ok = drawSummon(ctx, s._kind, x, y + h * (1 - K3(rise)) * 0.9, h, rise < 1 ? { state: 'summoned', u: rise, flip, alpha: fade } : { state: s.foe && (t * 2.2 + s.u.id) % 1 < 0.25 ? 'cheer' : 'idle', flip, alpha: fade });
     if (rise < 1) ctx.restore();
@@ -316,7 +327,7 @@ export class BattleView {
     if (u.leap) { // the Dragoon's leap: up, over to the foe, back to the post
       const k = u.leap.t / u.leap.dur, f = k < 0.5 ? k * 2 : 2 - k * 2, tx = isoX(u.leap.x, u.leap.y), ty = isoY(u.leap.x, u.leap.y, u.z);
       x += (tx - x) * f; y += (ty - y) * f; lift = Math.sin(f * Math.PI / 2) * (u.leap.big ? 90 : 46) * (1 - f * 0.3);
-      if (Math.random() < 0.7) FX.spawn({ x: u.x + (u.leap.x - u.x) * f, y: u.y + (u.leap.y - u.y) * f, z: u.z + lift / HZ + 1, life: 0.3, size: 3, size1: 0, color: '#9ad0ff', add: true });
+      if (u.leap.t !== u.leap._st && Math.random() < 0.7) u.leap._st = u.leap.t, FX.spawn({ x: u.x + (u.leap.x - u.x) * f, y: u.y + (u.leap.y - u.y) * f, z: u.z + lift / HZ + 1, life: 0.3, size: 3, size1: 0, color: '#9ad0ff', add: true });
     }
     ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.beginPath(); ctx.ellipse(x, y, 19, 8, 0, 0, TAU); ctx.fill();
     const el = ELEMENT_COL[u.def.kit.el] || '#fff';
@@ -379,17 +390,22 @@ export class BattleView {
     for (let i = 0; i < W.ward; i++) { const a = t * 0.9 + i * TAU / Math.max(1, W.ward); (Math.sin(a) < 0 ? back : front).push(a); }
     const ward = (a) => drawProp3D(ctx, 'ward_crystal', x + Math.cos(a) * 30, y + Math.sin(a) * 15 - 16, { t: t + a, lit: 1.2 + 0.4 * beat, color: '#8ad8ff', scale: 0.42, bob: Math.sin(t * 2 + a) * 3 });
     if ((W.drums || W.rally) && !this.worksArt) this.worksArt = loadSummons(['drum', 'kingbanner']).catch(() => {});
-    if (W.drums) drawSummon(ctx, 'drum', x - 34, y + 2, 30, { state: (t * 2.5) % 1 < 0.2 ? 'active' : 'idle' });
-    if (W.rally) { drawSummon(ctx, 'kingbanner', x + 32, y + 2, 44 + 4 * W.rally, { state: 'idle' }); }
+    // (a shade over them, so the crystal stays the brightest thing there)
+    if (W.drums) { const o = { state: (t * 2.5) % 1 < 0.2 ? 'active' : 'idle' }; if (drawSummon(ctx, 'drum', x - 36, y + 2, 36, o)) drawSummon(ctx, 'drum', x - 36, y + 2, 36, { ...o, tint: '#0a0c18', alpha: 0.3 }); }
+    if (W.rally && drawSummon(ctx, 'kingbanner', x + 33, y + 2, 44 + 4 * W.rally)) drawSummon(ctx, 'kingbanner', x + 33, y + 2, 44 + 4 * W.rally, { tint: '#0a0c18', alpha: 0.3 });
     back.forEach(ward);
     ctx.globalCompositeOperation = 'lighter';
-    SF.K.floorGlow(ctx, x, y, 46 + 8 * beat, col, 0.3 + 0.25 * beat + 0.4 * hit);
+    const slow = 0.5 + 0.5 * Math.sin(t * Math.PI);   // a slow two-second breath under the beat
+    SF.K.floorGlow(ctx, x, y, 46 + 8 * beat + 4 * slow, col, 0.24 + 0.12 * slow + 0.2 * beat + 0.4 * hit);
+    SF.K.glow(ctx, x, y - 44, 58, '#3a6ab0', 0.32);   // a cool backlight, so the dark frame stands off the dark ground
+    const sh = ctx.createLinearGradient(0, y - 150, 0, y - 20); sh.addColorStop(0, rgba(col, 0)); sh.addColorStop(1, rgba(col, (0.1 + 0.06 * slow) * SF.K.addK));
+    ctx.fillStyle = sh; ctx.fillRect(x - 7, y - 150, 14, 130);   // a faint shaft of light going up
     ctx.globalCompositeOperation = 'source-over';
     if (drawProp3D(ctx, 'pylon', x, y + 3, { t, lit: 1.1 + 0.5 * beat + hit, color: col, scale: S, flash: hit * 0.8, spinScale: 1 + 0.06 * beat })) {
       const [gx, gy] = prop3DPoint('pylon', 'gem', S) || [0, -50], cx = x + gx, cy = y + 3 + gy;
       ctx.globalCompositeOperation = 'lighter';
       SF.K.glow(ctx, cx, cy, 34 + 10 * beat + 20 * hit, col, 0.4 + 0.25 * beat);
-      SF.K.star(ctx, cx, cy - 4, 14 + 8 * beat, '#ffffff', 0.25 + 0.4 * beat + hit, t * 0.4);
+      SF.K.star(ctx, cx, cy - 4, 12 + 8 * beat, '#ffffff', 0.12 + 0.22 * beat + hit, t * 0.4);
       // motes of light drifting up into the crystal
       if (Math.random() < 0.35) { const a = rand(TAU); SF.K.mote({ k: 'ember', x: hp[0] + 0.5 + Math.cos(a) * 0.55, y: hp[1] + 0.5 + Math.sin(a) * 0.55, z, vz: rand(1.2, 2.2), vx: -Math.cos(a) * 0.4, vy: -Math.sin(a) * 0.4, life: rand(0.8, 1.3), size: rand(1, 1.8), col: Math.random() < 0.5 ? '#ffffff' : col }); }
       ctx.globalCompositeOperation = 'source-over';
