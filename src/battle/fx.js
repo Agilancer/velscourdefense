@@ -81,6 +81,7 @@ export function handleEvents(b, R) {
     switch (e.type) {
       case 'hit': {
         const m = e.m, col = EL(e.el);
+        m._fe = e.el;   // the hit flash takes the blow's element (render.js)
         if (chance(0.7)) burst(m.x, m.y, m.z + 0.9, col, 4, 1.4, { size: 2 });
         m.barT = 1.5;
         if (R.settings.numbers && e.d >= 1) { let g = hits.get(e.u || 0); if (!g) hits.set(e.u || 0, (g = { foes: new Set(), list: [] })); g.foes.add(m); g.list.push(e); }

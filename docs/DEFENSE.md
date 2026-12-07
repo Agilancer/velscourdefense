@@ -52,25 +52,36 @@ played at https://agilancer.github.io/velscourdefense/. Until December 2026 it l
   rune-marked spot (the cannonballs lobbed from the muzzle of the Gunner's cannon); the Witch's crows are VELSCOUR's
   ravens, flapping, with a venom-green rim so black wings read on dark ground. A weapon of an element other than the kit's own colours the shot (an enchanted bow
   looses burning, frozen or venomous arrows). Launch flares at the hand, muzzle flashes, and an impact per kind: bone
-  shatter, feathers, arrows left standing where the volley fell, a meteor's crater burning for two seconds. Motes shed
+  shatter, feathers, arrows left standing where the volley fell, a meteor's crater burning for two seconds. A meteor's
+  shadow tightens and darkens under it as it falls; its blast is built on values, not a pastel ball: a soot layer set
+  low and right under deep orange-red lumps, the fire laid over them in light (smaller, so the dark edge stays), a
+  white core for 0.12 s, a column climbing under a flat dark cap, and burning rocks thrown out on arcs with short fire
+  trails. The Supernova falls blue-violet (#7a6aff: violet in light over lava turns pink) on a 1 px rune ring, its
+  motes rising from inside the area, its pop's light held to ~1.2 tiles and its hot centre to 0.15 s. Motes shed
   in flight follow the battle's clock (none while paused).
 - **Skills' set pieces** (`battle/skillart.js`): a rune circle (glyph rings round a hexagram, painted once per colour;
   the big ones a finer ring of glyphs) burns in under every cast and where it lands, then holds faint, five at most on
   the field; VELSCOUR's summons appear as spirits for the big ones (a rim of the skill's light, the body a little
   see-through, coming apart from the feet up in embers; the ones that stand on the ground are drawn among the bodies
   in depth order): Cinder the elder wyrm rises behind the Dragon Knight (drawn before him, its jaws over his shoulder,
-  its eye glinting as it draws breath) and breathes a widening jet of fire across the Wyrmfire's cone, a cannon on the
-  Gunner's far side kicks back with a muzzle flash for each Cannonade ball, four phantom knights charge out of the
-  Phalanx in a leaning wedge with afterimages and dark-gold rims, ravens burst out of the Murder. A slim warm shaft
+  its eye glinting as it rears and draws breath) and breathes a stream of fire across the Wyrmfire's cone: two dozen
+  flame puffs travelling jaws to ground on a bent path, growing and cooling white-yellow to deep red, each near one with
+  a hot heart, smoke curling off the far end and a flat fan of fire where it lands; then the whole wyrm fades (a
+  spirit with `fadeAll` goes at once, not from the feet up). A cannon on the Gunner's far side kicks back with a muzzle
+  flash for each Cannonade ball; four phantom knights (0.65 opaque, stretched 1.12x along the charge, bobbing a stride,
+  kicking dust) charge out of the Phalanx in a leaning wedge with afterimages and dark-gold rims, each hit a gold
+  thrust streak and ring; ravens (black, a venom-green rim) burst out of the Murder. A slim warm shaft
   behind the Paladin gives way to a sun with god rays over Dawnbreak; the Bard's chord fans eight notes up and away from
   his lute; ice spikes erupt and shatter under Obliterate; Shadowstar's crescent cuts and short curved dashes; the
-  Supernova's violet star and shock rings. The skills that stay on the field are drawn whole: the storm totem rising
+  Supernova's blue-violet star and shock rings (the shock's far side and flanks fade first, so its ellipse never floats
+  over raised or sunken ground). The skills that stay on the field are drawn whole: the storm totem rising
   under its thundercloud (one flat-bottomed mass, a lump lit from inside by each bolt), the jelly dome, the whirlwind (a
   skirt of dust, bands of wind and steel), the dark moon over the Moonblade (in the sky, behind whoever stands in front
-  of it) with his great blade circling on a teal wake, the raven murder, the Monk's golden palm prints. Smoke stays dark
+  of it: a thin white limb, a teal inner glow) with his great blade circling on a teal wake, the raven murder, the Monk's golden palm prints. Smoke stays dark
   and of its skill's colour, rim-lit, 0.3 at most and gone in under a second. VELSCOUR's sheets face right.
-- **Hits and flashes**: a hit lays a cream silhouette over the foe's paint in light for 0.07 s, at most every 0.3 s per
-  foe (zone ticks would keep it white), 0.55 after a quiet spell, 0.35 in a run of hits, less on pale art; a big blast lights the field round it, at most once every 1.2 s, never the whole
+- **Hits and flashes**: a hit lays a silhouette over the foe's paint in light for 0.07 s, tinted by the hit's element
+  (warm for steel and fire, ice-blue, pale green, lilac...), at most every 0.3 s per foe (zone ticks would keep it
+  white), 0.45 after a quiet spell, 0.3 in a run of hits, less on pale art; a big blast lights the field round it, at most once every 1.2 s, never the whole
   screen. A leak closes a crimson band on the foe that got through and chips the Heart.
 - **Gear on the heroes** (`art/heldfx.js`, after VELSCOUR's held-item effects): Epic-or-better and refined weapons glow
   round their own painted outline in their element's colour (outside the piece only, so its paint keeps its value;
@@ -78,7 +89,8 @@ played at https://agilancer.github.io/velscourdefense/. Until December 2026 it l
   sweeps them, +5 an edge of light runs along the blade); Rare twinkles, Epic sheds rising motes, Legendary its
   element's effect (embers, frost glints, acid drips, shadow wisps, holy rays, arcane orbs, lightning, blood drops),
   Mythic motes circling the head and crackle along it. The relic's stone is set in the weapon's sockets (one to three
-  by refine, never two close together: a small cut stone in a dark bezel with a specular) and its jewel (VELSCOUR's gem
+  by refine, never two close together, and on a long blade only at the guard and pommel: a small cut stone in a dark
+  bezel with a 1 px specular, its halo brightening as the glint passes) and its jewel (VELSCOUR's gem
   art, a square cut turned on its point) circles the hero at chest height on a ribbon of light, half as bright and
   smaller behind him; Epic adds a faint ring of its path, Mythic a glint ring, +3 a second jewel, +5 rays. Off-hands get
   fewer motes; touch screens half; zoomed out on a phone it draws up to 1.4x bigger, the glow baked wider and brighter
@@ -87,7 +99,7 @@ played at https://agilancer.github.io/velscourdefense/. Until December 2026 it l
 - **The field's props** (`art/props3d.js`, VELSCOUR's Blender props; `art/summons.js`, its summon sheets): the Bastion
   Heart is the pylon's floating crystal, tinted by its health, beating (two thumps, quicker as it weakens) over a slow
   breath, backlit, flaring on a hit, cracking with red light as it fails; the rift tears are broken standing stones round a breathing wound; the
-  Heart Ward's crystals orbit the Heart, the War Drums and the Rally Standard stand beside it; the Necromancer's Legion
+  Heart Ward's crystals orbit the Heart on a tight 20x10 px ring 40 px up, each on a short trail of light, the War Drums and the Rally Standard stand beside it; the Necromancer's Legion
   are VELSCOUR's skeletal warriors climbing out of a lit grave. Each falls back to a drawing of its own until its art
   is in.
 - **The battle view** is framed by what matters: in landscape the camera fits every post (with its hero), the Heart and

@@ -13,6 +13,8 @@ import { drawProp3D, preloadProps3D, prop3DPoint } from '../art/props3d.js';
 import { loadSummons, drawSummon } from '../art/summons.js';
 import { standing, drawSky } from './skillart.js';
 
+// a hit's flash, by the blow's element
+const FLASH = { phys: '#ffd0a0', fire: '#ffc890', cold: '#a8e4ff', light: '#fff0b0', poison: '#d0ffa0', arcane: '#d0b8ff', holy: '#fff0c0', shadow: '#c8b0ff', blood: '#ffb0a0', acid: '#b0e8ff' };
 // how much less a pale picture flashes white (its mean lightness, measured once)
 const pale = new WeakMap();
 function paleK(img) {
@@ -289,11 +291,12 @@ export class BattleView {
     ctx.restore();
   }
   drawMonster(ctx, m, t) {
-    // a hit flashes it: a cream silhouette over the paint for 0.07 s, at most one every 0.3 s (zones tick far faster); a
-    // blow after a quiet spell at 0.55, one in a run of hits (a zone ticking) at 0.35, and less on pale art
-    if (m.hitT > (m._ph ?? 0) && t - (m._fs ?? -9) > 0.3) { m._fk = t - (m._fs ?? -9) < 0.5 ? 0.35 : 0.55; m._fs = t; }
+    // a hit flashes it: a silhouette in the blow's colour (warm for fire and steel, cyan for cold, violet for arcane...)
+    // over the paint for 0.07 s, at most one every 0.3 s (zones tick far faster); 0.45 after a quiet spell, 0.3 in a run
+    // of hits (a zone ticking), and less on pale art (it would clip to white)
+    if (m.hitT > (m._ph ?? 0) && t - (m._fs ?? -9) > 0.3) { m._fk = t - (m._fs ?? -9) < 0.5 ? 0.3 : 0.45; m._fs = t; m._fc = FLASH[m._fe] || FLASH.phys; }
     m._ph = m.hitT;
-    const img = monsterImage(m.art, m.elite ? 'elite' : 'base'), fl = Math.max(0, 1 - (t - (m._fs ?? -9)) / 0.07) * (m._fk ?? 0.55) * (img ? paleK(img) : 1);
+    const img = monsterImage(m.art, m.elite ? 'elite' : 'base'), fl = Math.max(0, 1 - (t - (m._fs ?? -9)) / 0.07) * (m._fk ?? 0.45) * (img ? paleK(img) : 1);
     const fly = m.air ? 1.3 + Math.sin(m.anim * 4) * 0.15 : 0;
     const x = isoX(m.x, m.y), gy = isoY(m.x, m.y, m.z), y = gy - fly * HZ, h = this.mH(m);
     ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(x, gy, h * 0.24, h * 0.09, 0, 0, TAU); ctx.fill();
@@ -305,7 +308,7 @@ export class BattleView {
     const rim = rimmed(img), k = w / img.width;
     if (rim) ctx.drawImage(rim, -w * img.fx - rim.P * k, -h * sq - rim.P * k * sq, rim.width * k, rim.height * k * sq);
     else ctx.drawImage(img, -w * img.fx, -h * sq, w, h * sq);
-    const fim = fl > 0 && monsterImage(m.art, 'flash');
+    const fim = fl > 0 && monsterImage(m.art, 'flash:' + (m._fc || FLASH.phys));
     if (fim) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = fl; ctx.drawImage(fim, -w * img.fx, -h * sq, w, h * sq); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
     if (m.slowT > 0 && m.slow > 0.05) { ctx.globalCompositeOperation = 'source-atop'; }
     ctx.restore();
@@ -414,7 +417,14 @@ export class BattleView {
     // the Bastion's works stand round it: Heart Ward crystals circling it, the war drum and the rally standard at its sides
     const W = b.works, back = [], front = [];
     for (let i = 0; i < W.ward; i++) { const a = t * 0.9 + i * TAU / Math.max(1, W.ward); (Math.sin(a) < 0 ? back : front).push(a); }
-    const ward = (a) => drawProp3D(ctx, 'ward_crystal', x + Math.cos(a) * 30, y + Math.sin(a) * 15 - 16, { t: t + a, lit: 0.62 + 0.25 * beat, color: '#6ab0e0', scale: 0.38, bob: Math.sin(t * 2 + a) * 3 });   // (dim: the Heart outshines them)
+    // (a tight orbit high round the crystal, clear of the drum and the standard; a faint trail of its light behind it; dim:
+    // the Heart outshines them)
+    const ward = (a) => {
+      ctx.globalCompositeOperation = 'lighter';
+      for (let j = 1; j <= 6; j++) { const b = a - j * 0.16; SF.K.glow(ctx, x + Math.cos(b) * 20, y + Math.sin(b) * 10 - 40 - 6, 3.2 - j * 0.3, '#8ac8ff', 0.3 * (1 - j / 7)); }
+      ctx.globalCompositeOperation = 'source-over';
+      drawProp3D(ctx, 'ward_crystal', x + Math.cos(a) * 20, y + Math.sin(a) * 10 - 40, { t: t + a, lit: 0.62 + 0.25 * beat, color: '#6ab0e0', scale: 0.34, bob: Math.sin(t * 2 + a) * 2 });
+    };
     if ((W.drums || W.rally) && !this.worksArt) this.worksArt = loadSummons(['drum', 'kingbanner']).catch(() => {});
     // (a shade over them, so the crystal stays the brightest thing there)
     if (W.drums) { const o = { state: (t * 2.5) % 1 < 0.2 ? 'active' : 'idle' }; if (drawSummon(ctx, 'drum', x - 36, y + 2, 36, o)) drawSummon(ctx, 'drum', x - 36, y + 2, 36, { ...o, tint: '#0a0c18', alpha: 0.3 }); }
