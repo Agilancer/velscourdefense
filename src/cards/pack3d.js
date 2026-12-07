@@ -769,7 +769,8 @@ export async function openPack3D(pack, results, opts = {}) {
     showBadge(c);
     await wait(0.32);
     await waitOr(C.hold - 0.6);
-    rarEl.classList.add('out'); nameEl.style.opacity = 0; circ.dead = 0; hintEl.style.opacity = ''; bar.style.opacity = ''; bar.style.pointerEvents = '';
+    rarEl.classList.add('out'); nameEl.style.opacity = 0; circ.dead = 0; bar.style.opacity = ''; bar.style.pointerEvents = '';
+    tween(0.36, () => {}, () => { if (!celeb) hintEl.style.opacity = ''; });   // the hint comes back once the call-out has gone
     celeb = null;
   };
   const showBadge = (c) => {
