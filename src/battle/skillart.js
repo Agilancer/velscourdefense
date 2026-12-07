@@ -91,7 +91,9 @@ class Apparition {
   // sprite's alpha), glaze (its light laid over the paint), aura (its glow, x), rim (the rim's colour), lean (radians
   // forward), fade (s: coming apart), fadeAll (the whole body fades as it comes apart, no wipe), rear ([t, dur]: it rears
   // up before it strikes), stride (a charge: bobs, stretched along its run, kicking dust), alpha, stand (among the bodies),
-  // crowd (its light halved while more than 4 foes are within 1.5 tiles: a charge into a pack must not glaze it)
+  // crowd (its light halved while more than 4 foes are within 1.5 tiles: a charge into a pack must not glaze it; its glaze to
+  // 0.04 then), rimW / rimA (the rim's width, px, and strength), flare (the white flare as it appears, 0.42), solid (a thing,
+  // not a spirit: no glow, no floor light, no glaze), fadeIn (s: from nothing)
   constructor(id, x, y, z, o) { Object.assign(this, { id, x, y, z, t: -(o.delay || 0), h: 60, dur: 1.2, state: 'idle', atk: 'attack', lift: 0, vx: 0, vy: 0, col: '#ffffff', ghost: 0, beats: [], bi: 0, hitT: 9, kick: 0 }, o); this.lit = mixHex(this.col, '#ffffff', 0.45); }
   get out() { const D = this.fade || Math.min(0.35, this.dur * 0.35); return clamp((this.t - (this.dur - D)) / D, 0, 1); }
   update(dt) {
@@ -111,7 +113,7 @@ class Apparition {
   }
   draw(ctx) {
     if (this.t < 0) return;
-    const out = this.out, a = Math.min(1, this.t / 0.12) * (1 - out * (this.fadeAll ? 1 : 0.3)) * (this.alpha ?? 1), en = this.enter ? ease(Math.min(1, this.t / 0.25)) : 1;
+    const out = this.out, a = Math.min(1, this.t / (this.fadeIn ?? 0.12)) * (1 - out * (this.fadeAll ? 1 : 0.3)) * (this.alpha ?? 1), en = this.enter ? ease(Math.min(1, this.t / 0.25)) : 1;
     const rb = this.rear ? Math.sin(Math.PI * clamp((this.t - this.rear[0]) / this.rear[1], 0, 1)) : 0;   // it rears back before it strikes
     const run = this.stride && (this.vx || this.vy) ? Math.abs(Math.sin(this.t * 7 * Math.PI)) : 0;   // a charge's stride: bob and stretch
     const h = this.h * (this.enter ? 0.85 + 0.15 * en : 1) * (this.pop ? 1 + 0.15 * Math.max(0, 1 - this.t / 0.12) : 1) * (1 + 0.03 * rb);
@@ -120,20 +122,23 @@ class Apparition {
     const st = this.hitT < 0.12 && this.beats.length ? this.atk : this.t < 0.3 && this.rise ? 'summoned' : this.state;
     const o = { state: st, u: st === 'summoned' ? this.t / 0.3 : st === this.state ? this.u : undefined, t: this.t, fps: 8, flip: this.flip, cut: this.fadeAll ? 0 : out, lean: this.lean, sx: this.stride ? 1.12 : 1 }, dk = this.dimK ?? 1, aura = (this.aura ?? 1) * dk;
     ctx.globalCompositeOperation = 'lighter';
-    K.glow(ctx, x, y - h * 0.5, h * 0.8, this.col, 0.28 * a * aura);
-    if (!this.lift) K.floorGlow(ctx, x, y, h * 0.45, this.col, 0.35 * a * aura);
+    if (!this.solid) { K.glow(ctx, x, y - h * 0.5, h * 0.8, this.col, 0.28 * a * aura); if (!this.lift) K.floorGlow(ctx, x, y, h * 0.45, this.col, 0.35 * a * aura); }
     if (this.trail && (this.vx || this.vy) && out < 1) {   // afterimages along its charge, speed lines behind it
       const sx = (this.vx - this.vy) * 32, sy = (this.vx + this.vy) * 16, ang = Math.atan2(sy, sx) + Math.PI;
-      [0.18, 0.1, 0.05].forEach((g, i) => { const [tx, ty] = P(this.x - this.vx * 0.05 * (i + 1), this.y - this.vy * 0.05 * (i + 1), this.z, this.lift); drawSummon(ctx, this.id, tx, ty, h, { ...o, tint: this.lit, alpha: g * a }); });
+      // (in the rim's darker gold, not its pale light: three pale copies read as a cream knight)
+      [0.12, 0.07, 0.035].forEach((g, i) => { const [tx, ty] = P(this.x - this.vx * 0.05 * (i + 1), this.y - this.vy * 0.05 * (i + 1), this.z, this.lift); drawSummon(ctx, this.id, tx, ty, h, { ...o, tint: this.rim || this.col, alpha: g * a * dk }); });
       for (let i = 0; i < 3; i++) { const l = h * (0.7 + (i % 2) * 0.3); K.streak(ctx, x + Math.cos(ang) * (h * 0.25 + l / 2), y - h * (0.3 + i * 0.2) + Math.sin(ang) * (h * 0.25 + l / 2), l, 1.1, this.lit, 0.5 * a, ang); }
     }
     // a rim of its light, the body a little see-through, the light laid over it, and a white flare as it appears
-    for (const [ox, oy] of RIM) drawSummon(ctx, this.id, x + ox * 1.5, y + oy * 1.5, h, { ...o, tint: this.rim || this.col, alpha: (this.ghost ? 0.45 : 0.3) * a * dk });
+    const rw = this.rimW ?? 1.5;
+    for (const [ox, oy] of RIM) drawSummon(ctx, this.id, x + ox * rw, y + oy * rw, h, { ...o, tint: this.rim || this.col, alpha: (this.rimA ?? (this.ghost ? 0.45 : 0.3)) * a * (this.solid ? a : 1) * dk * dk });   // (a solid one's rim fades in after its body)
+    // (in a crowd a see-through body at 0.8: its rim, four copies in light under it, showed through as a cream wash)
     ctx.globalCompositeOperation = 'source-over';
-    if (!drawSummon(ctx, this.id, x, y, h, { ...o, alpha: (this.body ?? 0.8) * a })) return;
+    if (!drawSummon(ctx, this.id, x, y, h, { ...o, alpha: (dk < 1 ? Math.max(0.8, this.body ?? 0.8) : this.body ?? 0.8) * a })) return;
     ctx.globalCompositeOperation = 'lighter';
-    drawSummon(ctx, this.id, x, y, h, { ...o, tint: this.lit, alpha: (this.glaze ?? (this.ghost ? 0.2 : 0.12)) * a * dk });
-    const fl = Math.max(0, 1 - this.t / 0.1) * 0.42;
+    const gz = this.solid ? 0 : (this.glaze ?? (this.ghost ? 0.2 : 0.12)) * (dk < 1 ? 0.5 : 1);   // (a crowd: 0.04 for the knights)
+    if (gz > 0) drawSummon(ctx, this.id, x, y, h, { ...o, tint: this.lit, alpha: gz * a * dk });
+    const fl = Math.max(0, 1 - this.t / 0.1) * (this.flare ?? 0.42) * dk * dk;   // (in a crowd a quarter: it read as a cream knight)
     if (fl > 0.02) drawSummon(ctx, this.id, x, y, h, { ...o, tint: '#ffffff', alpha: fl });
     if (out > 0 && out < 1) K.glow(ctx, x, y - h * out, h * 0.35, this.lit, 0.5 * a);   // the line where it comes apart
     this.after?.(ctx, x, y, h, a);
@@ -336,7 +341,13 @@ export function skill(e, R) {
     case 'dive': rune(w.x, w.y, w.z, 1.3, col, { dur: 0.9, spin: 2.4 }); break;
     case 'thundertotem': case 'jellywall': rune(w.x, w.y, w.z, e.id === 'jellywall' ? 1.2 : 2, col, { dur: 1.2 }); break;
     case 'obliterate': rune(w.x, w.y, w.z, 1.8, col, { dur: 1.3, spin: -1 }); K.add(new Spikes(w.x, w.y, w.z, 1.5)); break;
-    case 'murder': rune(w.x, w.y, w.z, 2.4, '#4a8a20', { dur: 1.4, spin: 0.7 }); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; appear('raven', u.x, u.y, u.z, { h: 24, dur: 0.7, state: 'fly', lift: 40, vx: Math.cos(a) * 3.5, vy: Math.sin(a) * 3.5, flip: Math.cos(a) - Math.sin(a) < 0, col: '#7ad040' }); } break;
+    case 'murder': {
+      // the flock bursts out of her: each raven starts half a tile out along its flight, fades in from nothing, black with
+      // a venom-green rim from its first frame (as the murder's ravens are), no flare or glow: she never turns a green blob
+      rune(w.x, w.y, w.z, 2.4, '#4a8a20', { dur: 1.4, spin: 0.7 });
+      for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; appear('raven', u.x + Math.cos(a) * 0.5, u.y + Math.sin(a) * 0.5, u.z, { h: 24, dur: 0.7, state: 'fly', lift: 40, vx: Math.cos(a) * 3.5, vy: Math.sin(a) * 3.5, flip: Math.cos(a) - Math.sin(a) < 0, col: '#7ad040', solid: true, body: 1, rimW: 1.2, rimA: 0.5, flare: 0, fadeIn: 0.1 }); }
+      break;
+    }
     case 'crescendo': { const r = Math.min(2.2, w.r || 3); rune(w.x, w.y, w.z, r, col, { dur: 1.6, spin: 0.9, inner: false }); rune(w.x, w.y, w.z, r * 0.55, '#ffe080', { dur: 1.4, spin: -1.5, delay: 0.1, inner: false }); break; }
     case 'eclipse': rune(w.x, w.y, w.z, 2, col, { dur: 1.3 }); break;
     case 'palms': rune(w.x, w.y, w.z, 1.6, col, { dur: 2.6, spin: 0.5 }); break;
@@ -377,7 +388,7 @@ export function skill(e, R) {
       // gunSpot), kicking back and flashing at the muzzle for each ball, the balls lobbed from its muzzle
       const n = b.shots.filter((s) => s.kind === 'cannon' && s.u === u).length || 5, H = 60, { x: cx, y: cy, side, muzzle: mz } = gunSpot(u, w, H);
       u._gun = { ...mz, side, until: performance.now() + (n * 0.22 + 1) * 1000 };
-      appear('turret', cx, cy, u.z, { h: H, stand: true, dur: n * 0.22 + 0.75, flip: side < 0, col: '#ff9a40', rise: true, kick: 3, beats: Array.from({ length: n }, (_, i) => 0.02 + i * 0.22),
+      appear('turret', cx, cy, u.z, { h: H, stand: true, dur: n * 0.22 + 0.75, flip: side < 0, col: '#ff9a40', pop: true, kick: 3, solid: true, body: 1, rim: '#ffb060', rimW: 1, rimA: 0.35, flare: 0, beats: Array.from({ length: n }, (_, i) => 0.02 + i * 0.22),
         onBeat: (a) => { puffs(u._gun.x, u._gun.y, u._gun.z - 0.4, 2, '#4a3a30', 7, { alpha: 0.3, up: 0.8 }); sparks(u._gun.x, u._gun.y, u._gun.z, 4, '#ffc060', 0.8, 0.4); K.shake(2); },
         after(ctx, x, y, h, al) { if (this.hitT < 0.09 && this.bi) muzzle(ctx, x + side * 0.6 * h, y - 0.7 * h, side, 1 - this.hitT / 0.09, al); } });
       break;
@@ -485,14 +496,21 @@ export function drawZone(ctx, z, t, b) {
       // the cloud: one flat-bottomed mass, a dozen lumps of mixed size over a wide flat base, dark violet under, slate
       // over, the lumps turning slowly; each bolt lights one lump from inside
       z._cl ??= Array.from({ length: 12 }, (_, i) => { const u = (i + 0.5) / 12 * 2 - 1, edge = Math.abs(u); return { dx: u * 36 + rand(-3, 3), dy: -(1 - edge * edge) * 10 - rand(0, 4), s: 8 + (1 - edge) * 11 + rand(0, 3), v: i & 3, ph: rand(TAU) }; }).sort((p, q) => q.dy - p.dy);
-      ctx.globalAlpha = 0.9 * fade; ctx.drawImage(K.puffSprite('#1e1630', 0), x - 46, cy - 6, 92, 16);   // the flat base
+      // a cloud over a hero (a totem set just in front of a post floats it across his legs and dais) thins to 0.4 in 0.2 s
+      // while it covers him, so he stays readable under it; the bolts keep their strength
+      let over = false;
+      for (const u of b.units) { const hx = isoX(u.x, u.y), hy = isoY(u.x, u.y, u.z); if (hx + 24 > x - 50 && hx - 24 < x + 50 && hy + 14 > cy - 26 && hy - 86 < cy + 10) { over = true; break; } }
+      const ct = over ? 0.4 : 1, cdt = clamp(t - (z._ct ?? t), 0, 0.1); z._ct = t;
+      z._ca = z._ca === undefined ? ct : z._ca + clamp(ct - z._ca, -cdt / 0.2 * 0.6, cdt / 0.2 * 0.6);
+      const cf = fade * z._ca;   // the cloud's alpha
+      ctx.globalAlpha = 0.9 * cf; ctx.drawImage(K.puffSprite('#1e1630', 0), x - 46, cy - 6, 92, 16);   // the flat base
       // (the dark underside reaches ~60% of the way up, so a zoomed-out phone still reads a storm cloud, not a grey one)
       const at = (L) => [x + L.dx + Math.sin(t * 0.7 + L.ph) * 2, cy + L.dy + Math.cos(t * 0.9 + L.ph) * 1.2];
-      for (const L of z._cl) { const [px, py] = at(L); ctx.globalAlpha = 0.92 * fade; ctx.drawImage(K.puffSprite('#221a34', L.v), px - L.s, py - L.s * 0.6, L.s * 2, L.s * 1.3); }
-      for (const L of z._cl) { const [px, py] = at(L); ctx.globalAlpha = 0.7 * fade; ctx.drawImage(K.puffSprite('#3a3050', (L.v + 2) & 3), px - L.s * 0.88, py - L.s * 0.85, L.s * 1.76, L.s * 0.9); }
-      for (const L of z._cl) { const [px, py] = at(L); ctx.globalAlpha = 0.78 * fade; ctx.drawImage(K.puffSprite('#5a5870', (L.v + 1) & 3), px - L.s * 0.78, py - L.s * 1.02, L.s * 1.56, L.s * 0.7); }
+      for (const L of z._cl) { const [px, py] = at(L); ctx.globalAlpha = 0.92 * cf; ctx.drawImage(K.puffSprite('#221a34', L.v), px - L.s, py - L.s * 0.6, L.s * 2, L.s * 1.3); }
+      for (const L of z._cl) { const [px, py] = at(L); ctx.globalAlpha = 0.7 * cf; ctx.drawImage(K.puffSprite('#3a3050', (L.v + 2) & 3), px - L.s * 0.88, py - L.s * 0.85, L.s * 1.76, L.s * 0.9); }
+      for (const L of z._cl) { const [px, py] = at(L); ctx.globalAlpha = 0.78 * cf; ctx.drawImage(K.puffSprite('#5a5870', (L.v + 1) & 3), px - L.s * 0.78, py - L.s * 1.02, L.s * 1.56, L.s * 0.7); }
       ctx.globalCompositeOperation = 'lighter';
-      K.glow(ctx, x + Math.sin(t * 3) * 22, cy - 4, 20, '#8ab0ff', (0.08 + 0.16 * Math.max(0, Math.sin(t * 11))) * fade);
+      K.glow(ctx, x + Math.sin(t * 3) * 22, cy - 4, 20, '#8ab0ff', (0.08 + 0.16 * Math.max(0, Math.sin(t * 11))) * cf);
       const zk = z._zapT !== undefined ? 1 - (t - z._zapT) / 0.16 : 0;
       if (zk > 0) { const L = z._cl[z._zi | 0] || z._cl[0]; K.glow(ctx, x + L.dx, cy + L.dy - L.s * 0.3, L.s * 2.2, '#c8e0ff', 0.6 * zk * fade); K.hot(ctx, x + L.dx, cy + L.dy - L.s * 0.3, L.s * 0.5, '#ffffff', 0.5 * zk * fade); }
       ctx.globalCompositeOperation = 'source-over';

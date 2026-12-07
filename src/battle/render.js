@@ -189,6 +189,7 @@ export class BattleView {
     for (const p of b.map.posts) this.drawPost(ctx, p, t);
     SF.drawGround(ctx);   // scorches, cracks, shock fronts: under the bodies
     drawSky(ctx, b, t);   // the eclipse's dark moon (behind whoever stands in front of it), the Monk's palm prints (under the foes)
+    FX.drawMarks(ctx, b, t);   // where the falling shots will land (target rings, shadows): under the bodies, never on a hero's chest
     // the depth pass: sprites in front-to-back order with raised columns cutting in front of what stands behind them
     const list = [];
     for (const c of cols) if (c.occl) list.push([c.key, 0, c]);
@@ -198,6 +199,7 @@ export class BattleView {
     for (const s of b.summons) list.push([s.x + s.y, 4, s]);
     for (const u of b.units) list.push([u.x + u.y + 0.05, 5, u]);
     for (const a of standing()) if (a.t >= 0) list.push([a.x + a.y + 0.02, 8, a]);   // a skill's cannon, its phantom knights
+    for (const e of SF.depthFx()) list.push([e.x + e.y + 0.03, 9, e]);   // a blast on a foe behind a hero: the hero covers it
     for (const sp of b.map.spawns) list.push([sp[0] + sp[1] + 1, 6, sp]);
     list.push([b.map.heart[0] + b.map.heart[1] + 1, 7, b.map.heart]);
     list.sort((a, c) => a[0] - c[0]);
@@ -210,6 +212,7 @@ export class BattleView {
       else if (k === 5) this.drawUnit(ctx, o, t);
       else if (k === 6) this.drawRift(ctx, o, t);
       else if (k === 8) o.draw(ctx);
+      else if (k === 9) { o.draw(ctx); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
       else this.drawHeart(ctx, o, t);
     }
     FX.drawOverlays(ctx, b, t);

@@ -91,9 +91,11 @@ const BALL = (big) => sprite(big ? 'cannonball' : 'bomb', big ? 13 : 12, big ? 1
   if (!big) { x.fillStyle = '#6a5a40'; x.fillRect(-1.1, -4.6, 2.2, 1.6); x.strokeStyle = '#c8a878'; x.lineWidth = 0.6; x.beginPath(); x.moveTo(0, -4.6); x.quadraticCurveTo(1.6, -5.6, 2.2, -5.4); x.stroke(); }
 });
 const ROCK = () => sprite('meteor', 34, 34, (x) => {
-  const pts = []; for (let i = 0; i < 16; i++) { const a = i / 16 * TAU, r = 12.2 + 1.8 * Math.sin(i * 2.7) + 1.2 * Math.cos(i * 5.3); pts.push([Math.cos(a) * r, Math.sin(a) * r]); }
-  x.beginPath(); pts.forEach(([px, py], i) => { const [qx, qy] = pts[(i + 1) % 16]; if (!i) x.moveTo((px + qx) / 2, (py + qy) / 2); else x.quadraticCurveTo(px, py, (px + qx) / 2, (py + qy) / 2); });
-  x.quadraticCurveTo(pts[0][0], pts[0][1], (pts[0][0] + pts[1][0]) / 2, (pts[0][1] + pts[1][1]) / 2); x.closePath();   // lumpy, never a polygon
+  // a boulder, not a cut gem: four big knobs and a dent break its outline, smoothed (never a polygon), no outline stroke
+  const N = 28, bump = (a, c, w, h) => h * Math.exp(-(((a - c + Math.PI * 3) % TAU - Math.PI) ** 2) / (w * w));
+  const pts = []; for (let i = 0; i < N; i++) { const a = i / N * TAU, r = 10.6 + bump(a, 0.4, 0.42, 2.6) + bump(a, 1.9, 0.5, 2.1) + bump(a, 3.3, 0.38, 3) + bump(a, 4.7, 0.55, 2.4) - bump(a, 2.6, 0.25, 1.6) + 0.5 * Math.sin(i * 3.7); pts.push([Math.cos(a) * r, Math.sin(a) * r]); }
+  const path = () => { x.beginPath(); pts.forEach(([px, py], i) => { const [qx, qy] = pts[(i + 1) % N]; if (!i) x.moveTo((px + qx) / 2, (py + qy) / 2); else x.quadraticCurveTo(px, py, (px + qx) / 2, (py + qy) / 2); }); x.quadraticCurveTo(pts[0][0], pts[0][1], (pts[0][0] + pts[1][0]) / 2, (pts[0][1] + pts[1][1]) / 2); x.closePath(); };
+  path();
   const g = x.createRadialGradient(-5, -5, 1, 0, 0, 15); g.addColorStop(0, '#8a6a58'); g.addColorStop(0.45, '#3a2620'); g.addColorStop(1, '#120a08');
   x.fillStyle = g; x.fill();
   x.save(); x.clip();
@@ -102,7 +104,6 @@ const ROCK = () => sprite('meteor', 34, 34, (x) => {
   for (const s of [[[-9, 2], [-3, 0], [1, 4], [7, 3]], [[-2, -9], [0, -4], [5, -3]], [[2, 4], [3, 10]]]) { x.beginPath(); s.forEach(([px, py], i) => (i ? x.lineTo(px, py) : x.moveTo(px, py))); x.stroke(); }
   x.strokeStyle = '#ffe0a0'; x.lineWidth = 0.35; x.beginPath(); x.moveTo(-9, 2); x.lineTo(-3, 0); x.lineTo(1, 4); x.stroke();
   x.restore();
-  x.strokeStyle = 'rgba(255,140,60,0.6)'; x.lineWidth = 1; x.beginPath(); pts.forEach(([px, py]) => x.lineTo(px, py)); x.closePath(); x.stroke();
 });
 const GLYPH = (g) => sprite('note' + g, 16, 18, (x) => {
   x.font = 'bold 15px serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
@@ -135,9 +136,18 @@ function ribbon(ctx, tr, w, col, a, o = {}) {
   ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fill();
 }
 const TRAIL = { arrow: 9, bullet: 7, fireball: 11, bomb: 12, bonespear: 14, crow: 8, note: 14, starfall: 18, shuriken: 9, knife: 9, cannon: 16, meteor: 13, rang: 10, arrowrain: 6, leap: 16, supernova: 0 };
+// a trail is at most 110 world px long (a meteor's 260: its burning wake is the point), trimmed from its tail; a jump of
+// more than 70 px in one frame (a slow phone frame, a shot re-aimed) starts it afresh, never a straight laser across the field
+const TRAIL_MAX = { meteor: 260 };
 function track(s, x, y) {
   const tr = s._tr || (s._tr = []), n = TRAIL[s.kind] || 8, l = tr.length;
-  if (!l || Math.abs(tr[l - 2] - x) + Math.abs(tr[l - 1] - y) > 0.5) { tr.push(x, y); if (tr.length > n * 2) tr.splice(0, 2); }
+  if (l && Math.hypot(tr[l - 2] - x, tr[l - 1] - y) > 70 && s.kind !== 'meteor') tr.length = 0;
+  if (!tr.length || Math.abs(tr[tr.length - 2] - x) + Math.abs(tr[tr.length - 1] - y) > 0.5) {
+    tr.push(x, y); if (tr.length > n * 2) tr.splice(0, 2);
+    const max = TRAIL_MAX[s.kind] || 110;
+    let len = 0;
+    for (let i = tr.length - 2; i >= 2; i -= 2) { len += Math.hypot(tr[i] - tr[i - 2], tr[i + 1] - tr[i - 1]); if (len > max) { tr.splice(0, i - 2); break; } }
+  }
   return tr;
 }
 // a shot's trail lingers a moment after it lands
@@ -194,6 +204,42 @@ export function drawShots(ctx, b, t) {
   }
   ctx.globalCompositeOperation = op; ctx.globalAlpha = 1;
 }
+/**
+ * What the falling shots mark on the floor (the target's rings, the shadows of what is coming down), drawn in the ground
+ * pass before the bodies: a mark on a foe queued behind a hero's post lies under him, never across his chest.
+ */
+export function drawMarks(ctx, b, t) {
+  const op = ctx.globalCompositeOperation;
+  for (const s of b.shots) {
+    if (s.t < 0) continue;
+    const k = clamp(s.t / s.dur, 0, 1), [gx, gy] = P(s.x, s.y, s.z);
+    switch (s.kind) {
+      case 'arrowrain':
+        for (const [dx, dy, dk] of SHEAF) { const f = Math.pow(clamp(k + dk, 0, 1), 1.25); if (f < 1) shadowAt(ctx, gx + dx, gy + dy, 2 + 3 * f, 0.22 * f); }
+        break;
+      case 'cannon': {
+        const u = s.u, g = s._g || (s._g = muzzleOf(u, s)), [ux] = P(g.x, g.y, g.z), [, fy] = P(g.x, g.y, u.z);
+        target(ctx, gx, gy, (s.splash || 1) * K.R2PX, '#ff7a30', k, t);
+        shadowAt(ctx, lerp(ux, gx, k), lerp(fy, gy, k), 4 + 5 * k, 0.3);
+        break;
+      }
+      case 'meteor': {   // its shadow tightening and darkening as it comes (1.4R to 0.5R), the rune ring, its light growing
+        const f = k * k * 0.55 + k * 0.45, SR = (s.splash || 1.6) * K.R2PX;
+        ctx.globalCompositeOperation = 'source-over'; K.floorGlow(ctx, gx, gy, SR * (1.4 - 0.9 * f), '#0a0302', 0.15 + 0.35 * f);
+        target(ctx, gx, gy, SR, '#ff5a18', k, t);
+        ctx.globalCompositeOperation = 'lighter'; K.floorGlow(ctx, gx, gy, SR * (0.4 + 0.8 * f), '#ff6a18', 0.15 + 0.4 * f);
+        break;
+      }
+      case 'supernova': {
+        const R = (s.splash || 2.2) * K.R2PX;
+        ctx.globalCompositeOperation = 'source-over'; K.floorGlow(ctx, gx, gy, R * 1.1, '#06020c', 0.35 * k);
+        target(ctx, gx, gy, R, '#7a6aff', k, t, true);   // blue-violet and thin: violet in light over lava turns pink
+        break;
+      }
+    }
+    ctx.globalCompositeOperation = op; ctx.globalAlpha = 1;
+  }
+}
 // motes shed in flight are spawned while drawing, but at the rate of the battle's clock: none while it is paused,
 // as many at 30 fps as at 120
 let EM = 0;
@@ -227,16 +273,19 @@ function flying(ctx, s, t) {
       if (em(0.55)) K.mote({ k: 'puff', x: s.x, y: s.y, z: s.z + 0.1, vz: rand(0.4, 1), drag: 1.2, life: rand(0.5, 0.8), size: 3, size1: 7, col: '#3a2a24', alpha: 0.35, v: (rand(4) | 0) });
       for (const l of s._look) ribbon(ctx, tr, ...l);
       if (em(0.6)) K.mote({ k: 'spark', x: s.x, y: s.y, z: s.z, vx: rand(-1.2, 1.2), vy: rand(-1.2, 1.2), vz: rand(0.5, 3), g: 6, drag: 1.4, life: rand(0.25, 0.5), size: 1.3, col: '#ff9a30', head: '#ffe0a0' });
+      // still in the caster's hand (within 0.7 tile of him): its glow and hot heart at 0.45 and no white, so it never
+      // burns a hole in his robe as it leaves
+      const lk = s.u ? 0.45 + 0.55 * clamp(Math.hypot(s.x - s.u.x, s.y - s.u.y) / 0.7, 0, 1) : 1;
       K.floorGlow(ctx, ...P(s.x, s.y, s.z - 1.1 * (1 - e) - 0.7 * e), 16, '#ff6a18', 0.35);
-      K.glow(ctx, x, y, 24, '#ff6a18', 0.75);
+      K.glow(ctx, x, y, 24, '#ff6a18', 0.75 * lk);
       const back = a + Math.PI;
       for (let i = 0; i < 3; i++) {   // tongues licking back along the flight
         const fl = 0.75 + 0.25 * Math.sin(t * 31 + i * 2.3), ang = back + (i - 1) * 0.42 + Math.sin(t * 17 + i) * 0.12;
         const T = ctx.getTransform(); ctx.translate(x, y); ctx.rotate(ang + Math.PI / 2); ctx.globalAlpha = 0.85 * K.addK;
         ctx.drawImage(K.tongueSprite(i === 1 ? '#ffb040' : '#ff6a1c', i), -5, -18 * fl, 10, 22 * fl); ctx.setTransform(T);
       }
-      for (let i = 0; i < 4; i++) { const q = t * 13 + i * 1.57; K.hot(ctx, x + Math.cos(q) * 3.4, y + Math.sin(q) * 2.6, 8.5, i % 2 ? '#ff7a20' : '#ffb040', 0.9); }   // a roiling ball
-      K.hot(ctx, x, y, 11, '#ffc860', 0.85); K.hot(ctx, x, y, 5.5, '#ffffff', 1);
+      for (let i = 0; i < 4; i++) { const q = t * 13 + i * 1.57; K.hot(ctx, x + Math.cos(q) * 3.4, y + Math.sin(q) * 2.6, 8.5 * (0.7 + 0.3 * lk), i % 2 ? '#ff7a20' : '#ffb040', 0.9 * lk); }   // a roiling ball (smaller and fainter at the hand)
+      K.hot(ctx, x, y, 11, '#ffc860', 0.85 * lk); K.hot(ctx, x, y, 5.5, lk < 1 ? '#ffe0a0' : '#ffffff', lk);
       break;
     }
     case 'bomb': {
@@ -332,7 +381,8 @@ function fuse(ctx, x, y, t) {
 }
 /** a raven in flight at (x, y), heading a, h px tall (the Witch's crows, her Murder's flock) */
 export function drawCrow(ctx, x, y, a, t, h = 22, alpha = 1) {
-  const flip = Math.cos(a) < 0, o = { state: 'fly', t, fps: 14, flip, tint: '#7ad040', alpha: 0.5 * alpha }, op = ctx.globalCompositeOperation;   // VELSCOUR's sheets face right
+  // (fading in or out, the rim goes as alpha cubed: under a half-faded black body a full rim read as a pale green bird)
+  const flip = Math.cos(a) < 0, o = { state: 'fly', t, fps: 14, flip, tint: '#7ad040', alpha: 0.5 * alpha * alpha * alpha }, op = ctx.globalCompositeOperation;   // VELSCOUR's sheets face right
   ctx.globalCompositeOperation = 'lighter';   // a rim of venom green, so black wings read on dark ground
   for (const [ox, oy] of [[-1.2, 0], [1.2, 0], [0, -1.2], [0, 1.2]]) drawSummon(ctx, 'raven', x + ox, y + h * 0.5 + oy, h, o);
   ctx.globalCompositeOperation = op;
@@ -366,7 +416,6 @@ function fallen(ctx, s, t) {
         const f = Math.pow(clamp(k + dk, 0, 1), 1.25), x = gx + dx - 56 * (1 - f), y = gy + dy - 8 - 190 * (1 - f);
         if (f >= 1) continue;
         ctx.globalCompositeOperation = 'lighter'; K.streak(ctx, x - Math.cos(a) * 16, y - Math.sin(a) * 16, 22, 1, '#ffffff', 0.6, a);
-        shadowAt(ctx, gx + dx, gy + dy, 2 + 3 * f, 0.22 * f);
         ctx.globalCompositeOperation = 'source-over'; put(ctx, ARROW(), x, y, a, 1);
       }
       break;
@@ -375,8 +424,6 @@ function fallen(ctx, s, t) {
       // a cannonball lobbed from the Gunner's emplacement on a high arc, smoking, its mark burning on the ground
       const u = s.u, g = s._g || (s._g = muzzleOf(u, s)), [ux, uy] = P(g.x, g.y, g.z), [, fy] = P(g.x, g.y, u.z), x = lerp(ux, gx, k), H = 90 + Math.hypot(gx - ux, gy - uy) * 0.35, y = lerp(uy, gy - 4, k) - H * 4 * k * (1 - k);
       const tr = track(s, x, y); s._look = [[4, '#c8c0b8', 0.2, { taper: 0.8, add: false }]];
-      target(ctx, gx, gy, (s.splash || 1) * K.R2PX, '#ff7a30', k, t);
-      shadowAt(ctx, lerp(ux, gx, k), lerp(fy, gy, k), 4 + 5 * k, 0.3);
       ctx.globalCompositeOperation = 'source-over'; ribbon(ctx, tr, ...s._look[0]);
       if (em(0.7)) K.mote({ k: 'puff', ...W(lerp(g.x, s.x, k), lerp(g.y, s.y, k), lerp(u.z, s.z, k), 0, lerp(fy, gy, k) - y), vz: 0.4, drag: 1.5, life: 0.7, size: 2.5, size1: 6, col: '#8a8078', alpha: 0.3, v: (rand(4) | 0) });
       put(ctx, BALL(true), x, y, t * 6);
@@ -388,20 +435,22 @@ function fallen(ctx, s, t) {
       // on the ground and a rune ring marking where it will fall
       const f = k * k * 0.55 + k * 0.45, x = gx + 130 * (1 - f), y = gy - 14 - 300 * (1 - f), tr = track(s, x, y), a = Math.atan2(300, -130);
       s._look = [[22, '#8a1a04', 0.35, { taper: 1.5, flick: 0.3, t, mid: 0.7, midA: 0.25 }], [14, '#ff5a10', 0.6, { taper: 1.7, flick: 0.3, t, mid: 0.7, midA: 0.3 }], [8, '#ffb040', 0.9, { taper: 2 }], [3, '#fff4d0', 1, { taper: 2.4 }]];
-      // its shadow on the mark, tightening and darkening as it comes (1.4R to 0.5R), under the runes and the light
-      const SR = (s.splash || 1.6) * K.R2PX;
-      ctx.globalCompositeOperation = 'source-over'; K.floorGlow(ctx, gx, gy, SR * (1.4 - 0.9 * f), '#0a0302', 0.15 + 0.35 * f);
-      target(ctx, gx, gy, SR, '#ff5a18', k, t);
+      // (its shadow, the rune ring and its light on the mark: drawMarks, in the ground pass)
       ctx.globalCompositeOperation = 'lighter';
-      K.floorGlow(ctx, gx, gy, SR * (0.4 + 0.8 * f), '#ff6a18', 0.15 + 0.4 * f);
       if (em(K.low ? 0.5 : 1)) {
         K.mote({ k: 'puff', ...W(s.x, s.y, s.z, x - gx, gy - y), vx: rand(-0.3, 0.3), vy: rand(-0.3, 0.3), vz: rand(0.2, 0.8), drag: 1.2, life: rand(0.8, 1.3), size: 7, size1: 16, col: '#2a1a14', alpha: 0.4, v: (rand(4) | 0) });
         K.mote({ k: 'spark', ...W(s.x, s.y, s.z, x - gx, gy - y), vx: rand(-2, 2), vy: rand(-2, 2), vz: rand(-1, 3), g: 4, drag: 1, life: rand(0.3, 0.6), size: 1.8, col: '#ff9a30', head: '#ffe0a0' });
       }
       for (const l of s._look) ribbon(ctx, tr, ...l);
       K.glow(ctx, x, y, 44, '#ff5a10', 0.55); K.glow(ctx, x, y, 24, '#ffb040', 0.7);
-      ctx.globalCompositeOperation = 'source-over'; put(ctx, ROCK(), x, y, t * 2.6, 1.7);
-      ctx.globalCompositeOperation = 'lighter'; K.hot(ctx, x - 6, y + 8, 12, '#ffd080', 0.55);
+      // a short tail of flame licking back off it (under the rock), the rock, then its leading edge burning: a hot rim on
+      // the side it falls toward (down and left), so it reads as a boulder ploughing through the air, not a gem
+      const bx = -Math.cos(a), by = -Math.sin(a);
+      for (let i = 0; i < 4; i++) { const l = 26 + 10 * Math.sin(t * 23 + i * 1.7), off = 10 + i * 3, ox = x + bx * off + by * (i - 1.5) * 5, oy = y + by * off - bx * (i - 1.5) * 5; ctx.globalAlpha = 0.65 * K.addK; const T = ctx.getTransform(); ctx.translate(ox, oy); ctx.rotate(Math.atan2(bx, -by)); ctx.drawImage(K.tongueSprite(i % 2 ? '#ff7a20' : '#ffb040', i % 3), -6, -l, 12, l); ctx.setTransform(T); }   // (a tongue's tip is its top)
+      ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; put(ctx, ROCK(), x, y, t * 2.6, 1.7);
+      ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+      for (const [w, col, al] of [[5, '#ff7a20', 0.55], [2.2, '#ffd890', 0.9]]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.globalAlpha = al * K.addK; ctx.beginPath(); ctx.arc(x, y, 19, a - 1.05, a + 1.05); ctx.stroke(); }
+      K.hot(ctx, x + Math.cos(a) * 15, y + Math.sin(a) * 15, 9, '#ffd080', 0.6);
       break;
     }
     case 'supernova': supernova(ctx, s, t, gx, gy, k); break;
@@ -439,10 +488,8 @@ function target(ctx, x, y, R, col, k, t, fine = false) {   // fine: thin 1 px ri
 function supernova(ctx, s, t, gx, gy, k) {
   const R = (s.splash || 2.2) * K.R2PX, cy = gy - 74 - 30 * (1 - k), core = 10 + 22 * k, spin = t * (3 + k * 9);
   ctx.globalCompositeOperation = 'source-over';
-  K.floorGlow(ctx, gx, gy, R * 1.1, '#06020c', 0.35 * k);
   K.glow(ctx, gx, cy, core * 3.4, '#05010a', 0.7 * Math.min(1, k * 2));   // the dark it drinks
   ctx.globalCompositeOperation = 'lighter';
-  target(ctx, gx, gy, R, '#7a6aff', k, t, true);   // blue-violet and thin: violet in light over lava turns pink
   for (let i = 0; i < 3; i++) {   // the disc: three tilted arcs, thinning as they tighten
     const rr = core * (2.6 - i * 0.45) * (1.3 - 0.3 * k);
     ctx.strokeStyle = i ? '#9a88ff' : '#e4e0ff'; ctx.lineWidth = (2.4 - i * 0.7) * (0.6 + k * 0.5); ctx.globalAlpha = (0.5 + 0.4 * k) * K.addK * (i ? 0.7 : 0.8);
@@ -504,7 +551,8 @@ class Flick {
   draw(ctx) {
     const k = this.t / this.dur, [x, y] = P(this.x, this.y, this.z, this.lift), f = 1 - k;
     ctx.globalCompositeOperation = 'lighter';
-    K.glow(ctx, x, y, 14 * this.s * (0.6 + k), this.col, 0.7 * f); K.star(ctx, x, y, 12 * this.s * (0.5 + k), this.col, 0.8 * f, k * 2); K.hot(ctx, x, y, 3 * this.s, '#ffffff', f);
+    // (its heart tinted, not white: it sits on the hero's own figure for its 0.2 s)
+    K.glow(ctx, x, y, 10 * this.s * (0.6 + k), this.col, 0.5 * f); K.star(ctx, x, y, 10 * this.s * (0.5 + k), this.col, 0.8 * f, k * 2); K.hot(ctx, x, y, 3 * this.s, mixHex(this.col, '#ffffff', 0.55), f);
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   }
 }
@@ -597,15 +645,16 @@ class Nova {
 }
 /** a small ring of colour where a spell lands, with glitter (notes: a pink chime) */
 class Pop {
-  constructor(x, y, z, col, s = 1, chime = false) { Object.assign(this, { x, y, z, col, s, chime, t: 0, dur: 0.32 }); sparks(x, y, z + 0.6, chime ? 6 : 4, col, 0.7 * s, 0.6); }
+  // (on a foe right behind a hero it is half the size and strength: a hit's pop must not ring the hero's chest)
+  constructor(x, y, z, col, s = 1, chime = false) { const hb = K.nearHero(x, y, 0.8, true) ? 0.5 : 1; Object.assign(this, { x, y, z, col, s: s * hb, hb, chime, t: 0, dur: 0.32 }); sparks(x, y, z + 0.6, chime ? 6 : 4, col, 0.7 * s, 0.6); }
   update(dt) { this.t += dt; return this.t < this.dur; }
   draw(ctx) {
     const k = this.t / this.dur, f = 1 - k, [x, y] = P(this.x, this.y, this.z, 14);
     ctx.globalCompositeOperation = 'lighter';
-    K.glow(ctx, x, y, 16 * this.s, this.col, 0.6 * f);
-    ctx.strokeStyle = this.col; ctx.lineWidth = 2 * f + 0.5; ctx.globalAlpha = f * K.addK; ctx.beginPath(); ctx.ellipse(x, y, (5 + 16 * K.easeOut3(k)) * this.s, (5 + 16 * K.easeOut3(k)) * this.s * (this.chime ? 1 : 0.6), 0, 0, TAU); ctx.stroke();
+    K.glow(ctx, x, y, 16 * this.s, this.col, 0.6 * f * this.hb);
+    ctx.strokeStyle = this.col; ctx.lineWidth = 2 * f + 0.5; ctx.globalAlpha = f * K.addK * this.hb; ctx.beginPath(); ctx.ellipse(x, y, (5 + 16 * K.easeOut3(k)) * this.s, (5 + 16 * K.easeOut3(k)) * this.s * (this.chime ? 1 : 0.6), 0, 0, TAU); ctx.stroke();
     if (this.chime) { ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(x, y, (3 + 10 * K.easeOut3(k)) * this.s, (3 + 10 * K.easeOut3(k)) * this.s, 0, 0, TAU); ctx.stroke(); }
-    K.hot(ctx, x, y, 4 * this.s, '#ffffff', f);
+    K.hot(ctx, x, y, 4 * this.s, '#ffffff', f * this.hb);
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   }
 }

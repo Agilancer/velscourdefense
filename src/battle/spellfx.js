@@ -23,7 +23,7 @@ export function mixHex(a, b, t) {
   return c;
 }
 const deep = (col, k = 0.42) => mixHex(col, '#0a0830', k);
-let host = { shake() {}, flash() {}, low: false };
+let host = { shake() {}, flash() {}, low: false, heroes: () => [] };
 /** the renderer's hooks: screen shake, a screen flash, and whether to go light (phones) */
 export function bindHost(h) { host = h; }
 const N = (n) => Math.max(1, Math.round(n * (host.low ? 0.5 : 1)));
@@ -244,7 +244,9 @@ function drawMotes(ctx) {
 }
 
 // ---------------------------------------------------------------- the effects
-const effects = { ground: [], top: [] };
+// depth: drawn in the renderer's depth pass at its own x + y, so a hero standing in front of it covers it (a blast on a
+// foe queued right behind a hero's post must not burn over his robe)
+const effects = { ground: [], top: [], depth: [] };
 const add = (e, layer = 'top') => { const L = effects[layer]; if (L.length > (host.low ? 70 : 140)) L.shift(); L.push(e); return e; };
 /** what a blast lays on the floor (its dark, its light, its rings), drawn in the ground layer, under the bodies */
 class Under {
@@ -262,6 +264,12 @@ function popAt(x, y, r) {
   for (const p of pops) if (clock - p.t < 0.3 && Math.hypot(p.x - x, p.y - y) < 1.5) { dim = 0.35; break; }
   pops.push({ x, y, r, t: clock }); if (pops.length > 32) pops.shift();
   return dim;
+}
+/** the hero nearest (x, y) within r tiles (front: only one standing nearer the camera), or null */
+function nearHero(x, y, r, front = false) {
+  let hd = r, hu = null;
+  for (const u of host.heroes?.() || []) { if (front && u.x + u.y < x + y) continue; const d = Math.hypot(u.x - x, u.y - y); if (d < hd) { hd = d; hu = u; } }
+  return hu;
 }
 export const inPop = (x, y) => pops.some((p) => clock - p.t < 0.15 && Math.hypot(p.x - x, p.y - y) < p.r);
 
@@ -430,10 +438,19 @@ class FireBlast {
     sparks(x, y, z + 0.5, Math.min(22, 5 + r * 6), pal.spark, 0.8 + r * 0.3);
     if (o.scorch) add(new Scorch(x, y, z, ...o.scorch), 'ground'); else if (r >= 0.5) add(new Scorch(x, y, z, r * 0.8, pal.soot), 'ground');
     this.dim = r >= 0.6 ? popAt(x, y, r * 0.9) : 1;   // its core and flash at 0.35 if another went off right here just now
+    this.fl = this.dim < 1 ? [0.4, 0.8] : [1, 1];   // and its floor light at 0.4, 0.8 as wide (a barrage's floor stays fire, not a saucer)
+    // one going off within 0.8 tile of a hero (foes queued right behind his post): its body at 0.65, set 8 px away from
+    // him, its core at 0.35 at most, so it never buries his head
+    const hu = nearHero(x, y, 0.8);
+    if (hu && !o.meteor) { const [ux, uy] = P(hu.x, hu.y, hu.z), [bx, by] = P(x, y, z), dx = bx - ux, dy = by - uy, l = Math.hypot(dx, dy); this.near = l > 0.5 ? [dx / l * 8, dy / l * 8] : [hu.face === -1 ? 8 : -8, -4]; this.dim = Math.min(this.dim, 0.35); }
+    this.behind = !o.meteor && !!nearHero(x, y, 0.8, true);   // a hero stands in front of it: drawn in the depth pass, behind him
     this.core = pal.core || mixHex(pal.heart[1], pal.heart[2], 0.3);
     if (r >= 1) shards(x, y, z, Math.min(10, 3 + r * 3), ['#2a1a12', '#4a2a1a', '#1a1210'], 1 + r * 0.3, { lit: '#ff9a40' });
   }
-  geo() { const fbk = Math.min(1, this.t / this.fb), g = easeOut3(Math.min(1, this.t / 0.08)), [x, y] = P(this.x, this.y, this.z); return { x, y, fbk, cy: y - 6 - this.R * (0.34 + 0.3 * easeOut(fbk)), sz: this.R * 0.54 * (0.45 + 0.55 * g + 0.3 * fbk) }; }
+  geo() {
+    const fbk = Math.min(1, this.t / this.fb), g = easeOut3(Math.min(1, this.t / 0.08)), [x0, y0] = P(this.x, this.y, this.z), n = this.near, x = x0 + (n ? n[0] : 0), y = y0 + (n ? n[1] : 0), k = n ? 0.65 : 1;
+    return { x, y, fbk, cy: y - 6 - this.R * k * (0.34 + 0.3 * easeOut(fbk)), sz: this.R * k * 0.54 * (0.45 + 0.55 * g + 0.3 * fbk) };
+  }
   update(dt) {
     this.t += dt;
     if (!this.smoked && this.t > this.fb * 0.65) { // the soot becomes the smoke
@@ -449,9 +466,9 @@ class FireBlast {
     floorGlow(ctx, x, y, R * 1.05, '#100604', (m ? 0.6 : 0.5) * Math.max(0, 1 - t / (fb + (m ? 0.35 : 0.2))));
     ctx.globalCompositeOperation = 'lighter';
     if (m) floorGlow(ctx, x, y, R * 0.8, '#ff5a10', 0.34 * Math.max(0, 1 - t / fb));
-    else floorGlow(ctx, x, y, R * 0.95, this.pal.light, (this.pal.floorA ?? 0.45) * Math.max(0, 1 - t / fb));
+    else { ctx.globalCompositeOperation = 'screen'; floorGlow(ctx, x, y, R * 0.95 * this.fl[1], this.pal.light, (this.pal.floorA ?? 0.45) * this.fl[0] * Math.max(0, 1 - t / fb)); ctx.globalCompositeOperation = 'lighter'; }   // (in screen: where a barrage's lights overlap they reach their colour, not white)
     const rt = (t - 0.06) / 0.26;
-    if ((m || this.ring) && rt > 0 && rt < 1) ring(ctx, x, y, R * (0.35 + 0.65 * easeOut3(rt)), m ? '#ffc890' : this.pal.ring, (m ? 0.5 : 0.65) * (1 - rt) * (1 - rt));
+    if ((m || this.ring) && rt > 0 && rt < 1) ring(ctx, x, y, R * this.fl[1] * (0.35 + 0.65 * easeOut3(rt)), m ? '#ffc890' : this.pal.ring, (m ? 0.5 : 0.65) * this.fl[0] * (1 - rt) * (1 - rt));
   }
   draw(ctx) {
     if (this.meteor) return this.drawMeteor(ctx);
@@ -512,7 +529,7 @@ FireBlast.prototype.drawMeteor = function (ctx) {
   }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 };
-export function fireBlast(x, y, z, r, o = {}) { under(new FireBlast(x, y, z, r, o)); if (r >= 1.6) shockwave(x, y, z, r * 1.1, { delay: 0.06, color: (o.pal || PAL.fire).ring }); }
+export function fireBlast(x, y, z, r, o = {}) { const e = new FireBlast(x, y, z, r, o); if (e.behind) { add(new Under(e), 'ground'); add(e, 'depth'); } else under(e); if (r >= 1.6) shockwave(x, y, z, r * 1.1, { delay: 0.06, color: (o.pal || PAL.fire).ring }); }
 
 /** motes spiral in on comet paths onto a gathering core with a tilted accretion arc; then a pop, a star, rings, sparks */
 const VOIDPAL = ['#ffffff', '#f0d0ff', '#c060ff', '#5a10c0'], SUNPAL = ['#ffffff', '#fff0a0', '#ff9a28', '#c03008'], NOVAPAL = ['#ffffff', '#e0dcff', '#8a78ff', '#3a24c0'];
@@ -801,14 +818,16 @@ export { sparks, puffs, shards };
 // ---------------------------------------------------------------- the frame
 export function update(dt) {
   clock += dt; while (pops.length && clock - pops[0].t > 0.4) pops.shift();
-  addK =Math.max(0.6, Math.min(1, 1.1 - 0.012 * (effects.top.length + effects.ground.length))) * (host.low ? 0.85 : 1);
-  for (const L of [effects.ground, effects.top]) for (let i = L.length - 1; i >= 0; i--) if (!L[i].update(dt)) L.splice(i, 1);
+  addK =Math.max(0.6, Math.min(1, 1.1 - 0.012 * (effects.top.length + effects.ground.length + effects.depth.length))) * (host.low ? 0.85 : 1);
+  for (const L of [effects.ground, effects.top, effects.depth]) for (let i = L.length - 1; i >= 0; i--) if (!L[i].update(dt)) L.splice(i, 1);
   updateMotes(dt);
 }
 export function drawGround(ctx) { for (const e of effects.ground) e.draw(ctx); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
 export function drawTop(ctx) { for (const e of effects.top) e.draw(ctx); drawMotes(ctx); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
-export function clear() { effects.ground.length = 0; effects.top.length = 0; motes.length = 0; pops.length = 0; }
-export const count = () => effects.ground.length + effects.top.length + motes.length;
+export function clear() { effects.ground.length = 0; effects.top.length = 0; effects.depth.length = 0; motes.length = 0; pops.length = 0; }
+export const count = () => effects.ground.length + effects.top.length + effects.depth.length + motes.length;
+/** the effects drawn among the bodies (render.js puts each at its x + y in the depth pass) */
+export const depthFx = () => effects.depth;
 // the kit's brushes and layers, for battle/shotart.js (projectiles) and battle/skillart.js (the skills' set pieces)
-export const K = { glow, hot, floorGlow, ring, streak, star, add, under, popAt, mote, glowSprite, hotSprite, ringSprite, puffSprite, tongueSprite, P, N, deep, ISO, R2PX, floorEllipse, Scorch, Cracks,
+export const K = { glow, hot, floorGlow, ring, streak, star, add, under, popAt, nearHero, mote, glowSprite, hotSprite, ringSprite, puffSprite, tongueSprite, P, N, deep, ISO, R2PX, floorEllipse, Scorch, Cracks,
   get low() { return host.low; }, get addK() { return addK; }, shake: (a) => host.shake(a), flash: (c, d, x, y, z) => host.flash(c, d, x, y, z), easeOut, easeOut3, lerp, clamp };
