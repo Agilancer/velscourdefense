@@ -337,7 +337,7 @@ function resultScreen(res) {
     <div class="row" style="justify-content:center;margin-top:12px" data-k="btns"></div></div>`;
   ui.appendChild(box);
   const panel = box.querySelector('.result');
-  if (md) { const ph = innerHeight < 520 ? 170 : innerWidth < 600 ? 150 : 330; const mv = box.querySelector('.mvp'); mv.prepend(portrait(md.look, Math.round(ph * 0.72), ph)); mv.style.setProperty('--mvp-glow', (RARITIES[md.rarity]?.color || '#6ea0ff') + '66'); }
+  if (md) { const ph = innerHeight < 520 ? 170 : innerWidth < 600 ? 150 : 330; const mv = box.querySelector('.mvp'); mv.prepend(portrait(md.look, Math.round(ph * 0.72), ph, { fx: true })); mv.style.setProperty('--mvp-glow', (RARITIES[md.rarity]?.color || '#6ea0ff') + '66'); }
   // the rewards roll up from nothing, ticking; each star won lands with a thump and a jolt of the panel
   const nums = [...box.querySelectorAll('[data-n]')], t0 = performance.now(), dur = 900;
   for (const e of nums) e.textContent = '0';

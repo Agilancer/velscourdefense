@@ -5,8 +5,9 @@ import { makeCanvas, shade, rgba, mixHex, RNG, hashStr } from '../core/util.js';
 import { ART, loadImage, loadAssetJSON } from '../core/assets.js';
 import { KITS, RARITIES, FRAMES, CLASS_FRAME } from '../data/kits.js';
 import { TYPES, CARDS } from '../data/cards.js';
-import { heroCanvas, heldCanvas, heldCanvasHD, heldDesigns, gearIconCanvas, loadHeroArt, loadHeldSet, heroArtReady, loadHeroHD, loadHeldHD, loadGearHD, heroHDReady, armorCanvasHD, helmCanvas, ELEMENT_COL, HDK } from '../art/heroart.js';
+import { heroCanvas, heldCanvas, heldCanvasHD, heldDesigns, gearIconCanvas, loadHeroArt, loadHeldSet, heroArtReady, loadHeroHD, loadHeldHD, loadGearHD, heroHDReady, armorCanvasHD, helmCanvas, ELEMENT_COL, HDK, FRAME_W } from '../art/heroart.js';
 import { heroBaseLook } from '../data/heroes.js';
+import { drawHeroFx, loadGemArt, gemArtReady } from '../art/heldfx.js';
 import { loadMonsters, monsterImage } from '../art/monsterart.js';
 
 export const CARD_W = 630, CARD_H = 880;
@@ -26,6 +27,7 @@ export async function ensureCardArt(card, hd = true, entry = null) {   // entry:
   if (card.type === 'trophy') return loadMonsters([card.monster]);
   if (!heroArtReady(card.cls)) await loadHeroArt(card.cls);
   if (card.set) await loadHeldSet(card.set);
+  if (entry?.look?.gem) await loadGemArt();   // the relic's jewel turns round the hero (art/heldfx.js)
   if (!hd) return;
   if (card.type === 'hero') await Promise.all([loadHeroHD(heroBaseLook(card.hero)), entry?.look && loadHeroHD(entry.look)]);
   else if (card.set) { await loadHeldHD(card.set, card.design); await loadHeldMask(card.set, card.design); }
@@ -436,7 +438,15 @@ function drawArt(ctx, card, entry, X, Y, W, H) {
   if (card.type === 'hero') {   // a three-quarter portrait: ~1.6x the whole figure, the head near the top, cropped below
     const look = entry?.look || heroBaseLook(card.hero), img = heroCanvas(look, wantHD ? HDK : 3);
     if (wantHD && img && (!img.hdArt || img.stopgap)) loadHeroHD(look).catch(() => {});
-    if (img) { const s = 1.6 * (H * 0.86) / (img.feet - img.headTop * 0.75), w = img.width * s, top = img.headTop - img.height * 0.045; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(img, X + W / 2 - w / 2, Y + H * 0.04 - top * s, w, img.height * s); }
+    if (img) {
+      const s = 1.6 * (H * 0.86) / (img.feet - img.headTop * 0.75), w = img.width * s, top = img.headTop - img.height * 0.045, x0 = X + W / 2 - w / 2, y0 = Y + H * 0.04 - top * s;
+      // one instant of the weapon's enchant and the relic's jewel (art/heldfx.js): its back half behind the hero
+      const ak = img.width / FRAME_W * s, map = (ax, ay) => [x0 + ax * ak, y0 + ay * ak], fxt = 1.37 + (hashStr(card.id) % 100) / 37;
+      const fxo = { size: 1.25, gemSize: 10, seed: hashStr(card.id) % 97, dpr: ctx.getTransform().a, phase: 0.7 };
+      if (img.pieces && look.gem) drawHeroFx(ctx, img, look, fxt, map, ak, 'back', fxo);
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(img, x0, y0, w, img.height * s);
+      if (img.pieces) drawHeroFx(ctx, img, look, fxt, map, ak, 'front', fxo);
+    }
   } else if (card.type === 'weapon' || card.type === 'offhand') {
     const rc = RARITIES[card.rarity]?.color || accent;
     ctx.globalCompositeOperation = 'lighter';   // a backlight in the rarity's colour, the element's glow at its heart
@@ -506,7 +516,7 @@ let wantHD = true;   // a face big enough for the painted art (thumbnails keep t
  * stats: optional { atk, range, cost } for heroes (the unit's numbers with gear), else the card's base.
  */
 export function renderCard(card, entry = null, scale = 0.5, stats = null) {
-  const key = `${card.id}|${scale}|${entry ? [entry.lvl, entry.stars, entry.refine, entry.foil].join(',') : '-'}|${stats ? Math.round(stats.atk) + ',' + stats.range.toFixed(1) : ''}|${entry?.look ? Object.values(entry.look).join(',') : ''}|${hdIn(card, entry) ? 'p' : ''}${fontsIn ? 'f' : ''}`;
+  const key = `${card.id}|${scale}|${entry ? [entry.lvl, entry.stars, entry.refine, entry.foil].join(',') : '-'}|${stats ? Math.round(stats.atk) + ',' + stats.range.toFixed(1) : ''}|${entry?.look ? Object.values(entry.look).join(',') : ''}|${hdIn(card, entry) ? 'p' : ''}${fontsIn ? 'f' : ''}${entry?.look?.gem && gemArtReady() ? 'g' : ''}`;
   if (cache.has(key)) return cache.get(key);
   wantHD = scale >= 0.45;
   const c = makeCanvas(CARD_W * scale, CARD_H * scale), ctx = c.getContext('2d');

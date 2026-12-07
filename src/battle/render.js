@@ -2,7 +2,8 @@
 // diorama of tile columns, heroes on their posts, the horde on the road, the rift tears and the Bastion Heart.
 import { TAU, clamp, rgba, rand, makeCanvas, drawFiltered } from '../core/util.js';
 import { isoX, isoY, HW, HH, HZ, TW, dressMap, loadTheme, THEMES } from '../art/terrain.js';
-import { heroCanvas, heroHDReady, loadHeroHD, ELEMENT_COL, HDK, lookKey } from '../art/heroart.js';
+import { heroCanvas, heroHDReady, loadHeroHD, ELEMENT_COL, HDK, lookKey, FRAME_W, FRAME_H } from '../art/heroart.js';
+import { drawHeroFx } from '../art/heldfx.js';
 import { monsterImage } from '../art/monsterart.js';
 import { ART } from '../core/assets.js';
 import { D } from '../state.js';
@@ -339,8 +340,16 @@ export class BattleView {
     const s = UNIT_H / (img.feet - img.headTop), w = img.width * s, h = img.height * s;
     const atk = u.anim < 0.16 ? Math.sin(u.anim / 0.16 * Math.PI) : 0, breathe = Math.sin(t * 2.4 + u.id) * 0.012;
     ctx.save(); ctx.translate(x + atk * 4 * u.face, y - lift); ctx.scale(u.face < 0 ? -1 : 1, 1); ctx.scale(1 - breathe, 1 + breathe);
+    // the weapon's enchant and the relic's jewel (art/heldfx.js), in the sprite's own frame: art px -> world px
+    const look = u.def.look, gearFx = this.gearFx !== false && !u.vanish && (look.gem || look.wRef || look.weapon >= 0 || look.offhand >= 0);
+    if (gearFx) img.pieces ??= heroCanvas(look, HDK)?.pieces || null;
+    const ak = w / FRAME_W, map = (ax, ay) => [-w / 2 + ax * ak, -img.feet * s + ay * h / FRAME_H], zk = Math.min(1.4, Math.max(1, 0.85 / this.zoom));   // zoomed out (a phone): a little bigger
+    this.fxLow ??= typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;   // a touch screen: half the motes
+    const fxo = { size: 2.1 * zk, gemSize: 12.5 * zk, quality: this.fxLow ? 0.5 : 1, seed: u.id * 7, dpr: D.dpr * this.zoom };
+    if (gearFx && img.pieces && look.gem) drawHeroFx(ctx, img, look, t, map, ak, 'back', fxo);
     if (u.vanish) ctx.globalAlpha = 0.15;   // the Ninja is out along his dash
     ctx.drawImage(u.stun > 0 ? stunned(img) : img, -w / 2, -img.feet * s, w, h);
+    if (gearFx && img.pieces) drawHeroFx(ctx, img, look, t, map, ak, 'front', fxo);
     ctx.restore();
     // empower pips, the skill charge ring and stars when stunned
     for (let i = 1; i < u.lvl; i++) { ctx.fillStyle = '#ffd060'; ctx.beginPath(); ctx.arc(x - (u.lvl - 2) * 4 + (i - 1) * 8, y + 7, 2.4, 0, TAU); ctx.fill(); }

@@ -52,7 +52,7 @@ function guard(root, s) {
   const L = root.querySelector('.ts-l'), R = root.querySelector('.ts-r');
   L.innerHTML = ''; R.innerHTML = ''; root.style.setProperty('--tuck', Math.round(front * 0.26) + 'px');
   ids.forEach((id, i) => {
-    const big = i < 2, h = big ? front : back, c = portrait(unitDef(id, s).look, Math.round(h * 0.62), h, { flip: i % 2 === 1 });
+    const big = i < 2, h = big ? front : back, c = portrait(unitDef(id, s).look, Math.round(h * 0.62), h, { flip: i % 2 === 1, fx: true });
     c.className = big ? 'ts-front' : 'ts-back';
     (i % 2 ? R : L).appendChild(c);
   });
