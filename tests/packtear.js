@@ -51,7 +51,7 @@ const mobile = process.argv.includes('mobile');
   await page.waitForTimeout(500); await shot('6_sliding');
   await page.waitForTimeout(1000); await shot('7_stack');
   const n = await page.evaluate(() => window.__n);
-  const c = mobile ? [195, 600] : [800, 700];
+  const c = mobile ? [422, 290] : [800, 700];   // (the phone is held sideways: 844x390)
   for (let i = 0; i < n; i++) { await page.mouse.click(c[0], c[1]); await page.waitForTimeout(i === 0 ? 520 : 1250); if (i === 0) { await shot('8_reveal'); await page.waitForTimeout(800); } }
   await tapUntilDone(c); await doneBtn(); await page.waitForTimeout(900); await shot('9_all');
   await page.click('#pack3d .btn.green'); await page.waitForTimeout(400);
