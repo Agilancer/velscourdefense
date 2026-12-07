@@ -46,6 +46,11 @@ Screenshots go to `tests/out/` (git-ignored). Look at them: layout bugs don't th
   and the sound names in `src/`); `node tools/art_index.mjs <velscour checkout>` refreshes the snapshot of VELSCOUR's
   data. A newer VELSCOUR has classes Defense has no heroes for (Monk, Rogue, Ninja), so run `defense.js` and
   `iphone.js` after any refresh.
+- Battle art: `battle/spellfx.js` is the effects kit (its brushes exported as `K`), `battle/shotart.js` draws the
+  projectiles, `battle/skillart.js` the skills' set pieces and lasting zones; `art/props3d.js` (VELSCOUR's Blender
+  props: the Heart's pylon, rift tears, ward crystals) and `art/summons.js` (its summon sheets: skeletons, ravens, the
+  wyrm, the cannon, knights, the totem, drum and banner) each draw nothing until loaded, so every caller keeps a
+  fallback. The sim never sees any of it: art changes don't move the difficulty fit.
 - The icon is Defense's own, not VELSCOUR's: the Bastion Heart on a battlemented shield over crossed swords, painted
   by `python tools/make_icon.py` into `assets/icon/` (favicons, 192/512, Apple touch, maskable; `manifest.webmanifest`).
 - The save is `localStorage['velscour_defense_v1']` (keep the key: players' saves from when Defense lived at

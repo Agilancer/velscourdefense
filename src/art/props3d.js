@@ -4,11 +4,11 @@
 // here), and may have a broken state and a floating part that turns (spin frames). drawProp3D returns false until the
 // index and the image have loaded; every caller keeps a drawing of its own as the fallback.
 // PROPS is what the field draws (tools/import_velscour.mjs copies exactly these): the Heart is the pylon's crystal,
-// the rifts are rift tears, the Heart Ward's crystals orbit it, the Thunder Totem is the blackwood totem.
+// the rifts are rift tears, the Heart Ward's crystals orbit it.
 import { clamp, makeCanvas } from '../core/util.js';
 import { loadAssetJSON, loadImage } from '../core/assets.js';
 
-export const PROPS = ['pylon', 'rift_tear', 'ward_crystal', 'corrupt_totem', 'heart_shard'];
+export const PROPS = ['pylon', 'rift_tear', 'ward_crystal'];
 
 let index = null, indexP = null;
 const imgs = new Map(), tints = new Map();

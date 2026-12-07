@@ -129,8 +129,9 @@ function buildRosters() {
 }
 // The families VELSCOUR grew later (art index `fam`) march where they belong, added on top of each stage's first roster
 // with their own random stream: the waves' sizes and roles, and so the fitted difficulty, are untouched; a role's list
-// only gets longer (the new monsters take turns with the old). Roaming warlords there are the family's giants.
+// only gets longer (the new monsters take turns with the old). The families' giants lead there as captains.
 const FAM_REGIONS = { sand: ['sand', 'glasswind', 'sunken'], castle: ['ironcrown', 'rampart', 'phobos'], breach: ['rift', 'veilscar', 'breach', 'throne', 'hall'], air: ['drowned', 'towerring'] };
+const WINGED = new Set(['bat', 'gargoyle']);   // no ground role takes them: they fly
 function enrich(out) {
   const rng = new RNG('rosters-families'), uses = new Map(), used = (m) => uses.get(m.id) || 0, use = (m) => { uses.set(m.id, used(m) + 1); return m.id; };
   for (const [fam, regions] of Object.entries(FAM_REGIONS)) {
@@ -147,8 +148,19 @@ function enrich(out) {
         for (const m of c) { inStage.add(m.id); roster[role].push(use(m)); }
       }
       if (roster.captain.length) { const c = captains.filter((m) => !inStage.has(m.id)).sort((a, b) => score(b) - score(a))[0]; if (c) { inStage.add(c.id); roster.captain.push(use(c)); } }
-      const named = REGIONS.find((r) => r.id === L.region)?.warlord;
-      if (roster.warlord.length && !(L.warlord && named) && giants.length) roster.warlord = [use(giants.slice().sort((a, b) => used(a) - used(b) || rng.next() - 0.5)[0])];
+      // the family's giants lead as captains (the warlords stay the old ones: every monster that marched still does)
+      if (roster.captain.length && giants.length) { const g = giants.slice().sort((a, b) => used(a) - used(b) || rng.next() - 0.5)[0]; inStage.add(g.id); roster.captain.push(use(g)); }
+    }
+    // any the stages did not take yet go where they fit with the fewest faces already, so every one of them marches
+    const stages = LEVELS.filter((L) => regions.includes(L.region));
+    for (const m of M) {
+      if (used(m)) continue;
+      let best = null, bl = Infinity;
+      for (const L of stages) {
+        const roster = out[L.n - 1], fits = m.lone || m.boss ? ['captain'] : HORDE.filter((r) => ROLES[r].from <= L.n && (r === 'flyer' ? m.fly || WINGED.has(m.arch) : !m.fly && ROLES[r].arches.includes(m.arch)));
+        for (const r of fits) if (roster[r].length && roster[r].length < bl) { bl = roster[r].length; best = [roster, r]; }
+      }
+      if (best) best[0][best[1]].push(use(m));
     }
   }
 }

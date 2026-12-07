@@ -11,10 +11,11 @@ played at https://agilancer.github.io/velscourdefense/. Until December 2026 it l
   (`tools/`). No build step and no dependencies; three.js (for the 3D packs) is vendored in `vendor/three/`.
 - The **art and sound** are VELSCOUR's, copied into `assets/` by `node tools/import_velscour.mjs <velscour checkout>`:
   only the files the code can load (each class's armor frame and the helmets, each class's held weapon and off-hand
-  sets, the monster sheets, the relic gems, the floor/prop packs of the region themes, the samples, songs and
+  sets, the monster sheets, the relic gems, the floor/prop packs of the region themes, three of its Blender props
+  (`art/props3d.js` PROPS), the summon sheets the skills call up (`art/summons.js` SHEETS), the samples, songs and
   ambience beds the code names, the harpsichord keys). Never hand-edit them; re-import instead.
 - The few things it needs from VELSCOUR's `src/data/` (class names and colours, the 69 palette finishes, each class's
-  held-gear sets and design names, the 690 painted monsters, 400 of the Bard's 2,000 two-bar melodies) are
+  held-gear sets and design names, the 2,120 painted monsters, 400 of the Bard's 2,000 two-bar melodies) are
   snapshotted into `data/art_index.json` by `node tools/art_index.mjs <velscour checkout>`. The snapshot in the repo is
   from the 16-class VELSCOUR; re-running it against a newer VELSCOUR brings in its new classes (Monk, Rogue, Ninja in
   December 2026), which have no Defense heroes yet, so run the browser tests after any refresh.
@@ -42,6 +43,29 @@ played at https://agilancer.github.io/velscourdefense/. Until December 2026 it l
   chunks, light pillars, cross flares, shock fronts, weapon smears, cuts, thrusts, flame cones, frost bursts and shadow
   dashes, on a ground layer (under the bodies) and a top layer, with an additive budget (lower on touch screens).
   Every class's attacks and skills draw through it; big skills and boss kills get a beat of hit-stop.
+- **Projectiles** (`battle/shotart.js`): sprites painted once at 4x (an arrow with crimson fletching and a steel
+  broadhead, a bone lance with rune cuts, a dagger, a shuriken, a moon-blade, an iron bomb with a lit fuse, a cannonball,
+  a cratered meteor with lava seams, the Bard's notes), each on tapering ribbon trails of its last positions in layers
+  (an air streak, a fire tail over a smoke wake, a violet spectral wisp, a comet's tail) that linger a moment after it
+  lands. Arrows and thrown blades fly a shallow arc and point along it; the volley, meteors, cannonballs and the
+  Supernova fall onto a rune-marked spot (the cannonballs lobbed from the Gunner's cannon); the Witch's crows are
+  VELSCOUR's ravens, flapping. A weapon of an element other than the kit's own colours the shot (an enchanted bow
+  looses burning, frozen or venomous arrows). Launch flares at the hand, muzzle flashes, and an impact per kind: bone
+  shatter, feathers, arrows left standing where the volley fell, a meteor's crater burning for two seconds. Motes shed
+  in flight follow the battle's clock (none while paused).
+- **Skills' set pieces** (`battle/skillart.js`): a rune circle (glyph rings round a hexagram, painted once per colour)
+  turns on the ground under every cast and where it lands; VELSCOUR's summons appear for the big ones (Cinder the elder
+  wyrm rears over the Dragon Knight's Wyrmfire, a cannon fires each Cannonade ball beside the Gunner, four phantom
+  knights charge out of the Phalanx, ravens burst out of the Murder), a sun with god rays over Dawnbreak, ice spikes
+  erupting and shattering under Obliterate, Shadowstar's X cuts. The skills that stay on the field are drawn whole: the
+  storm totem rising under its thundercloud (its bolts fork down from the cloud), the jelly dome, the whirlwind's
+  ribbons, the eclipse over the Moonblade with his great blade circling on a teal wake, the raven murder.
+- **The field's props** (`art/props3d.js`, VELSCOUR's Blender props; `art/summons.js`, its summon sheets): the Bastion
+  Heart is the pylon's floating crystal, tinted by its health, beating (two thumps, quicker as it weakens), flaring on
+  a hit, cracking with red light as it fails; the rift tears are broken standing stones round a breathing wound; the
+  Heart Ward's crystals orbit the Heart, the War Drums and the Rally Standard stand beside it; the Necromancer's Legion
+  are VELSCOUR's skeletal warriors climbing out of a lit grave. Each falls back to a drawing of its own until its art
+  is in.
 - **The battle view** is framed by what matters: in landscape the camera fits every post (with its hero), the Heart and
   the rift tears into the clear band between the top HUD and the tray (`fit()` in `battle/render.js`); only the board's
   bare edges may run under them. A vignette, warm rims on the monsters so they read on the darkest ground, life bars
@@ -83,7 +107,12 @@ played at https://agilancer.github.io/velscourdefense/. Until December 2026 it l
   eased across each stage from `data/curve.js`).
 - **Every monster in VELSCOUR marches:** `buildRosters()` hands out the 690 painted monsters once, in stage order, with
   a usage penalty, so all 690 appear across the 300 stages (each region still keeps its own taste: elements, undead,
-  demons, families). The Bestiary pack draws from the ones you have met.
+  demons, families), and Act VI's 590 in its 60. The families VELSCOUR grew later (840 more: the Sand's 510, the
+  Castle's 60, the Breach's 230, the Air Pirates' 40; `fam` in the art index) are added on top of the rosters of the
+  regions that fit them (`enrich()` in `data/waves.js`, its own random stream): two or three a role a stage, their
+  giants as captains, the rest wherever they fit with the fewest faces. Every list only grows, so the waves' sizes and
+  roles, and the fitted difficulty, are unchanged; every one of the 2,120 marches. The Bestiary pack draws from the
+  ones you have met.
 - **40 battlefields** (`data/maps.js`), drawn as ASCII: roads, rift tears, the Heart, posts, raised posts, high ground,
   water, props. Stages 1-30 open a new one each; later stages replay them flipped, mirrored and turned (`T`, `F`, `V`
   and their mixes, `stageMapRef`), in their own region's tiles, with posts topped up to the stage's need
@@ -108,7 +137,7 @@ played at https://agilancer.github.io/velscourdefense/. Until December 2026 it l
   Modes. **Rift Seals** (`meta/seals.js`, 40 at most, one back every 30 minutes) make a battle pay in full (gold,
   shards, essence, trophy drops); without one a battle pays a seventh of its gold (first clears always pay). Play is
   never blocked, only farming is: this is what turns a day of grinding into weeks.
-- **Trophies:** a card for each of the 690 monsters (`x:` cards). One drops now and then when you kill that monster
+- **Trophies:** a card for each of the 2,120 monsters (`x:` cards). One drops now and then when you kill that monster
   in a battle fought with a Seal (bosses, warlords and captains far more often), or comes in a Bestiary pack. Each adds
   damage against its family (skeletons, knights, demons...), up to +25% a family; the Trophies tab shows the totals.
 - **Bastion's Resolve:** each defeat in a row at a stage gives +4% attack there (up to +60%) until it is won, so a stage that is a wall for your particular heroes gives way in a few days.
@@ -116,8 +145,8 @@ played at https://agilancer.github.io/velscourdefense/. Until December 2026 it l
   the story's cast) plus a Rare, two Epics, a Legendary and a Mythic per class, each with its own trait (all traits
   are live in the sim: auraAtk lifts heroes around them, steadfast ones are never stunned). Four start with you; the
   rest of the Sixteen join as the story reaches them (`RECRUITS`).
-- **Cards** (`data/cards.js`, 3,106): 96 heroes; each class's 50 weapon and 50 off-hand designs; its 26 armors and 15
-  helmets; 64 relics (`data/relics2.js` adds 40); 690 monster trophies. Gear changes the hero's stats *and* looks.
+- **Cards** (`data/cards.js`, 5,921): 117 heroes; each class's 50 weapon and 50 off-hand designs (950 each); 1,012
+  armors and 708 helmets; 64 relics (`data/relics2.js` adds 40); 2,120 monster trophies. Gear changes the hero's stats *and* looks.
 - **Card faces** (`cards/cardart.js`): a collectible-card-game layout; trophies show the painted monster on a red ground.
 - **Packs in 3D** (`cards/pack3d.js`): the foil booster torn open, cards rising and flipping one by one, a foil shader;
   revealed cards are laid out in the grid that shows them biggest on the screen, and the pack, the card being revealed

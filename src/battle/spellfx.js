@@ -699,3 +699,6 @@ export function drawGround(ctx) { for (const e of effects.ground) e.draw(ctx); c
 export function drawTop(ctx) { for (const e of effects.top) e.draw(ctx); drawMotes(ctx); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
 export function clear() { effects.ground.length = 0; effects.top.length = 0; motes.length = 0; }
 export const count = () => effects.ground.length + effects.top.length + motes.length;
+// the kit's brushes and layers, for battle/shotart.js (projectiles) and battle/skillart.js (the skills' set pieces)
+export const K = { glow, hot, floorGlow, ring, streak, star, add, mote, glowSprite, hotSprite, ringSprite, puffSprite, tongueSprite, P, N, deep, ISO, R2PX, floorEllipse, Scorch, Cracks,
+  get low() { return host.low; }, get addK() { return addK; }, shake: (a) => host.shake(a), flash: (c, d) => host.flash(c, d), easeOut, easeOut3, lerp, clamp };

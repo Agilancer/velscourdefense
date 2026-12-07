@@ -8,6 +8,9 @@ import { ART } from '../core/assets.js';
 import { D } from '../state.js';
 import * as FX from './fx.js';
 import * as SF from './spellfx.js';
+import { drawProp3D, preloadProps3D, prop3DPoint } from '../art/props3d.js';
+import { loadSummons, drawSummon } from '../art/summons.js';
+import { standing } from './skillart.js';
 
 // a stunned hero, greyed once per picture (a canvas filter every frame is a slow path, and missing in some browsers)
 const grey = new WeakMap();
@@ -68,7 +71,9 @@ export class BattleView {
   }
   async setup(b, themeId) {
     this.b = b; this.themeId = themeId; this.theme = THEMES[themeId];
-    const tex = await loadTheme(themeId);
+    const [tex] = await Promise.all([loadTheme(themeId), Promise.race([preloadProps3D(), new Promise((r) => setTimeout(r, 2500))])]);
+    // the squad's summoned allies (the Necromancer's skeletons, the Witch's ravens...), fetched as the battle opens
+    loadSummons([...new Set(b.squad.flatMap((d) => SUMMONS[d.cls] || []))]).catch(() => {});
     this.dress = dressMap(b.map, themeId, tex);
     this.fit();
     FX.clearFx(); this.corpses.length = 0;
@@ -136,14 +141,6 @@ export class BattleView {
     FX.updateFx(dt);
     for (const u of this.b.units) if (u.leap) { u.leap.t += dt; if (u.leap.t >= u.leap.dur) u.leap = null; }
     for (let i = this.corpses.length - 1; i >= 0; i--) if ((this.corpses[i].t += dt) > 1.6) this.corpses.splice(i, 1);
-    // trails behind the shots
-    for (const s of this.b.shots) {
-      if (s.t < 0 || s.x === undefined) continue;
-      if (s.kind === 'fireball' && Math.random() < 0.9) FX.spawn({ x: s.x, y: s.y, z: s.z, vz: 0.3, life: 0.35, size: 4, size1: 1, color: '#ff8a30', add: true });
-      if (s.kind === 'starfall' && Math.random() < 0.5) FX.spawn({ x: s.x, y: s.y, z: s.z, vz: 0, life: 0.3, size: 3, size1: 0, color: '#c8a8ff', add: true });
-      if (s.kind === 'bonespear' && Math.random() < 0.5) FX.spawn({ x: s.x, y: s.y, z: s.z, life: 0.25, size: 3, size1: 0, color: '#a070ff', add: true });
-      if (s.kind === 'note' && Math.random() < 0.25) FX.spawn({ x: s.x, y: s.y, z: s.z, vz: 0.6, life: 0.5, size: 2, size1: 0, color: '#ff8ab0', add: true });
-    }
     for (const m of this.b.monsters) {
       if (m.barT > 0) m.barT -= dt;
       if (m.burnT > 0 && Math.random() < 0.4) FX.spawn({ x: m.x + rand(-0.2, 0.2), y: m.y + rand(-0.2, 0.2), z: m.z + rand(0.3, 1.2), vz: 1.6, life: 0.4, size: 3, size1: 0.5, color: '#ff7a2a', add: true });
@@ -181,6 +178,7 @@ export class BattleView {
     for (const m of b.monsters) list.push([m.x + m.y + (m.air ? 0.3 : 0), 3, m]);
     for (const s of b.summons) list.push([s.x + s.y, 4, s]);
     for (const u of b.units) list.push([u.x + u.y + 0.05, 5, u]);
+    for (const a of standing()) if (a.t >= 0) list.push([a.x + a.y + 0.02, 8, a]);   // a skill's cannon, its phantom knights
     for (const sp of b.map.spawns) list.push([sp[0] + sp[1] + 1, 6, sp]);
     list.push([b.map.heart[0] + b.map.heart[1] + 1, 7, b.map.heart]);
     list.sort((a, c) => a[0] - c[0]);
@@ -192,6 +190,7 @@ export class BattleView {
       else if (k === 4) this.drawSummon(ctx, o, t);
       else if (k === 5) this.drawUnit(ctx, o, t);
       else if (k === 6) this.drawRift(ctx, o, t);
+      else if (k === 8) o.draw(ctx);
       else this.drawHeart(ctx, o, t);
     }
     FX.drawOverlays(ctx, b, t);
@@ -291,11 +290,24 @@ export class BattleView {
     ctx.fillStyle = m.boss ? '#ff3020' : m.lt ? '#ff8a20' : m.elite ? '#ff5060' : '#e04030'; ctx.fillRect(x - w / 2, y, w * f, m.boss ? 4 : 2);
   }
   drawSummon(ctx, s, t) {
-    const art = this.b.waves[0]?.groups[0]?.art, img = art && monsterImage(art, 'ghost');
-    const x = isoX(s.x, s.y), y = isoY(s.x, s.y, s.z), h = 40;
-    ctx.globalAlpha = Math.min(1, s.t * 2);
-    if (img) { const w = h * img.width / img.height; ctx.save(); ctx.translate(x, y); ctx.scale(-1, 1); ctx.drawImage(img, -w * img.fx, -h, w, h); ctx.restore(); }
-    ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x - 12, y - h - 6, 24, 3); ctx.fillStyle = '#80ff9a'; ctx.fillRect(x - 12, y - h - 6, 24 * clamp(s.hp / s.maxHp, 0, 1), 3);
+    // the Necromancer's Legion: VELSCOUR's skeletal warriors clawing up out of a green-lit grave, then standing guard
+    s._t0 ??= t; s._kind ??= LEGION[(s.u.id * 7 + this.b.summons.indexOf(s)) % 4];
+    const age = t - s._t0, x = isoX(s.x, s.y), y = isoY(s.x, s.y, s.z), h = 54, rise = clamp(age / 0.55, 0, 1), fade = Math.min(1, s.t * 2);
+    ctx.globalCompositeOperation = 'lighter';
+    SF.K.floorGlow(ctx, x, y, 22 + 10 * (1 - rise), '#60e080', (0.25 + 0.5 * (1 - rise)) * fade);
+    ctx.globalCompositeOperation = 'source-over';
+    const flip = s.foe ? isoX(s.foe.x, s.foe.y) > x : s.face > 0;   // the sheets face left
+    if (rise < 1) { ctx.save(); ctx.beginPath(); ctx.rect(x - 60, y - 120, 120, 120 + 3); ctx.clip(); }
+    const ok = drawSummon(ctx, s._kind, x, y + h * (1 - K3(rise)) * 0.9, h, rise < 1 ? { state: 'summoned', u: rise, flip, alpha: fade } : { state: s.foe && (t * 2.2 + s.u.id) % 1 < 0.25 ? 'cheer' : 'idle', flip, alpha: fade });
+    if (rise < 1) ctx.restore();
+    if (!ok) {
+      const art = this.b.waves[0]?.groups[0]?.art, img = art && monsterImage(art, 'ghost'), hh = 40;
+      ctx.globalAlpha = fade;
+      if (img) { const w = hh * img.width / img.height; ctx.save(); ctx.translate(x, y); ctx.scale(-1, 1); ctx.drawImage(img, -w * img.fx, -hh, w, hh); ctx.restore(); }
+    }
+    if (rise < 1 && Math.random() < 0.5) SF.puffs(s.x, s.y, s.z, 1, '#4a4038', 6, { alpha: 0.4, spread: 0.6 });
+    ctx.globalAlpha = fade;
+    ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x - 12, y - h - 8, 24, 3); ctx.fillStyle = '#80ff9a'; ctx.fillRect(x - 12, y - h - 8, 24 * clamp(s.hp / s.maxHp, 0, 1), 3);
     ctx.globalAlpha = 1;
   }
   drawUnit(ctx, u, t) {
@@ -333,8 +345,23 @@ export class BattleView {
   }
   stars(ctx, x, y, t) { for (let i = 0; i < 3; i++) { const a = t * 5 + i * 2.1; ctx.fillStyle = '#ffe680'; ctx.beginPath(); ctx.arc(x + Math.cos(a) * 9, y + Math.sin(a) * 3, 2, 0, TAU); ctx.fill(); } }
   drawRift(ctx, sp, t) {
-    const z = this.b.map.H(sp[0], sp[1]), x = isoX(sp[0] + 0.5, sp[1] + 0.5), y = isoY(sp[0] + 0.5, sp[1] + 0.5, z) - 30;
-    ctx.save(); ctx.translate(x, y);
+    const z = this.b.map.H(sp[0], sp[1]), x = isoX(sp[0] + 0.5, sp[1] + 0.5), y = isoY(sp[0] + 0.5, sp[1] + 0.5, z);
+    const k = sp[0] * 1.7 + sp[1], pulse = 0.5 + 0.5 * Math.sin(t * 2.3 + k);
+    // VELSCOUR's rift tear: broken standing stones round a wound in the air, lit from inside, breathing
+    ctx.globalCompositeOperation = 'lighter';
+    SF.K.floorGlow(ctx, x, y, 44, '#2a4cff', 0.35 + 0.2 * pulse);
+    ctx.globalCompositeOperation = 'source-over';
+    if (drawProp3D(ctx, 'rift_tear', x, y + 4, { t, lit: 1.15 + 0.45 * pulse, color: '#5a8aff', scale: 1.05 })) {
+      const [gx, gy] = prop3DPoint('rift_tear', 'gem', 1.05) || [0, -37];
+      ctx.globalCompositeOperation = 'lighter';
+      SF.K.glow(ctx, x + gx, y + 4 + gy, 30 + 6 * pulse, '#3a5cff', 0.45);
+      SF.K.hot(ctx, x + gx, y + 4 + gy, 6 + 3 * pulse, '#c8d8ff', 0.5);
+      ctx.strokeStyle = '#9ab8ff'; ctx.lineWidth = 1;   // the tear's lips turning
+      for (let i = 0; i < 2; i++) { ctx.globalAlpha = 0.35; ctx.beginPath(); ctx.ellipse(x + gx, y + 4 + gy, 11 - i * 3, 22 - i * 5, 0, t * (2 + i) + k, t * (2 + i) + k + 2.2); ctx.stroke(); }
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+      return;
+    }
+    ctx.save(); ctx.translate(x, y - 30);
     ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(FX.glow('#2a4cff'), -40, -50, 80, 100); ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = '#04040c'; ctx.beginPath(); ctx.ellipse(0, 0, 13, 29, 0, 0, TAU); ctx.fill();
     ctx.globalCompositeOperation = 'lighter';
@@ -343,19 +370,55 @@ export class BattleView {
   }
   drawHeart(ctx, hp, t) {
     const b = this.b, z = b.map.H(hp[0], hp[1]), x = isoX(hp[0] + 0.5, hp[1] + 0.5), y = isoY(hp[0] + 0.5, hp[1] + 0.5, z);
-    const f = b.heart / b.heartMax, col = f > 0.5 ? '#6ab8ff' : f > 0.25 ? '#ffb040' : '#ff3030', bob = Math.sin(t * 2) * 3;
-    // a stone plinth
+    const f = clamp(b.heart / b.heartMax, 0, 1), col = f > 0.5 ? '#6ab8ff' : f > 0.25 ? '#ffb040' : '#ff3030';
+    // a heartbeat: two thumps, quicker as the Heart weakens; a hit flares it white
+    const per = 0.6 + 0.7 * f, ph = (t % per) / per, beat = Math.exp(-((ph * 14) ** 2)) + 0.55 * Math.exp(-(((ph - 0.2) * 14) ** 2));
+    const hit = Math.max(0, this.heartFlash / 0.6), S = 1.08;
+    // the Bastion's works stand round it: Heart Ward crystals circling it, the war drum and the rally standard at its sides
+    const W = b.works, back = [], front = [];
+    for (let i = 0; i < W.ward; i++) { const a = t * 0.9 + i * TAU / Math.max(1, W.ward); (Math.sin(a) < 0 ? back : front).push(a); }
+    const ward = (a) => drawProp3D(ctx, 'ward_crystal', x + Math.cos(a) * 30, y + Math.sin(a) * 15 - 16, { t: t + a, lit: 1.2 + 0.4 * beat, color: '#8ad8ff', scale: 0.42, bob: Math.sin(t * 2 + a) * 3 });
+    if ((W.drums || W.rally) && !this.worksArt) this.worksArt = loadSummons(['drum', 'kingbanner']).catch(() => {});
+    if (W.drums) drawSummon(ctx, 'drum', x - 34, y + 2, 30, { state: (t * 2.5) % 1 < 0.2 ? 'active' : 'idle' });
+    if (W.rally) { drawSummon(ctx, 'kingbanner', x + 32, y + 2, 44 + 4 * W.rally, { state: 'idle' }); }
+    back.forEach(ward);
+    ctx.globalCompositeOperation = 'lighter';
+    SF.K.floorGlow(ctx, x, y, 46 + 8 * beat, col, 0.3 + 0.25 * beat + 0.4 * hit);
+    ctx.globalCompositeOperation = 'source-over';
+    if (drawProp3D(ctx, 'pylon', x, y + 3, { t, lit: 1.1 + 0.5 * beat + hit, color: col, scale: S, flash: hit * 0.8, spinScale: 1 + 0.06 * beat })) {
+      const [gx, gy] = prop3DPoint('pylon', 'gem', S) || [0, -50], cx = x + gx, cy = y + 3 + gy;
+      ctx.globalCompositeOperation = 'lighter';
+      SF.K.glow(ctx, cx, cy, 34 + 10 * beat + 20 * hit, col, 0.4 + 0.25 * beat);
+      SF.K.star(ctx, cx, cy - 4, 14 + 8 * beat, '#ffffff', 0.25 + 0.4 * beat + hit, t * 0.4);
+      // motes of light drifting up into the crystal
+      if (Math.random() < 0.35) { const a = rand(TAU); SF.K.mote({ k: 'ember', x: hp[0] + 0.5 + Math.cos(a) * 0.55, y: hp[1] + 0.5 + Math.sin(a) * 0.55, z, vz: rand(1.2, 2.2), vx: -Math.cos(a) * 0.4, vy: -Math.sin(a) * 0.4, life: rand(0.8, 1.3), size: rand(1, 1.8), col: Math.random() < 0.5 ? '#ffffff' : col }); }
+      ctx.globalCompositeOperation = 'source-over';
+      this.heartCracks(ctx, cx, cy, f, t);
+      front.forEach(ward);
+      return;
+    }
+    front.forEach(ward);
+    const bob = Math.sin(t * 2) * 3;
     ctx.fillStyle = '#3a3a44'; ctx.beginPath(); ctx.moveTo(x - 18, y - 4); ctx.lineTo(x, y + 5); ctx.lineTo(x + 18, y - 4); ctx.lineTo(x + 18, y - 14); ctx.lineTo(x, y - 5); ctx.lineTo(x - 18, y - 14); ctx.fill();
     ctx.fillStyle = '#5a5a66'; ctx.beginPath(); ctx.moveTo(x - 18, y - 14); ctx.lineTo(x, y - 23); ctx.lineTo(x + 18, y - 14); ctx.lineTo(x, y - 5); ctx.fill();
     ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.7 + Math.sin(t * 3) * 0.2; ctx.drawImage(FX.glow(col), x - 40, y - 96 + bob, 80, 90); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     const cy = y - 52 + bob;
     const g = ctx.createLinearGradient(x - 12, cy - 26, x + 12, cy + 26); g.addColorStop(0, '#ffffff'); g.addColorStop(0.4, col); g.addColorStop(1, '#101830');
     ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x, cy - 28); ctx.lineTo(x + 13, cy); ctx.lineTo(x, cy + 24); ctx.lineTo(x - 13, cy); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, cy - 28); ctx.lineTo(x, cy + 24); ctx.moveTo(x - 13, cy); ctx.lineTo(x + 13, cy); ctx.stroke();
-    // cracks as it takes damage
-    ctx.strokeStyle = 'rgba(20,0,0,0.85)'; ctx.lineWidth = 1.2;
-    const cracks = Math.floor((1 - f) * 7);
-    for (let i = 0; i < cracks; i++) { const a = i * 2.4; ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * 3, cy + Math.sin(a) * 5); ctx.lineTo(x + Math.cos(a) * 9, cy + Math.sin(a) * 15); ctx.lineTo(x + Math.cos(a + 0.4) * 11, cy + Math.sin(a + 0.4) * 19); ctx.stroke(); }
+    this.heartCracks(ctx, x, cy, f, t);
+  }
+  /** cracks across the Heart's crystal as it is hurt, glowing red at their roots, sparks spitting from them when it is low */
+  heartCracks(ctx, x, cy, f, t) {
+    const n = Math.floor((1 - f) * 7);
+    if (!n) return;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < n; i++) {
+      const a = i * 2.4 + 0.3, p = [[x + Math.cos(a) * 1.5, cy + Math.sin(a) * 3], [x + Math.cos(a) * 5, cy + Math.sin(a) * 9], [x + Math.cos(a + 0.5) * 7, cy + Math.sin(a + 0.5) * 13]];
+      ctx.strokeStyle = 'rgba(10,0,4,0.9)'; ctx.lineWidth = 1.3; ctx.beginPath(); p.forEach(([px, py], j) => (j ? ctx.lineTo(px, py) : ctx.moveTo(px, py))); ctx.stroke();
+      ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = f > 0.25 ? '#ff9a50' : '#ff3030'; ctx.lineWidth = 0.6; ctx.globalAlpha = 0.5 + 0.4 * Math.sin(t * 6 + i);
+      ctx.beginPath(); ctx.moveTo(p[0][0], p[0][1]); ctx.lineTo(p[1][0], p[1][1]); ctx.stroke(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    }
+    if (f < 0.3 && Math.random() < 0.08) { const hp = this.b.map.heart; SF.sparks(hp[0] + 0.5, hp[1] + 0.5, this.b.map.H(hp[0], hp[1]) + 3.2, 3, '#ff5030', 0.6, 0.5); }
   }
   drawRange(ctx, p, d, col) {
     const x = isoX(p.x + 0.5, p.y + 0.5), y = isoY(p.x + 0.5, p.y + 0.5, p.h), r = d.range + (this.sel && this.sel.def === d ? 0.1 * (this.sel.lvl - 1) : 0);
@@ -363,4 +426,8 @@ export class BattleView {
     ctx.beginPath(); ctx.ellipse(x, y, r * HW * 1.414, r * HH * 1.414, 0, 0, TAU); ctx.fill(); ctx.stroke();
   }
 }
+const K3 = (k) => 1 - (1 - k) ** 3;
+const LEGION = ['skeleton', 'reaver', 'spearman', 'berserker'];
+// the summoned allies each class calls onto the field (VELSCOUR's sprites: assets/sprites/pets/)
+const SUMMONS = { necromancer: LEGION, totem_master: ['totem_thunder'], carrion_witch: ['raven'], dragon_knight: ['elderwyrm'], gunner: ['turret'], lancer: ['kn_lance', 'kn_squire', 'kn_flame', 'kn_frost'] };
 export { TW };
