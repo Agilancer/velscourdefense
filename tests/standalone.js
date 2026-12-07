@@ -1,8 +1,8 @@
 // The game on its own: nothing it loads may come from outside this repo, and every file it can ask for must be here.
 // 1. The page, styles and modules never point above the repo root (no '../assets', '../vendor', '../index.html').
 // 2. In the browser the game's own loaders fetch everything they can ever ask for: all 16 classes' armor frames and
-//    the helmets, every held set, every monster sheet (all 690 trophies), every region theme's floors and props, every
-//    sample, song and ambience bed, every harpsichord key; then all 96 heroes are drawn and all 3,106 card faces.
+//    the helmets, every held set, every monster sheet (all 2,120 trophies), every region theme's floors and props, every
+//    sample, song and ambience bed, every harpsichord key; then all 117 heroes are drawn and all 5,921 card faces.
 //    Any 404, failed load, page error or request to another host (Google Fonts aside) fails it.
 // Serve the repo root first (python -m http.server 8317), then:
 //   NODE_PATH=<global node_modules> node tests/standalone.js

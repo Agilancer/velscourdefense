@@ -11,10 +11,11 @@ played at https://agilancer.github.io/velscourdefense/. Until December 2026 it l
   (`tools/`). No build step and no dependencies; three.js (for the 3D packs) is vendored in `vendor/three/`.
 - The **art and sound** are VELSCOUR's, copied into `assets/` by `node tools/import_velscour.mjs <velscour checkout>`:
   only the files the code can load (each class's armor frame and the helmets, each class's held weapon and off-hand
-  sets, the monster sheets, the relic gems, the floor/prop packs of the region themes, the samples, songs and
+  sets, the monster sheets, the relic gems, the floor/prop packs of the region themes, three of its Blender props
+  (`art/props3d.js` PROPS), the summon sheets the skills call up (`art/summons.js` SHEETS), the samples, songs and
   ambience beds the code names, the harpsichord keys). Never hand-edit them; re-import instead.
 - The few things it needs from VELSCOUR's `src/data/` (class names and colours, the 69 palette finishes, each class's
-  held-gear sets and design names, the 690 painted monsters, 400 of the Bard's 2,000 two-bar melodies) are
+  held-gear sets and design names, the 2,120 painted monsters, 400 of the Bard's 2,000 two-bar melodies) are
   snapshotted into `data/art_index.json` by `node tools/art_index.mjs <velscour checkout>`. The snapshot in the repo is
   from the 16-class VELSCOUR; re-running it against a newer VELSCOUR brings in its new classes (Monk, Rogue, Ninja in
   December 2026), which have no Defense heroes yet, so run the browser tests after any refresh.
@@ -41,7 +42,80 @@ played at https://agilancer.github.io/velscourdefense/. Until December 2026 it l
   forked tapering lightning re-jagged on 2-1-3 frame holds, fire blasts, implosions, ground slams with cracks and
   chunks, light pillars, cross flares, shock fronts, weapon smears, cuts, thrusts, flame cones, frost bursts and shadow
   dashes, on a ground layer (under the bodies) and a top layer, with an additive budget (lower on touch screens).
+  A blast puts what it lays on the floor (its dark, its light, its rings) in the ground layer and only its body and core
+  on top, so a crowd stands over the light instead of under it. An exposure budget keeps a barrage from burning to
+  white: a big pop within 1.5 tiles and 0.3 s of another draws its hot core and star at 0.35; hot cores are tinted
+  (#ffe0a0 fire, #d8ccff arcane), pure white only for a blink (0.08 s at most); the pops' wide glows are drawn in
+  screen, which lifts toward white and never past it.
   Every class's attacks and skills draw through it; big skills and boss kills get a beat of hit-stop.
+- **Projectiles** (`battle/shotart.js`): sprites painted once at 4x (an arrow with crimson fletching and a steel
+  broadhead, a bone lance with rune cuts, a dagger, a shuriken, a moon-blade, an iron bomb with a lit fuse, a cannonball,
+  a cratered meteor with lava seams, the Bard's notes), each on tapering ribbon trails of its last positions in layers
+  (an air streak, a fire tail over a smoke wake, a violet spectral wisp, a comet's tail) that linger a moment after it
+  lands. Arrows and thrown blades fly a shallow arc and point along it; the boomerang loops out on one side and home on
+  the other; the volley (a sheaf of three arrows a shot), meteors, cannonballs and the Supernova fall onto a
+  rune-marked spot (the cannonballs lobbed from the muzzle of the Gunner's cannon); the Witch's crows are VELSCOUR's
+  ravens, flapping, with a venom-green rim so black wings read on dark ground. A weapon of an element other than the kit's own colours the shot (an enchanted bow
+  looses burning, frozen or venomous arrows). Launch flares at the hand, muzzle flashes, and an impact per kind: bone
+  shatter, feathers, arrows left standing where the volley fell, a meteor's crater burning for two seconds. A meteor's
+  shadow tightens and darkens under it as it falls; its blast is built on values, not a pastel ball: a soot layer set
+  low and right under deep orange-red lumps, the fire laid over them in light (smaller, so the dark edge stays), a
+  white core for 0.12 s, a column climbing under a flat dark cap, and burning rocks thrown out on arcs with short fire
+  trails. The Supernova falls blue-violet (#7a6aff: violet in light over lava turns pink) on a 1 px rune ring, its
+  motes rising from inside the area, its pop's light held to ~1.2 tiles and its hot centre to 0.15 s, a violet-black
+  scorch at 0.6 of the area gone in 0.6 s. Motes shed
+  in flight follow the battle's clock (none while paused).
+- **Skills' set pieces** (`battle/skillart.js`): a rune circle (glyph rings round a hexagram, painted once per colour;
+  the big ones a finer ring of glyphs) burns in under every cast and where it lands, then holds faint, five at most on
+  the field; VELSCOUR's summons appear as spirits for the big ones (a rim of the skill's light, the body a little
+  see-through, coming apart from the feet up in embers; the ones that stand on the ground are drawn among the bodies
+  in depth order): Cinder the elder wyrm rises behind the Dragon Knight (drawn before him, its jaws over his shoulder,
+  its eye glinting as it rears and draws breath) and breathes a stream of fire across the Wyrmfire's cone: two dozen
+  flame puffs (14 px at the least) travelling jaws to ground on a bent path, growing and cooling white-yellow to deep
+  red, each near one with a hot heart, smoke curling off the far end and a flat fan of fire where it lands (the jaws'
+  glow and the stream's first quarter are drawn with the wyrm, so behind the knight); then the whole wyrm fades (a
+  spirit with `fadeAll` goes at once, not from the feet up). A cannon stands beside the Gunner on the foe's side and a
+  step nearer the camera, clear of his figure, its barrel along the aim (`gunSpot` in shotart.js), kicking back with a
+  short muzzle flash for each Cannonade ball lobbed from its muzzle; four phantom knights (0.65 opaque, stretched 1.12x
+  along the charge, bobbing a stride, kicking dust) charge out of the Phalanx in a leaning wedge with afterimages and
+  dark-gold rims, their light (glaze 0.08, aura 0.15) halved while more than 4 foes are within 1.5 tiles, each hit a
+  gold thrust streak and ring; ravens (black, a venom-green rim) burst out of the Murder. A slim warm shaft
+  behind the Paladin gives way to a sun with god rays over Dawnbreak; the Bard's chord fans eight notes up and away from
+  his lute; ice spikes erupt and shatter under Obliterate; Shadowstar's crescent cuts and short curved dashes; the
+  Supernova's blue-violet star and shock rings (the shock's far side and flanks fade first, so its ellipse never floats
+  over raised or sunken ground). The skills that stay on the field are drawn whole: the storm totem rising
+  under its thundercloud (one flat-bottomed mass, dark violet up to ~60% of its height so it reads as a storm when
+  zoomed out, a lump lit from inside by each bolt), the jelly dome, the whirlwind (a
+  skirt of dust, bands of wind and steel), the dark moon over the Moonblade (in the sky, behind whoever stands in front
+  of it: a thin white limb, a teal inner glow) with his great blade circling on a teal wake, the raven murder, the Monk's golden palm prints. Smoke stays dark
+  and of its skill's colour, rim-lit, 0.3 at most and gone in under a second. VELSCOUR's sheets face right.
+- **Hits and flashes**: a hit lays a silhouette over the foe's paint in light for 0.07 s, tinted by the hit's element
+  (warm for steel and fire, ice-blue, pale green, lilac...), at most every 0.3 s per foe (zone ticks would keep it
+  white), 0.45 after a quiet spell, 0.3 in a run of hits, 0.15 under the Monk's flurry, less on pale art; one blow
+  hitting N foes flashes each 1/sqrt(N) of that, and a foe inside a big pop's first 0.15 s does not flash (the pop is
+  its flash). A big blast lights the field round it, at most once every 1.2 s, never the whole screen. A leak closes a
+  crimson ring on the floor on the foe that got through (a crisp inner edge, a soft outer one, its centre clear, 0.4 at
+  most) and chips the Heart.
+- **Gear on the heroes** (`art/heldfx.js`, after VELSCOUR's held-item effects): Epic-or-better and refined weapons glow
+  round their own painted outline in their element's colour (outside the piece only, so its paint keeps its value;
+  Legendary and up pulse every 1.5 s), brighter and busier with each refine (+2 a band of light
+  sweeps them, +5 an edge of light runs along the blade); Rare twinkles, Epic sheds rising motes, Legendary its
+  element's effect (embers, frost glints, acid drips, shadow wisps, holy rays, arcane orbs, lightning, blood drops),
+  Mythic motes circling the head and crackle along it. The relic's stone is set in the weapon's sockets (one to three
+  by refine, never two close together, on a long blade only at the guard and pommel, on the Barbarian's axes one each,
+  in the eye: a small cut stone in a near-black bezel 1.5 screen px wide, so it sits in the metal, with a 1 px
+  specular, its halo brightening as the glint passes) and its jewel (VELSCOUR's gem
+  art, a square cut turned on its point) circles the hero at chest height on a ribbon of light, half as bright and
+  smaller behind him; Epic adds a faint ring of its path, Mythic a glint ring, +3 a second jewel, +5 rays. Off-hands get
+  fewer motes; touch screens half; zoomed out on a phone it draws up to 1.4x bigger, the glow baked wider and brighter
+  and no mote under ~2 screen px. Battle, the title screen, the MVP portrait and the cards (one baked
+  instant) all show it; `view.gearFx = false` turns it off in battle.
+- **The field's props** (`art/props3d.js`, VELSCOUR's Blender props; `art/summons.js`, its summon sheets): the Bastion
+  Heart is the pylon's floating crystal, tinted by its health, beating (two thumps, quicker as it weakens) over a slow
+  breath, backlit, flaring on a hit, cracking with red light as it fails; the rift tears are broken standing stones round a breathing wound; the
+  Heart Ward's crystals orbit the Heart on a tight 20x10 px ring 40 px up, each on a short trail of light, the War Drums and the Rally Standard stand beside it; the Necromancer's Legion
+  are VELSCOUR's skeletal warriors climbing out of a lit grave. Each falls back to a drawing of its own until its art
+  is in.
 - **The battle view** is framed by what matters: in landscape the camera fits every post (with its hero), the Heart and
   the rift tears into the clear band between the top HUD and the tray (`fit()` in `battle/render.js`); only the board's
   bare edges may run under them. A vignette, warm rims on the monsters so they read on the darkest ground, life bars
@@ -83,7 +157,12 @@ played at https://agilancer.github.io/velscourdefense/. Until December 2026 it l
   eased across each stage from `data/curve.js`).
 - **Every monster in VELSCOUR marches:** `buildRosters()` hands out the 690 painted monsters once, in stage order, with
   a usage penalty, so all 690 appear across the 300 stages (each region still keeps its own taste: elements, undead,
-  demons, families). The Bestiary pack draws from the ones you have met.
+  demons, families), and Act VI's 590 in its 60. The families VELSCOUR grew later (840 more: the Sand's 510, the
+  Castle's 60, the Breach's 230, the Air Pirates' 40; `fam` in the art index) are added on top of the rosters of the
+  regions that fit them (`enrich()` in `data/waves.js`, its own random stream): two or three a role a stage, their
+  giants as captains, the rest wherever they fit with the fewest faces. Every list only grows, so the waves' sizes and
+  roles, and the fitted difficulty, are unchanged; every one of the 2,120 marches. The Bestiary pack draws from the
+  ones you have met.
 - **40 battlefields** (`data/maps.js`), drawn as ASCII: roads, rift tears, the Heart, posts, raised posts, high ground,
   water, props. Stages 1-30 open a new one each; later stages replay them flipped, mirrored and turned (`T`, `F`, `V`
   and their mixes, `stageMapRef`), in their own region's tiles, with posts topped up to the stage's need
@@ -108,7 +187,7 @@ played at https://agilancer.github.io/velscourdefense/. Until December 2026 it l
   Modes. **Rift Seals** (`meta/seals.js`, 40 at most, one back every 30 minutes) make a battle pay in full (gold,
   shards, essence, trophy drops); without one a battle pays a seventh of its gold (first clears always pay). Play is
   never blocked, only farming is: this is what turns a day of grinding into weeks.
-- **Trophies:** a card for each of the 690 monsters (`x:` cards). One drops now and then when you kill that monster
+- **Trophies:** a card for each of the 2,120 monsters (`x:` cards). One drops now and then when you kill that monster
   in a battle fought with a Seal (bosses, warlords and captains far more often), or comes in a Bestiary pack. Each adds
   damage against its family (skeletons, knights, demons...), up to +25% a family; the Trophies tab shows the totals.
 - **Bastion's Resolve:** each defeat in a row at a stage gives +4% attack there (up to +60%) until it is won, so a stage that is a wall for your particular heroes gives way in a few days.
@@ -116,12 +195,25 @@ played at https://agilancer.github.io/velscourdefense/. Until December 2026 it l
   the story's cast) plus a Rare, two Epics, a Legendary and a Mythic per class, each with its own trait (all traits
   are live in the sim: auraAtk lifts heroes around them, steadfast ones are never stunned). Four start with you; the
   rest of the Sixteen join as the story reaches them (`RECRUITS`).
-- **Cards** (`data/cards.js`, 3,106): 96 heroes; each class's 50 weapon and 50 off-hand designs; its 26 armors and 15
-  helmets; 64 relics (`data/relics2.js` adds 40); 690 monster trophies. Gear changes the hero's stats *and* looks.
+- **Cards** (`data/cards.js`, 5,921): 117 heroes; each class's 50 weapon and 50 off-hand designs (950 each); 1,012
+  armors and 708 helmets; 64 relics (`data/relics2.js` adds 40); 2,120 monster trophies. Gear changes the hero's stats *and* looks.
 - **Card faces** (`cards/cardart.js`): a collectible-card-game layout; trophies show the painted monster on a red ground.
+  The rarity is named on a plate over the art's lower right corner (`rarityPlate`): the set gem and the word in Cinzel
+  Decorative, a metal gradient in the rarity's colour on dark enamel; Epic and up glow, Legendary and up catch a glint,
+  Mythic runs red into gold.
 - **Packs in 3D** (`cards/pack3d.js`): the foil booster torn open, cards rising and flipping one by one, a foil shader;
   revealed cards are laid out in the grid that shows them biggest on the screen, and the pack, the card being revealed
-  and the inspector all scale to fit a short screen.
+  and the inspector all scale to fit a short screen. **Big pulls** (Epic, Legendary, Mythic; `CEL` in `pack3d.js`):
+  face down, the card gathers light for 0.9-1.6 s (the rift dims, a rune circle wakes behind it, motes stream in, it
+  trembles, its rim and the circle climb the rarities: violet, then gold, then red), then bursts face up with a lens
+  flare (behind the card: its light comes round the edges, the face never blows out), shockwaves, crystal shards,
+  sparks, god rays, a pillar of light (Legendary+) and embers. Once it has turned past edge-on its rarity is slammed in
+  above it in Cinzel Decorative (`.p3-rar` in `css/packs.css`), its name follows under that 0.2 s later, and a
+  prismatic sweep crosses its face. The rest of the pack steps back and darkens out while it shows and returns once
+  the call-out has nearly faded; in its last 0.3 s the tease leaks light through the card's back. A Mythic is two-tone
+  (crimson behind, gold carrying the light); afterwards the rift returns to the pack's colour. A tap in the tease skips
+  to the burst, one after it ends the call-out; Reveal all gives each a ring and shards in its own colours where it
+  lands. On a short screen the sealed pack and the grid fit between the hint and the buttons.
 - **The Summoning Altar** (`meta/gacha.js`): Rift Summons (heroes), Armory, Nocturne Forge, Reliquary, Bastion
   Booster, **Bestiary Booster** (4 trophies from monsters you have met) and a free Daily Rift Pack. Odds on every pack.
 - **Rewards** (`meta/rewards.js`): a 7-day login calendar (gold, shards, essence, Seals, packs, tickets), an hourly
@@ -244,6 +336,7 @@ node tests/diag_stage.mjs 289      # a maxed squad against a weak horde: a stage
 node tests/defense.js [mobile]     # browser: menus, stages of all five acts, three modes, wheel zoom, 3D packs, inspector
 node tests/packtear.js [mobile]    # browser: a pack torn by hand (let go, regrab, rip), tap only, Reveal all; fps while tearing
 node tests/spellfx.js [stage] [mobile]   # browser: one hero of every class, each skill forced and photographed, fps with all firing
+node tests/gearfx.js [quick]       # browser: enchanted weapons, socket gems and relic orbits on heroes, cards and in battle; their fps cost
 node tests/iphone.js [se|iphone|promax|android|safari|upright]   # browser: every view fits phones held sideways; upright is covered and pauses
 node tests/maps.mjs                # every stage's map: routes from each rift to the Heart, spare posts by the road (no browser)
 node tests/perf.js [stages] [landscape|promax] [throttle]   # browser: frame cost of a battle on a slowed phone + CPU profile

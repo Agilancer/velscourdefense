@@ -28,6 +28,7 @@ node tests/defense.js [mobile]       # menus, stages of all five acts on auto, m
 node tests/iphone.js [se|iphone|promax|android|safari|upright]   # every view fits phones held sideways; upright is covered
 node tests/packtear.js [mobile]      # a pack torn by hand, by a tap, and Reveal all; fps while tearing
 node tests/spellfx.js [stage] [mobile]   # every class's skill forced and photographed; fps with all of them firing
+node tests/gearfx.js [quick]         # weapon enchants, socket gems, relic orbits on heroes, cards and in battle
 node tests/perf.js [stages] [landscape|promax] # battle frame cost on a slowed phone-sized screen + CPU profile
 node tests/maps.mjs                  # the 300 stage maps: routes, spare posts by the road (no browser)
 node tests/modes_smoke.mjs [days]    # endless and challenge modes after N days (no browser)
@@ -46,6 +47,13 @@ Screenshots go to `tests/out/` (git-ignored). Look at them: layout bugs don't th
   and the sound names in `src/`); `node tools/art_index.mjs <velscour checkout>` refreshes the snapshot of VELSCOUR's
   data. A newer VELSCOUR has classes Defense has no heroes for (Monk, Rogue, Ninja), so run `defense.js` and
   `iphone.js` after any refresh.
+- Battle art: `battle/spellfx.js` is the effects kit (its brushes exported as `K`), `battle/shotart.js` draws the
+  projectiles, `battle/skillart.js` the skills' set pieces and lasting zones; `art/props3d.js` (VELSCOUR's Blender
+  props: the Heart's pylon, rift tears, ward crystals) and `art/summons.js` (its summon sheets: skeletons, ravens, the
+  wyrm, the cannon, knights, the totem, drum and banner; they face right) each draw nothing until loaded, so every
+  caller keeps a fallback; `art/heldfx.js` draws the heroes' gear (weapon enchants, socket gems, the relic's orbit).
+  The sim never sees any of it: art changes don't move the difficulty fit. Nothing may spawn while the battle is
+  paused (gate on the battle's clock), and nothing may tint the whole screen.
 - The icon is Defense's own, not VELSCOUR's: the Bastion Heart on a battlemented shield over crossed swords, painted
   by `python tools/make_icon.py` into `assets/icon/` (favicons, 192/512, Apple touch, maskable; `manifest.webmanifest`).
 - The save is `localStorage['velscour_defense_v1']` (keep the key: players' saves from when Defense lived at

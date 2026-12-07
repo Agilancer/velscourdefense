@@ -42,10 +42,16 @@ const SHEETS = /^(set1|set2|set3|depths_edge)\//;
 // Act VI's own horde (x6: never marches before stage 301): City State Phobos' wards, castle, knights and creatures,
 // the Dungeon Horrors and the Hulking Castle Knights (VELSCOUR's docs/PHOBOS.md); not its townsfolk or Velscour's forms
 const X6 = /^(phobos\/(ward|wardboss|castle|cboss|creatures|knights)_\d|dungeon_horrors\/|hulking_knights\/)/;
-const monsters = BESTIARY.filter((a) => enemies[a.sheet] && (SHEETS.test(a.sheet) || X6.test(a.sheet)) && !a.airPirate)
+// the families VELSCOUR grew after Defense first took its horde (December 2026): the Sea of Sand bestiary (510), the
+// Castle Creatures (60), the Eternal Breach (230) and the Air Pirates (40). They march in the regions that fit them, on
+// top of the stages' first rosters (data/waves.js enrich), so the fitted difficulty keeps its monsters
+const FAMS = [[/^sand2?\//, 'sand'], [/^castle\//, 'castle'], [/^breach\//, 'breach'], [/^air\//, 'air']];
+const famOf = (sheet) => FAMS.find(([re]) => re.test(sheet))?.[1];
+const monsters = BESTIARY.filter((a) => enemies[a.sheet] && (SHEETS.test(a.sheet) || X6.test(a.sheet) || famOf(a.sheet)) && (!a.airPirate || famOf(a.sheet) === 'air'))
   .map((a) => {
     const o = { id: a.id, sheet: a.sheet, i: a.i, arch: a.arch, name: a.name, h: a.h };
     if (X6.test(a.sheet)) o.x6 = 1;
+    else if (famOf(a.sheet)) o.fam = famOf(a.sheet);
     for (const k of ['el', 'boss', 'lone', 'fly', 'undead', 'demon', 'gore']) if (a[k] !== undefined && a[k] !== false) o[k] = a[k];
     return o;
   });
@@ -65,4 +71,4 @@ const out = {
 };
 mkdirSync(new URL('../data/', import.meta.url), { recursive: true });
 writeFileSync(new URL('../data/art_index.json', import.meta.url), JSON.stringify(out));
-console.log(`${Object.keys(classes).length} classes, ${out.palettes.length} finishes, ${monsters.length} monsters (${monsters.filter((m) => m.boss).length} bosses), ${jingles.length} jingles`);
+console.log(`${Object.keys(classes).length} classes, ${out.palettes.length} finishes, ${monsters.length} monsters (${monsters.filter((m) => m.boss).length} bosses; ${FAMS.map(([, f]) => `${f} ${monsters.filter((m) => m.fam === f).length}`).join(', ')}), ${jingles.length} jingles`);

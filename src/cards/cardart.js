@@ -5,14 +5,15 @@ import { makeCanvas, shade, rgba, mixHex, RNG, hashStr } from '../core/util.js';
 import { ART, loadImage, loadAssetJSON } from '../core/assets.js';
 import { KITS, RARITIES, FRAMES, CLASS_FRAME } from '../data/kits.js';
 import { TYPES, CARDS } from '../data/cards.js';
-import { heroCanvas, heldCanvas, heldCanvasHD, heldDesigns, gearIconCanvas, loadHeroArt, loadHeldSet, heroArtReady, loadHeroHD, loadHeldHD, loadGearHD, heroHDReady, armorCanvasHD, helmCanvas, ELEMENT_COL, HDK } from '../art/heroart.js';
+import { heroCanvas, heldCanvas, heldCanvasHD, heldDesigns, gearIconCanvas, loadHeroArt, loadHeldSet, heroArtReady, loadHeroHD, loadHeldHD, loadGearHD, heroHDReady, armorCanvasHD, helmCanvas, ELEMENT_COL, HDK, FRAME_W } from '../art/heroart.js';
 import { heroBaseLook } from '../data/heroes.js';
+import { drawHeroFx, loadGemArt, gemArtReady } from '../art/heldfx.js';
 import { loadMonsters, monsterImage } from '../art/monsterart.js';
 
 export const CARD_W = 630, CARD_H = 880;
 let gems = null;
 // The faces' fonts load lazily (nothing on the page may use a weight yet): ask for each, or the canvas draws in the fallback
-const FONTS = ['500 21px "Alegreya Sans"', '800 21px "Alegreya Sans"', 'italic 400 18px "Alegreya Sans"', '600 13px "Alegreya Sans"', '700 34px Cinzel', '900 26px Cinzel'];
+const FONTS = ['500 21px "Alegreya Sans"', '800 21px "Alegreya Sans"', 'italic 400 18px "Alegreya Sans"', '600 13px "Alegreya Sans"', '700 34px Cinzel', '900 26px Cinzel', '900 30px "Cinzel Decorative"'];
 let fontsIn = false, fontP = null;
 export const cardFontsReady = () => (fontsIn ? Promise.resolve() : (fontP ??= Promise.all(FONTS.map((f) => document.fonts?.load(f))).catch(() => {}).then(() => { fontsIn = true; })));
 cardFontsReady();
@@ -26,6 +27,7 @@ export async function ensureCardArt(card, hd = true, entry = null) {   // entry:
   if (card.type === 'trophy') return loadMonsters([card.monster]);
   if (!heroArtReady(card.cls)) await loadHeroArt(card.cls);
   if (card.set) await loadHeldSet(card.set);
+  if (entry?.look?.gem) await loadGemArt();   // the relic's jewel turns round the hero (art/heldfx.js)
   if (!hd) return;
   if (card.type === 'hero') await Promise.all([loadHeroHD(heroBaseLook(card.hero)), entry?.look && loadHeroHD(entry.look)]);
   else if (card.set) { await loadHeldHD(card.set, card.design); await loadHeldMask(card.set, card.design); }
@@ -65,6 +67,64 @@ export function setSymbol(ctx, x, y, s, rarity) {
   ctx.fillStyle = g; ctx.fill(); ctx.lineWidth = s * 0.14; ctx.strokeStyle = '#000'; ctx.stroke();
   ctx.beginPath(); ctx.ellipse(0, 0, s * 0.22, s * 0.5, 0, 0, Math.PI * 2); ctx.fillStyle = '#05060c'; ctx.fill();
   ctx.restore();
+}
+
+// Each rarity's metal and word colours: [rim dark, rim light, word top, word middle, word bottom]
+const PLATE = [
+  ['#3a3a3a', '#9a9a96', '#f4f4ee', '#b8b8b0', '#6a6a64'],
+  ['#24502a', '#b8e8b0', '#eaffe4', '#7ad06a', '#2e7a2a'],
+  ['#1e3a70', '#b8d8ff', '#eef6ff', '#5aa0ff', '#1e4ab0'],
+  ['#4a1a78', '#e8c0ff', '#fbefff', '#c070ff', '#6a20b0'],
+  ['#7a4010', '#ffe8a0', '#fffbe0', '#ffc040', '#c85a10'],
+  ['#7a0a18', '#ffd890', '#fff4c8', '#ff6a3a', '#b01030'],
+];
+/**
+ * The rarity plate: a dark enamel nameplate in the rarity's metal, its set gem at the left and its name in Cinzel
+ * Decorative (a swash initial, small capitals after), a metal gradient in the rarity's colour with a dark edge; Epic and
+ * up glow, Legendary and up catch a glint, Mythic runs red into gold. Right-aligned at (xr, cy).
+ */
+export function rarityPlate(ctx, xr, cy, rarity, size = 30) {
+  const P = PLATE[rarity], word = RARITIES[rarity].name, h = Math.round(size * 1.4), font = '900 $px "Cinzel Decorative", Cinzel, serif';
+  // the swash initial, except an L (its swash reads as a bracket at this size): Cinzel's plain capital for that
+  const fs = fitText(ctx, word, size * 6.4, size, font, Math.round(size * 0.6)), F = font.replace('$', fs), FI = word[0] === 'L' ? `900 ${fs}px Cinzel, serif` : F;
+  ctx.font = FI; const iw = ctx.measureText(word[0]).width; ctx.font = F; const tw = iw + ctx.measureText(word.slice(1)).width, gem = h * 0.3;
+  const say = (fn) => { ctx.font = FI; fn(word[0], tx); ctx.font = F; fn(word.slice(1), tx + iw); };
+  const w = tw + gem * 2 + h * 0.95, x0 = xr - w, y0 = cy - h / 2, cut = h * 0.42;
+  const shape = (i) => { ctx.beginPath(); ctx.moveTo(x0 + cut + i, y0 + i); ctx.lineTo(xr - cut - i, y0 + i); ctx.lineTo(xr - i, cy); ctx.lineTo(xr - cut - i, y0 + h - i); ctx.lineTo(x0 + cut + i, y0 + h - i); ctx.lineTo(x0 + i, cy); ctx.closePath(); };
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = size * 0.35; ctx.shadowOffsetY = size * 0.1;
+  shape(0); ctx.fillStyle = '#050308'; ctx.fill(); ctx.shadowColor = 'transparent';
+  // the metal rim, lit from the top
+  const mg = ctx.createLinearGradient(0, y0, 0, y0 + h); mg.addColorStop(0, P[1]); mg.addColorStop(0.5, P[0]); mg.addColorStop(0.62, shade(P[0], -0.35)); mg.addColorStop(1, P[1]);
+  shape(size * 0.08); ctx.fillStyle = mg; ctx.fill();
+  // the enamel, a little of the rarity's colour in the black
+  const eg = ctx.createLinearGradient(0, y0, 0, y0 + h); eg.addColorStop(0, mixHex('#07060c', P[3], 0.28)); eg.addColorStop(0.55, '#08070e'); eg.addColorStop(1, mixHex('#07060c', P[3], 0.16));
+  shape(size * 0.17); ctx.fillStyle = eg; ctx.fill();
+  shape(size * 0.2); ctx.strokeStyle = rgba(P[1], 0.22); ctx.lineWidth = 1; ctx.stroke();
+  setSymbol(ctx, x0 + cut * 0.55 + gem * 0.9, cy, gem, rarity);
+  // the word
+  const tx = x0 + cut * 0.55 + gem * 1.9 + (w - tw - gem * 1.9 - cut * 1.1) / 2, ty = cy + fs * 0.06;
+  ctx.font = font.replace('$', fs); ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.lineJoin = 'round';
+  const wg = ctx.createLinearGradient(0, cy - fs * 0.5, 0, cy + fs * 0.45);
+  if (rarity === 5) { wg.addColorStop(0, '#fff4c8'); wg.addColorStop(0.38, '#ffc040'); wg.addColorStop(0.62, '#ff4a3a'); wg.addColorStop(1, '#9a0a28'); }
+  else { wg.addColorStop(0, P[2]); wg.addColorStop(0.48, P[3]); wg.addColorStop(1, P[4]); }
+  if (rarity >= 3) { ctx.shadowColor = P[3]; ctx.shadowBlur = size * (0.35 + (rarity - 3) * 0.12); }
+  ctx.lineWidth = Math.max(2, fs * 0.16); ctx.strokeStyle = '#040206'; say((t, x) => ctx.strokeText(t, x, ty));
+  ctx.shadowColor = 'transparent'; ctx.fillStyle = wg; say((t, x) => ctx.fillText(t, x, ty));
+  // a fine lit edge along the letters' tops
+  ctx.save(); ctx.beginPath(); ctx.rect(tx - 4, cy - fs, tw + 8, fs * 0.62); ctx.clip();
+  ctx.lineWidth = Math.max(0.8, fs * 0.045); ctx.strokeStyle = rgba('#ffffff', rarity >= 3 ? 0.55 : 0.35); say((t, x) => ctx.strokeText(t, x, ty)); ctx.restore();
+  if (rarity >= 4) { // a glint on the initial and one on the last letter
+    for (const [gx, gy, k] of [[tx + fs * 0.32, cy - fs * 0.34, 1], [tx + tw - fs * 0.12, cy + fs * 0.12, 0.7]]) {
+      ctx.globalCompositeOperation = 'lighter'; const r = fs * 0.55 * k, sg = ctx.createRadialGradient(gx, gy, 0, gx, gy, r * 0.5);
+      sg.addColorStop(0, 'rgba(255,255,255,0.9)'); sg.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = sg; ctx.fillRect(gx - r, gy - r, r * 2, r * 2);
+      ctx.fillStyle = 'rgba(255,250,230,0.85)'; ctx.beginPath(); ctx.moveTo(gx - r, gy); ctx.lineTo(gx, gy - r * 0.07); ctx.lineTo(gx + r, gy); ctx.lineTo(gx, gy + r * 0.07); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(gx, gy - r * 0.7); ctx.lineTo(gx + r * 0.06, gy); ctx.lineTo(gx, gy + r * 0.7); ctx.lineTo(gx - r * 0.06, gy); ctx.closePath(); ctx.fill();
+      ctx.globalCompositeOperation = 'source-over';
+    }
+  }
+  ctx.restore();
+  return w;
 }
 
 function fitText(ctx, text, maxW, size, font, min = 10) {
@@ -436,7 +496,15 @@ function drawArt(ctx, card, entry, X, Y, W, H) {
   if (card.type === 'hero') {   // a three-quarter portrait: ~1.6x the whole figure, the head near the top, cropped below
     const look = entry?.look || heroBaseLook(card.hero), img = heroCanvas(look, wantHD ? HDK : 3);
     if (wantHD && img && (!img.hdArt || img.stopgap)) loadHeroHD(look).catch(() => {});
-    if (img) { const s = 1.6 * (H * 0.86) / (img.feet - img.headTop * 0.75), w = img.width * s, top = img.headTop - img.height * 0.045; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(img, X + W / 2 - w / 2, Y + H * 0.04 - top * s, w, img.height * s); }
+    if (img) {
+      const s = 1.6 * (H * 0.86) / (img.feet - img.headTop * 0.75), w = img.width * s, top = img.headTop - img.height * 0.045, x0 = X + W / 2 - w / 2, y0 = Y + H * 0.04 - top * s;
+      // one instant of the weapon's enchant and the relic's jewel (art/heldfx.js): its back half behind the hero
+      const ak = img.width / FRAME_W * s, map = (ax, ay) => [x0 + ax * ak, y0 + ay * ak], fxt = 1.37 + (hashStr(card.id) % 100) / 37;
+      const fxo = { size: 1.25, gemSize: 10, seed: hashStr(card.id) % 97, dpr: ctx.getTransform().a, phase: 0.12 };   // the jewel out at the side, never over the chest or face
+      if (img.pieces && look.gem) drawHeroFx(ctx, img, look, fxt, map, ak, 'back', fxo);
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(img, x0, y0, w, img.height * s);
+      if (img.pieces) drawHeroFx(ctx, img, look, fxt, map, ak, 'front', fxo);
+    }
   } else if (card.type === 'weapon' || card.type === 'offhand') {
     const rc = RARITIES[card.rarity]?.color || accent;
     ctx.globalCompositeOperation = 'lighter';   // a backlight in the rarity's colour, the element's glow at its heart
@@ -506,7 +574,7 @@ let wantHD = true;   // a face big enough for the painted art (thumbnails keep t
  * stats: optional { atk, range, cost } for heroes (the unit's numbers with gear), else the card's base.
  */
 export function renderCard(card, entry = null, scale = 0.5, stats = null) {
-  const key = `${card.id}|${scale}|${entry ? [entry.lvl, entry.stars, entry.refine, entry.foil].join(',') : '-'}|${stats ? Math.round(stats.atk) + ',' + stats.range.toFixed(1) : ''}|${entry?.look ? Object.values(entry.look).join(',') : ''}|${hdIn(card, entry) ? 'p' : ''}${fontsIn ? 'f' : ''}`;
+  const key = `${card.id}|${scale}|${entry ? [entry.lvl, entry.stars, entry.refine, entry.foil].join(',') : '-'}|${stats ? Math.round(stats.atk) + ',' + stats.range.toFixed(1) : ''}|${entry?.look ? Object.values(entry.look).join(',') : ''}|${hdIn(card, entry) ? 'p' : ''}${fontsIn ? 'f' : ''}${entry?.look?.gem && gemArtReady() ? 'g' : ''}`;
   if (cache.has(key)) return cache.get(key);
   wantHD = scale >= 0.45;
   const c = makeCanvas(CARD_W * scale, CARD_H * scale), ctx = c.getContext('2d');
@@ -587,9 +655,10 @@ export function renderCard(card, entry = null, scale = 0.5, stats = null) {
   bar(TY - 58, 50, F.base);
   const cl = card.cls ? ART.classes[card.cls].name : 'Any hero';
   const typeLine = hero ? `Hero — ${cl} · ${KITS[card.cls].role}` : `${TYPES[card.type]} — ${cl}`;
-  fitText(ctx, typeLine, CARD_W - 170, 25, '700 $px Cinzel, serif');
+  fitText(ctx, typeLine, CARD_W - 124, 25, '700 $px Cinzel, serif');
   ctx.fillStyle = F.ink === '#e8e0f0' ? '#f4eefa' : '#120c06'; ctx.fillText(typeLine, 60, TY - 32);
-  setSymbol(ctx, CARD_W - 76, TY - 33, 17, card.rarity);
+  // the rarity, by name: a plate bolted over the art's lower right corner, just clear of the type line's letters
+  rarityPlate(ctx, AX + AW - 6, TY - 74, card.rarity, 33);
   // text box
   rr(0, ctx, TX, TY, TW_, TH_, 6);
   const tg = ctx.createLinearGradient(0, TY, 0, TY + TH_); tg.addColorStop(0, mixHex(F.base, '#f6eedc', 0.8)); tg.addColorStop(1, mixHex(F.base, '#d8ccb0', 0.72));

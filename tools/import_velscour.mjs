@@ -6,6 +6,10 @@
 //   held      the held-gear index and each class's weapon and off-hand sets, and their 4x renderings (held/hd/)
 //   enemies   enemies.json and the sheets the art index's 690 monsters are cut from       (src/art/monsterart.js)
 //   gems      the replacements atlas (relic gems)                                         (src/cards/cardart.js)
+//   props3d   the Blender-built props the field uses: the Heart's crystal, rift tears, ward crystals, totems
+//             (props3d.json and each prop named in src/art/props3d.js PROPS)
+//   summons   the summoned allies' sheets (pets/catalog.json and each sheet in src/art/summons.js SHEETS): the
+//             Necromancer's skeletons, the Totem Master's storm totem, ravens, dragons, the Works' banner and drum
 //   tiles     the floor/prop packs of every region theme                                  (src/art/terrain.js THEMES)
 //   audio     every sample, music and ambience bed named in src/, the harpsichord keys    (src/core/audio.js)
 // Run tools/art_index.mjs first when the main game has new classes, finishes, held designs or monsters.
@@ -45,6 +49,12 @@ want('assets/sprites/enemies/enemies.json');
 for (const sh of new Set(art.monsters.map((m) => m.sheet))) enemies[sh] ? want('assets/sprites/enemies/' + enemies[sh].file) : missing.push('enemies.json sheet ' + sh);
 // relic gems
 want('assets/sprites/replacements/atlas.json'); want('assets/sprites/replacements/atlas.webp');
+// 3D props and summons (their modules name what the field draws)
+const { PROPS } = await import('../src/art/props3d.js'), { SHEETS: PET_SHEETS } = await import('../src/art/summons.js');
+want('assets/sprites/props3d.json');
+for (const id of PROPS) want(`assets/sprites/props3d/${id}.webp`);
+want('assets/sprites/pets/catalog.json');
+for (const sh of PET_SHEETS) want(`assets/sprites/pets/${sh}.webp`);
 // tiles: every region theme's pack
 const { THEMES } = await import('../src/art/terrain.js');
 for (const T of Object.values(THEMES)) {

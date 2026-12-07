@@ -19,8 +19,10 @@ export function unitDef(heroId, save, opts = {}) {
     const g = gid && CARDS[gid], ge = save.cards[gid];
     if (!g) continue;
     sumMods(mods, g.mods, refineK(ge) * foilK(ge));
-    if (slot === 'weapon') { look.weapon = g.design; look.weaponFin = g.finish; look.element = g.el; }
-    if (slot === 'offhand') { look.offhand = g.design; look.offFin = g.finish; }
+    // (wRef, oRef, gem, gemR, gemRef only dress the hero: the weapon's enchant and the relic's jewel, art/heldfx.js)
+    if (slot === 'weapon') { look.weapon = g.design; look.weaponFin = g.finish; look.element = g.el; look.wRef = ge?.refine || 0; }
+    if (slot === 'offhand') { look.offhand = g.design; look.offFin = g.finish; look.oRef = ge?.refine || 0; }
+    if (slot === 'relic') { look.gem = g.gem; look.gemR = g.rarity; look.gemRef = ge?.refine || 0; }
     if (slot === 'armor') { look.armor = g.armor; look.armorFin = g.finish; }
     if (slot === 'helm') { look.helm = g.helm; look.helmFin = g.finish; }
   }

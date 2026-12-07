@@ -33,6 +33,8 @@ const mobile = process.argv.includes('mobile');
   const seam = async () => { await page.waitForFunction(() => { const s = document.querySelector('.p3-swipe'); return s && s.getBoundingClientRect().width > 40; }, null, { timeout: 20000 }); await page.waitForTimeout(1200); return page.evaluate(() => { const r = document.querySelector('.p3-swipe').getBoundingClientRect(); return { x: r.left, y: r.top + 3, w: r.width }; }); };
   const fps = () => page.evaluate(() => new Promise((r) => { let n = 0; const t0 = performance.now(); const f = () => { n++; if (performance.now() - t0 < 1000) requestAnimationFrame(f); else r(n); }; requestAnimationFrame(f); }));
   const doneBtn = () => page.waitForSelector('#pack3d .btn.green', { timeout: 30000 });
+  // a tap during an Epic or better's call-out hurries it rather than revealing the next card: tap on until all are out
+  const tapUntilDone = async (c, max = 10) => { for (let i = 0; i < max && !(await page.$('#pack3d .btn.green')); i++) { await page.mouse.click(c[0], c[1]); await page.waitForTimeout(1300); } };
 
   // 1. by hand, with a let-go half way
   await open('armory');
@@ -49,15 +51,15 @@ const mobile = process.argv.includes('mobile');
   await page.waitForTimeout(500); await shot('6_sliding');
   await page.waitForTimeout(1000); await shot('7_stack');
   const n = await page.evaluate(() => window.__n);
-  const c = mobile ? [195, 600] : [800, 700];
+  const c = mobile ? [422, 290] : [800, 700];   // (the phone is held sideways: 844x390)
   for (let i = 0; i < n; i++) { await page.mouse.click(c[0], c[1]); await page.waitForTimeout(i === 0 ? 520 : 1250); if (i === 0) { await shot('8_reveal'); await page.waitForTimeout(800); } }
-  await doneBtn(); await page.waitForTimeout(900); await shot('9_all');
+  await tapUntilDone(c); await doneBtn(); await page.waitForTimeout(900); await shot('9_all');
   await page.click('#pack3d .btn.green'); await page.waitForTimeout(400);
   console.log('by hand: ok', st ? '(hint left: ' + st + ')' : '');
   // 2. a tap tears it for you; taps made while it opens are kept
   await open('bestiary'); await seam();
   for (let i = 0; i < 12; i++) { await page.mouse.click(c[0], c[1]); await page.waitForTimeout(i ? 700 : 300); if (i === 0) await shot('a_tap_tearing'); }
-  await doneBtn(); await page.waitForTimeout(800); await shot('b_tap_done');
+  await tapUntilDone(c); await doneBtn(); await page.waitForTimeout(800); await shot('b_tap_done');
   await page.click('#pack3d .btn.green'); await page.waitForTimeout(400);
   console.log('tap only: ok');
   // 3. Reveal all

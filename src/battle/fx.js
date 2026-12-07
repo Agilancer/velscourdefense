@@ -5,6 +5,8 @@ import { isoX, isoY, HZ } from '../art/terrain.js';
 import { ELEMENT_COL } from '../art/heroart.js';
 import { sfx, playJingle } from '../core/audio.js';
 import * as SF from './spellfx.js';
+import * as SA from './shotart.js';
+import * as SK from './skillart.js';
 
 const LOW = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;   // phones: half the motes
 
@@ -23,7 +25,7 @@ const EL = (el) => ELEMENT_COL[el] || '#ffffff';
 /** p: { x, y, z (levels), vx, vy (tiles/s), vz (levels/s), g, life, size, size1, color, add, kind } */
 export function spawn(p) {
   if (parts.length >= P_MAX) parts.shift();
-  p.t = 0; p.size1 ??= p.size; p.g ??= 0; p.vx ??= 0; p.vy ??= 0; p.vz ??= 0;
+  p.t = -(p.delay || 0); p.size1 ??= p.size;   // delay: it waits (unseen) that long p.g ??= 0; p.vx ??= 0; p.vy ??= 0; p.vz ??= 0;
   parts.push(p);
 }
 export function burst(x, y, z, col, n = 10, sp = 2, o = {}) {
@@ -53,28 +55,37 @@ function aoeNum(u, d, x, y, z, col) {
   pushNum({ x, y, z: z + 2.8, aoe: u, v: d, text: fmtN(d), col, size: 21, t: 0, a: 0, dx: 0 });
 }
 
+// a big blast lights the field round it (battle/render.js draws it), one every 1.2 s at most
+let sinceFlash = 9;
 export function updateFx(dt) {
   for (let i = parts.length - 1; i >= 0; i--) {
     const p = parts[i];
     p.t += dt;
     if (p.t >= p.life) { parts.splice(i, 1); continue; }
+    if (p.t < 0) continue;
     p.vz -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
     if (p.floor !== undefined && p.z < p.floor) { p.z = p.floor; p.vz *= -0.3; p.vx *= 0.6; p.vy *= 0.6; }
   }
   for (let i = rings.length - 1; i >= 0; i--) if ((rings[i].t += dt) >= rings[i].dur) rings.splice(i, 1);
   for (let i = texts.length - 1; i >= 0; i--) { texts[i].a = (texts[i].a || 0) + dt; if ((texts[i].t += dt) >= 1) texts.splice(i, 1); }
   for (let i = flashes.length - 1; i >= 0; i--) if ((flashes[i].t += dt) >= flashes[i].dur) flashes.splice(i, 1);
-  SF.update(dt);
+  sinceFlash += dt;
+  SF.update(dt); SA.updateShots(dt); SK.updateSkills(dt);
 }
 
 // ------------------------------------------------------------------ the sim's events become bursts and sounds
 export function handleEvents(b, R) {
-  SF.bindHost({ shake: (a) => R.shake(a), flash: (col, dur) => { if (!R.settings.noFlash) flashes.push({ kind: 'flash', col, t: 0, dur: dur * 0.8 }); }, low: LOW });
-  const hits = new Map();
+  SF.bindHost({ shake: (a) => R.shake(a), flash: (col, dur, x, y, z) => { if (!R.settings.noFlash && x !== undefined && sinceFlash > 1.2) { sinceFlash = 0; flashes.push({ kind: 'flash', col, x, y, z, t: 0, dur: Math.max(0.2, dur * 1.5) }); } }, low: LOW });
+  const hits = new Map(), per = new Map();   // per: the foes each source hit this frame (render.js dims a crowd's flashes)
+  let palms = null;
   for (const e of b.events) {
     switch (e.type) {
       case 'hit': {
         const m = e.m, col = EL(e.el);
+        m._fe = e.el;   // the hit flash takes the blow's element (render.js)
+        let l = per.get(e.u || 0); if (!l) per.set(e.u || 0, (l = [])); l.push(m);
+        palms ??= new Set(b.zones.filter((z) => z.kind === 'palms').map((z) => z.u));
+        m._fz = palms.has(e.u) ? 0.15 : 0;   // the Monk's flurry ticks eight times a second: a faint flash, or the queue glazes
         if (chance(0.7)) burst(m.x, m.y, m.z + 0.9, col, 4, 1.4, { size: 2 });
         m.barT = 1.5;
         if (R.settings.numbers && e.d >= 1) { let g = hits.get(e.u || 0); if (!g) hits.set(e.u || 0, (g = { foes: new Set(), list: [] })); g.foes.add(m); g.list.push(e); }
@@ -90,7 +101,12 @@ export function handleEvents(b, R) {
         else if (chance(0.25)) sfx('sword_impact_hit', 0.25);
         break;
       }
-      case 'leak': ring(e.m.x, e.m.y, e.m.z, 0.2, 1.4, 0.5, '#ff3030', 4); SF.shockwave(e.m.x, e.m.y, e.m.z, 1.6, { color: '#ff4030', dustCol: '#5a2020' }); R.shake(6); R.heartHit(); sfx('sword_blocked', 0.7); break;
+      case 'leak': {   // a crimson band closes on the foe that got through; shards of the Heart's crystal fly
+        SF.K.add(new Drain(e.m.x, e.m.y, e.m.z), 'ground');
+        const hp = b.map.heart; SF.shards(hp[0] + 0.5, hp[1] + 0.5, b.map.H(hp[0], hp[1]) + 2.6, 6, ['#ffffff', '#ff5060', '#a01020'], 1.1, { add: true, size: 0.8 });
+        R.shake(6); R.heartHit(); sfx('sword_blocked', 0.7);
+        break;
+      }
       case 'deploy': {
         const u = e.u;
         ring(u.x, u.y, u.z, 0.1, 1.2, 0.5, u.def.kit ? EL(u.def.kit.el) : '#fff', 4); SF.pillar(u.x, u.y, u.z, u.def.kit ? EL(u.def.kit.el) : '#9ad0ff', 0.55);
@@ -118,6 +134,7 @@ export function handleEvents(b, R) {
       case 'crows': for (const m of e.ts.slice(0, 6)) spawn({ x: m.x + rand(-0.4, 0.4), y: m.y + rand(-0.4, 0.4), z: m.z + rand(1, 2), vx: rand(-2, 2), vy: rand(-2, 2), vz: rand(-1, 1), life: 0.5, size: 3, size1: 2, color: '#1a1418', add: false, kind: 'crow' }); break;
     }
   }
+  for (const l of per.values()) for (const m of l) m._fn = l.length;
   for (const [u, g] of hits) {
     if (g.foes.size >= 3) {
       let x = 0, y = 0, z = 0, d = 0;
@@ -134,7 +151,7 @@ const SND = { arrow: 'bow_attack', bullet: 'torch_attack_strike', fireball: 'fir
 function attackFx(u, m) {
   const fx = u.def.kit.fx, s = SND[fx];
   if (s && chance(fx === 'bullet' ? 0.35 : 0.8)) sfx(s, fx === 'bullet' ? 0.22 : 0.32);
-  if (fx === 'bullet') { SF.crossFlare(u.x + (m.x - u.x) * 0.12, u.y + (m.y - u.y) * 0.12, u.z, { color: '#ffc060', s: 0.3, dur: 0.08, lift: 17 }); SF.sparks(m.x, m.y, m.z + 0.9, 4, '#ffc060', 0.7, 0.5); }
+  SA.launch(u, m);
 }
 function meleeFx(u, m, fx) {
   const col = fx === 'frostslash' ? '#9ae6ff' : fx === 'hammer' ? '#ffe080' : fx === 'slimeslam' ? '#4ab8ff' : fx === 'skeleton' ? '#d0ffd8' : fx === 'thrust' ? '#fff6c0' : fx === 'palm' ? '#ffd890' : fx === 'stab' ? '#ff4a5a' : '#ff9060';
@@ -159,51 +176,38 @@ function breathFx(u, m, r, k) {
     spawn({ x: u.x, y: u.y, z: u.z + 1, vx: Math.cos(aa) * sp, vy: Math.sin(aa) * sp, vz: rand(-0.2, 0.8), life: rand(0.3, 0.5) * r / 1.7, size: rand(3, 5), size1: rand(7, 11), color: chance(0.5) ? '#ff7a2a' : '#ffd040', add: true });
   }
 }
+const IMPACT_SND = { fireball: ['fireball', 0.3], bomb: ['fireball', 0.35], cannon: ['fireball', 0.45], meteor: ['rock_meteor_swarm', 1], supernova: ['spell_impact', 1], cut: ['sword_attack', 0.4] };
 function impactFx(e) {
-  const s = e.s, col = EL(s.el);
-  switch (s.kind) {
-    case 'fireball': case 'bomb': case 'cannon':
-      SF.fireBlast(e.x, e.y, e.z, (e.r || 0.8) * (s.kind === 'fireball' ? 0.75 : 0.95));
-      sfx('fireball', 0.3); break;
-    case 'meteor':
-      SF.fireBlast(e.x, e.y, e.z, e.r + 0.5); SF.groundSlam(e.x, e.y, e.z, e.r + 0.3, { glow: '#ff7020', chunks: ['#2a1a12', '#4a2a1a', '#6a3a1a'] });
-      flashes.push({ kind: 'flash', col: '#ff8040', t: 0, dur: 0.2 });
-      sfx('rock_meteor_swarm', 1); break;
-    case 'supernova':
-      SF.implode(e.x, e.y, e.z, e.r + 0.5, SF.IMPLODE.void, 24); SF.fireBlast(e.x, e.y, e.z, e.r * 0.6, { pal: SF.PAL.arcane });
-      sfx('spell_impact', 1); break;
-    case 'starfall': SF.crossFlare(e.x, e.y, e.z, { color: '#c8a8ff', s: 0.7, lift: 8 }); SF.sparks(e.x, e.y, e.z + 0.3, 8, '#c8a8ff', 1); SF.shockwave(e.x, e.y, e.z, (e.r || 1) * 0.9, { color: '#d8c0ff', dur: 0.35, dust: false }); break;
-    case 'knife': SF.cut({ x: e.x, y: e.y, z: e.z - 1 }, '#ff4050', { s: 0.45, n: 6 }); break;
-    case 'shuriken': SF.sparks(e.x, e.y, e.z, 5, '#c8d8ff', 0.8, 0.5); SF.crossFlare(e.x, e.y, e.z, { color: '#b0a0ff', s: 0.35, dur: 0.12, lift: 0 }); break;
-    case 'cut': SF.crossFlare(e.x, e.y, e.z, { color: '#9a8aff', s: 0.9, dur: 0.22 }); SF.sparks(e.x, e.y, e.z + 0.9, 8, '#b8a8ff', 1.1); SF.puffs(e.x, e.y, e.z + 0.4, 2, '#2a2040', 8, { alpha: 0.5 }); sfx('sword_attack', 0.4); break;
-    case 'arrowrain': burst(e.x, e.y, e.z + 0.2, '#e8e0c0', 4, 1.2); break;
-    case 'crow': for (let i = 0; i < 4; i++) spawn({ x: e.x, y: e.y, z: e.z + 0.8, vx: rand(-1, 1), vy: rand(-1, 1), vz: rand(0, 2), life: 0.6, size: 2, size1: 1, color: '#9ac84a', add: true }); break;
-    case 'note': burst(e.x, e.y, e.z + 0.8, '#ff8ab0', 6, 1.2); break;
-    default: burst(e.x, e.y, e.z + 0.8, col, 5, 1.4);
-  }
+  SA.impact(e);
+  const snd = IMPACT_SND[e.s.kind];
+  if (snd) sfx(snd[0], snd[1]);
 }
 // the blows that earn a beat of hit-stop
 const BIG = new Set(['meteor', 'supernova', 'dawnbreak', 'obliterate', 'phalanx', 'cannonade', 'cuts', 'crescendo', 'wyrmfire', 'dive']);
 function skillFx(e, R) {
   const w = e.where || e.u, u = e.u;
   R.skillName(u, e.id);
+  SK.skill(e, R);
   if (BIG.has(e.id)) R.hitStop?.(0.075);
   switch (e.id) {
-    case 'dawnbreak': SF.pillar(w.x, w.y, w.z, '#ffe9a0', 1.6); SF.shockwave(w.x, w.y, w.z, 2.4, { color: '#ffe080', delay: 0.08 }); SF.crossFlare(w.x, w.y, w.z, { s: 1.4, dur: 0.5, lift: 30 }); burst(w.x, w.y, w.z + 1, '#fff0b0', 20, 3, { up: 2 }); sfx('firebuff', 1); break;
+    case 'dawnbreak':   // a slim warm shaft behind the Paladin (he stands in it), gone into the sun's rays by 0.3 s
+      SF.pillar(w.x, w.y, w.z, '#ffd870', 0.9, { dur: 0.32, maxW: 28, core: '#fff0c0', coreA: 0.7, floor: 0.35, layer: 'ground' }); SF.shockwave(w.x, w.y, w.z, 2.4, { color: '#ffe080', delay: 0.08 }); burst(w.x, w.y, w.z + 1, '#fff0b0', 20, 3, { up: 2 }); sfx('firebuff', 1); break;
     case 'whirlwind': SF.shockwave(u.x, u.y, u.z, 1.5, { color: '#ffb070' }); sfx('wave_attack', 0.8); break;
     case 'obliterate': SF.frostBurst(w.x, w.y, w.z, 1.8); sfx('ice_freeze', 1); R.shake(8); break;
     case 'phalanx': SF.groundSlam(w.x, w.y, w.z, 1.7, { ring: '#fff6c0', glow: '#fff0b0' }); SF.crossFlare(w.x, w.y, w.z, { s: 1.1, color: '#fff6c0' }); sfx('sword_parry', 1); R.shake(6); break;
-    case 'wyrmfire': breathFx(u, { x: u.x + Math.cos(w.ang) * 3, y: u.y + Math.sin(w.ang) * 3 }, 3.5, 3); SF.flameCone(u.x, u.y, u.z, w.ang, 3.5, 30); sfx('firespray', 1); R.shake(5); break;
+    case 'wyrmfire': sfx('firespray', 1); R.shake(5); break;   // Cinder breathes it (battle/skillart.js)
     case 'crescendo': {
-      SF.shockwave(u.x, u.y, u.z, 3.2, { color: '#ff8ab0', dur: 0.8 }); SF.shockwave(u.x, u.y, u.z, 2.4, { color: '#ffe0f0', delay: 0.15, dust: false }); SF.crossFlare(u.x, u.y, u.z, { color: '#ff8ab0', s: 1.2, dur: 0.5, lift: 34 });
-      for (let i = 0; i < 26; i++) { const a = rand(TAU); spawn({ x: u.x, y: u.y, z: u.z + 1.5, vx: Math.cos(a) * rand(1, 3), vy: Math.sin(a) * rand(1, 3), vz: rand(0.5, 2), g: 0, life: rand(1, 1.6), size: 12, size1: 9, color: chance(0.5) ? '#ff8ab0' : '#ffe080', add: true, kind: 'note', glyph: chance(0.5) ? '♪' : '♫' }); }
+      // the chord rings out of the lute: notes fan up and away from the Bard (never piled on him), growing as they go
+      SF.shockwave(u.x, u.y, u.z, 3.2, { color: '#ff8ab0', dur: 0.8 }); SF.shockwave(u.x, u.y, u.z, 2.4, { color: '#ffe0f0', delay: 0.15, dust: false });
+      SF.crossFlare(u.x, u.y, u.z, { color: '#ff8ab0', s: 0.8, dur: 0.4, lift: 20, layer: 'ground' });
+      for (let i = 0; i < 8; i++) { const a = (i + rand(-0.25, 0.25)) / 8 * TAU, sp = rand(1.8, 2.6); spawn({ x: u.x + Math.cos(a) * 0.45, y: u.y + Math.sin(a) * 0.45, z: u.z + 1.3, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(1.6, 2.6), g: 0, life: rand(0.75, 1.05), delay: (i % 2) * 0.1, size: 7, size1: 12, color: i % 2 ? '#ff8ab0' : '#ffe080', add: true, kind: 'note', glyph: i % 3 ? '♪' : '♫' }); }
       playJingle(); // the only time the Bard plays music
       break;
     }
     case 'legion': SF.implode(u.x, u.y, u.z, 1.2, ['#ffffff', '#d0ffd8', '#60e080', '#106030'], 20); sfx('rock_wall', 0.7); break;
-    case 'thundertotem': SF.skyStrike(w.x, w.y, w.z, { big: 1.3, r: 1.8 }); sfx('spell_impact', 0.8); break;
+    case 'thundertotem': SF.skyStrike(w.x, w.y, w.z, { big: 1.3, r: 1.8, alpha: 0.6 }); sfx('spell_impact', 0.8); break;
     case 'jellywall': SF.shockwave(w.x, w.y, w.z, 1.4, { color: '#8ad8ff', dustCol: '#4a7aa0' }); sfx('waterspray', 0.9); break;
-    case 'murder': SF.puffs(u.x, u.y, u.z, 6, '#1a1418', 12, { alpha: 0.55, spread: 1.6 }); sfx('wave_attack', 0.9); break;
+    case 'murder': SF.puffs(u.x, u.y, u.z, 6, '#1a1418', 12, { alpha: 0.3, spread: 1.6 }); sfx('wave_attack', 0.9); break;
     case 'eclipse': SF.implode(u.x, u.y, u.z, 1.3, ['#ffffff', '#e0fcff', '#7af0d0', '#1a6a60'], 24); sfx('wave_attack', 0.9); break;
     case 'volley': sfx('bow_attack', 1); break;
     case 'dive': sfx('sword_attack', 1); break;
@@ -212,86 +216,34 @@ function skillFx(e, R) {
     case 'cannonade': sfx('torch_attack_strike', 1); break;
     case 'palms': SF.implode(u.x, u.y, u.z, 1.1, SF.IMPLODE.holy, 18); sfx('firebuff', 0.6); break;
     case 'knives': SF.crossFlare(u.x, u.y, u.z, { color: '#ff4050', s: 0.9, dur: 0.3, lift: 22 }); sfx('sword_attack', 0.7); break;
-    case 'cuts': if (u.vanish) SF.shadowDash([[u.x, u.y, u.z], ...u.vanish.path], '#9a8aff'); SF.puffs(u.x, u.y, u.z, 4, '#1a1428', 9, { alpha: 0.6 }); sfx('wave_attack', 0.8); break;
+    case 'cuts': if (u.vanish) SF.shadowDash([[u.x, u.y, u.z], ...u.vanish.path], '#9a8aff'); SF.puffs(u.x, u.y, u.z, 4, '#3a2468', 9, { alpha: 0.3 }); sfx('wave_attack', 0.8); break;
+  }
+}
+
+/** a leak: a crimson band on the floor closing in on the foe that reached the Heart: a ring, its inner edge crisp, its
+ *  outer edge soft, its centre clear (the foe and the Heart stay readable), at most 0.4 */
+class Drain {
+  constructor(x, y, z) { Object.assign(this, { x, y, z, t: 0, dur: 0.55 }); }
+  update(dt) { this.t += dt; return this.t < this.dur; }
+  draw(ctx) {
+    const k = this.t / this.dur, [x, y] = P(this.x, this.y, this.z), R = (1.5 - 1.05 * SF.K.easeOut(k)) * SF.K.R2PX, a = Math.min(1, this.t / 0.06) * (1 - k * k) * SF.K.addK;
+    ctx.globalCompositeOperation = 'lighter';
+    const T = ctx.getTransform(); ctx.translate(x, y); ctx.scale(1, SF.K.ISO);
+    const g = ctx.createRadialGradient(0, 0, R * 0.62, 0, 0, R * 1.25);
+    g.addColorStop(0, 'rgba(255,40,60,0)'); g.addColorStop(0.12, `rgba(255,50,64,${0.4 * a})`); g.addColorStop(0.32, `rgba(230,30,50,${0.22 * a})`); g.addColorStop(0.62, `rgba(200,20,40,${0.07 * a})`); g.addColorStop(1, 'rgba(200,20,40,0)');
+    ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, R * 1.25, 0, TAU); ctx.arc(0, 0, R * 0.62, 0, TAU, true); ctx.fill(); ctx.setTransform(T);
+    ctx.globalCompositeOperation = 'source-over';
   }
 }
 
 // ------------------------------------------------------------------ drawing (world px, camera transform applied)
 const P = (x, y, z) => [isoX(x, y), isoY(x, y, z)];
-export function drawShots(ctx, b, t) {
-  for (const s of b.shots) {
-    if (s.t < 0) continue;
-    const col = EL(s.el), k = clamp(s.t / s.dur, 0, 1);
-    switch (s.kind) {
-      case 'rang': case 'leap': case 'bolt': case 'cut': break;
-      case 'arrowrain': case 'meteor': case 'supernova': case 'cannon': {
-        const [gx, gy] = P(s.x, s.y, s.z), hgt = (1 - k) * (s.kind === 'meteor' ? 320 : s.kind === 'supernova' ? 240 : 200);
-        ctx.globalAlpha = 0.35 + 0.4 * k; ctx.strokeStyle = s.kind === 'supernova' ? '#c87aff' : '#ff6020'; ctx.lineWidth = 2;
-        if (s.kind !== 'arrowrain') { ctx.beginPath(); ctx.ellipse(gx, gy, s.splash * 32 * 1.41, s.splash * 16 * 1.41, 0, 0, TAU); ctx.stroke(); }
-        ctx.globalAlpha = 1;
-        const x = gx + (s.kind === 'arrowrain' ? 0 : (1 - k) * 90), y = gy - hgt;
-        if (s.kind === 'arrowrain') { ctx.strokeStyle = '#e8dcc0'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x, y - 14); ctx.lineTo(x, y); ctx.stroke(); }
-        else if (s.kind === 'supernova') { const r = 10 + 30 * k; ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(glow('#c87aff'), x - r * 2, y - r * 2, r * 4, r * 4); ctx.drawImage(glow('#ffffff'), x - r, y - r, r * 2, r * 2); ctx.globalCompositeOperation = 'source-over'; }
-        else {
-          const r = s.kind === 'meteor' ? 16 : 7;
-          ctx.globalCompositeOperation = 'lighter';
-          for (let i = 1; i < 6; i++) ctx.drawImage(glow('#ff6020'), x + i * 9 - r * 1.5, y - i * 18 - r * 1.5, r * 3, r * 3);
-          ctx.drawImage(glow('#ffd080'), x - r * 2, y - r * 2, r * 4, r * 4);
-          ctx.globalCompositeOperation = 'source-over';
-          ctx.fillStyle = s.kind === 'meteor' ? '#4a2010' : '#222'; ctx.beginPath(); ctx.arc(x, y, r * 0.6, 0, TAU); ctx.fill();
-        }
-        break;
-      }
-      default: {
-        const [x, y] = P(s.x, s.y, s.z), [px, py] = s.px !== undefined ? P(s.px, s.py, s.z) : [x, y];
-        const ang = Math.atan2(y - py, x - px);
-        drawProjectile(ctx, s.kind, x, y, ang, col, t);
-      }
-    }
-  }
-}
-function drawProjectile(ctx, kind, x, y, a, col, t) {
-  ctx.save(); ctx.translate(x, y);
-  switch (kind) {
-    case 'arrow': ctx.rotate(a); ctx.strokeStyle = '#d8c8a0'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(-12, 0); ctx.lineTo(6, 0); ctx.stroke(); ctx.fillStyle = '#e8e8f0'; ctx.beginPath(); ctx.moveTo(9, 0); ctx.lineTo(4, -2.5); ctx.lineTo(4, 2.5); ctx.fill(); ctx.fillStyle = '#c04030'; ctx.fillRect(-13, -2, 4, 4); break;
-    case 'bullet': ctx.rotate(a); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = 'rgba(255,220,140,0.85)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-16, 0); ctx.lineTo(3, 0); ctx.stroke(); ctx.drawImage(glow('#ffd080'), -6, -6, 12, 12); break;
-    case 'fireball': case 'bomb': {
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.drawImage(glow(kind === 'bomb' ? '#ffa040' : '#ff7020'), -16, -16, 32, 32); ctx.drawImage(glow('#ffe080'), -7, -7, 14, 14);
-      if (kind === 'bomb') { ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#1a1a1a'; ctx.beginPath(); ctx.arc(0, 0, 5, 0, TAU); ctx.fill(); }
-      break;
-    }
-    case 'bonespear': ctx.rotate(a); ctx.fillStyle = '#ece4d0'; ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-2, -3); ctx.lineTo(-14, -1.2); ctx.lineTo(-14, 1.2); ctx.lineTo(-2, 3); ctx.closePath(); ctx.fill(); ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(glow('#a070ff'), -18, -8, 36, 16); break;
-    case 'crow': { const f = Math.sin(t * 30) * 4; ctx.scale(Math.cos(a) < 0 ? -1 : 1, 1); ctx.fillStyle = '#141014'; ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(0, -1 - f); ctx.lineTo(3, 0); ctx.lineTo(0, 1 + f * 0.3); ctx.closePath(); ctx.fill(); ctx.beginPath(); ctx.ellipse(1, 0, 4, 2, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#9ac84a'; ctx.fillRect(3, -1, 1.5, 1.5); break; }
-    case 'note': ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(glow('#ff6a8a'), -12, -12, 24, 24); ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#ffe0ec'; ctx.font = 'bold 16px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(Math.floor(t * 3) % 2 ? '♪' : '♫', 0, 0); break;
-    case 'shuriken': { // a spinning four-point star, a blur ring behind it
-      ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(glow('#8a7aff'), -11, -11, 22, 22); ctx.globalCompositeOperation = 'source-over';
-      ctx.rotate(t * 28); ctx.fillStyle = '#d8e0f0'; ctx.strokeStyle = '#3a3050'; ctx.lineWidth = 1;
-      ctx.beginPath(); for (let i = 0; i < 8; i++) { const q = i * Math.PI / 4, rr = i % 2 ? 2 : 7; ctx.lineTo(Math.cos(q) * rr, Math.sin(q) * rr * 0.6); } ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#3a3050'; ctx.beginPath(); ctx.arc(0, 0, 1.2, 0, TAU); ctx.fill(); break;
-    }
-    case 'knife': ctx.rotate(a); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = 'rgba(255,60,80,0.6)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-22, 0); ctx.lineTo(0, 0); ctx.stroke(); ctx.globalCompositeOperation = 'source-over';
-      ctx.fillStyle = '#e8ecf4'; ctx.beginPath(); ctx.moveTo(9, 0); ctx.lineTo(-2, -2.2); ctx.lineTo(-2, 2.2); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#4a2a2a'; ctx.fillRect(-7, -1.4, 5, 2.8); break;
-    case 'starfall': ctx.globalCompositeOperation = 'lighter'; for (let i = 1; i < 5; i++) ctx.drawImage(glow('#9a80ff'), -8 - i * 3, -8 - i * 9, 16, 16); ctx.drawImage(glow('#ffffff'), -9, -9, 18, 18); star(ctx, 0, 0, 7, t * 6); break;
-    default: ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(glow(col), -10, -10, 20, 20);
-  }
-  ctx.restore();
-}
-function star(ctx, x, y, r, rot) {
-  ctx.fillStyle = '#fffbe0'; ctx.beginPath();
-  for (let i = 0; i < 10; i++) { const a = rot + i * Math.PI / 5, rr = i % 2 ? r * 0.4 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
-  ctx.closePath(); ctx.fill();
-}
+export const drawShots = SA.drawShots;
 /** Boomerangs, lightning, leaps' lance trails, zones (totems, jelly walls, whirlwinds, eclipse rangs). */
 export function drawOverlays(ctx, b, t) {
   for (const s of b.shots) {
     if (s.t < 0) continue;
-    if (s.kind === 'rang') {
-      const [x, y] = P(s.x, s.y, s.u.z + 1);
-      ctx.save(); ctx.translate(x, y); ctx.rotate(t * 22);
-      ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(glow('#7af0d0'), -14, -14, 28, 28); ctx.globalCompositeOperation = 'source-over';
-      ctx.strokeStyle = '#e0fff4'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, 7, 0.3, 2.6); ctx.stroke(); ctx.restore();
-    } else if (s.kind === 'bolt') {
+    if (s.kind === 'bolt') {
       const from = s.from || s.u, [x0, y0] = P(from.x, from.y, (from.z || 0) + 1.3), [x1, y1] = P(s.m.x, s.m.y, s.m.z + 0.9), hold = Math.floor(t * 24);
       if (!s.segs || s.hold !== hold && hold % 3 !== 1) { s.segs = SF.forkBolt(x0, y0, x1, y1, 2, 0.26, 0.8); s.hold = hold; }
       if (!s.sparked) { s.sparked = true; SF.sparks(s.m.x, s.m.y, s.m.z + 0.9, 4, '#ffe86a', 0.8, 0.6); }
@@ -300,50 +252,10 @@ export function drawOverlays(ctx, b, t) {
     }
   }
   for (const z of b.zones) {
+    if (SK.ZONES.has(z.kind)) { SK.drawZone(ctx, z, t, b); continue; }
     const [x, y] = P(z.x, z.y, z.z), fade = Math.min(1, z.t * 2);
     ctx.globalAlpha = fade;
     switch (z.kind) {
-      case 'totem':
-        ctx.strokeStyle = 'rgba(255,232,106,0.35)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x, y, z.r * 45, z.r * 22.6, 0, 0, TAU); ctx.stroke();
-        ctx.fillStyle = '#5a3a1e'; ctx.fillRect(x - 5, y - 46, 10, 46); ctx.fillStyle = '#5ac8a0'; ctx.fillRect(x - 8, y - 50, 16, 10); ctx.fillStyle = '#ffe86a'; ctx.fillRect(x - 3, y - 47, 6, 4);
-        ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(glow('#ffe86a'), x - 20, y - 68, 40, 40); ctx.globalCompositeOperation = 'source-over';
-        if (chance(0.3)) { const a = rand(TAU), r = rand(0.5, z.r); spawn({ x: z.x + Math.cos(a) * r, y: z.y + Math.sin(a) * r, z: z.z + 0.2, vz: 3, life: 0.2, size: 3, size1: 1, color: '#fff6a0', add: true }); }
-        // the totem's zaps: a forked bolt from its crown to a foe in reach every few frames, a pool of light at its foot
-        ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = fade * (0.35 + 0.15 * Math.sin(t * 17)); ctx.drawImage(glow('#9ad8ff'), x - z.r * 40, y - z.r * 20, z.r * 80, z.r * 40); ctx.globalAlpha = fade; ctx.globalCompositeOperation = 'source-over';
-        if (!(t < z.nextZap)) {
-          z.nextZap = t + rand(0.14, 0.28);
-          const foes = b.monsters.filter((m) => (m.x - z.x) ** 2 + (m.y - z.y) ** 2 < z.r * z.r);
-          if (foes.length) { const m = foes[Math.floor(rand(foes.length))]; SF.forkStrike(z.x, z.y, z.z, m.x, m.y, m.z, { color: '#c8e8ff', w: 3.6, dur: 0.22, branches: 2, lift0: 48, lift1: 16 }); }
-        }
-        break;
-      case 'jelly': {
-        ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(glow('#4ab8ff'), x - 50, y - 36, 100, 56); ctx.globalCompositeOperation = 'source-over';
-        ctx.fillStyle = 'rgba(60,150,255,0.55)'; ctx.beginPath(); ctx.ellipse(x, y - 10 + Math.sin(t * 6) * 2, 34, 22, 0, 0, TAU); ctx.fill();
-        ctx.fillStyle = 'rgba(200,240,255,0.5)'; ctx.beginPath(); ctx.ellipse(x - 10, y - 20, 9, 5, -0.4, 0, TAU); ctx.fill();
-        break;
-      }
-      case 'whirl': {
-        ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = 'rgba(255,170,110,0.8)'; ctx.lineWidth = 3;
-        for (let i = 0; i < 3; i++) { const a = t * 14 + i * 2.1; ctx.beginPath(); ctx.ellipse(x, y - 14, z.r * 40, z.r * 20, 0, a, a + 1.4); ctx.stroke(); }
-        ctx.globalCompositeOperation = 'source-over';
-        break;
-      }
-      case 'eclipse': {
-        const [rx, ry] = P(z.x + Math.cos(z.ang) * z.r, z.y + Math.sin(z.ang) * z.r, z.z + 1);
-        ctx.save(); ctx.translate(rx, ry); ctx.rotate(t * 18);
-        ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(glow('#9af0ff'), -30, -30, 60, 60); ctx.globalCompositeOperation = 'source-over';
-        ctx.fillStyle = '#eafcff'; ctx.beginPath(); ctx.arc(0, 0, 14, 0, TAU); ctx.arc(5, -3, 12, 0, TAU, true); ctx.fill('evenodd'); ctx.restore();
-        break;
-      }
-      case 'palms': {
-        ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.35 + 0.15 * Math.sin(t * 30); ctx.strokeStyle = '#ffd890'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.ellipse(x, y, z.r * 45, z.r * 22.6, 0, 0, TAU); ctx.stroke(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
-        if (chance(0.55)) { const a = rand(TAU), r = rand(0.2, z.r); SF.crossFlare(z.x + Math.cos(a) * r, z.y + Math.sin(a) * r, z.z, { color: chance(0.5) ? '#ffd890' : '#ffffff', s: rand(0.25, 0.5), dur: 0.12, lift: rand(8, 26) }); }
-        break;
-      }
-      case 'crows':
-        for (let i = 0; i < 10; i++) { const a = t * 3 + i * 0.63, r = z.r * (0.4 + 0.5 * ((i * 37) % 10) / 10); const [cx, cy] = P(z.x + Math.cos(a) * r, z.y + Math.sin(a) * r, z.z + 1.8 + Math.sin(t * 5 + i)); drawProjectile(ctx, 'crow', cx, cy, a + 1.57, '#000', t + i); }
-        break;
     }
     ctx.globalAlpha = 1;
   }
@@ -382,10 +294,10 @@ export function drawOverlays(ctx, b, t) {
 }
 export function drawParticles(ctx) {
   for (const p of parts) {
-    if (!p.life) continue;
+    if (!p.life || p.t < 0) continue;
     const k = p.t / p.life, s = p.size + (p.size1 - p.size) * k, [x, y] = P(p.x, p.y, p.z), a = 1 - k * k;
-    if (p.kind === 'note') { ctx.globalAlpha = a; ctx.fillStyle = p.color; ctx.font = `bold ${s | 0}px serif`; ctx.textAlign = 'center'; ctx.fillText(p.glyph || '♪', x, y); continue; }
-    if (p.kind === 'crow') { ctx.globalAlpha = a; drawProjectile(ctx, 'crow', x, y, Math.atan2(p.vy, p.vx), '#000', p.t * 3); continue; }
+    if (p.kind === 'note') { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a * 0.6; ctx.drawImage(glow(p.color), x - s, y - s, s * 2, s * 2); ctx.globalCompositeOperation = 'source-over'; SA.drawNote(ctx, x, y, p.glyph, s * 1.3, a); continue; }
+    if (p.kind === 'crow') { SA.drawCrow(ctx, x, y, Math.atan2(p.vy, p.vx), p.t + p.life, 13, a); continue; }
     if (p.add) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a; ctx.drawImage(glow(p.color), x - s * 2, y - s * 2, s * 4, s * 4); ctx.globalCompositeOperation = 'source-over'; }
     else { ctx.globalAlpha = a; ctx.fillStyle = p.color; ctx.fillRect(x - s / 2, y - s / 2, s, s); }
   }
@@ -416,5 +328,5 @@ export function drawTexts(ctx, minY = -Infinity) {
   }
   ctx.globalAlpha = 1;
 }
-export function clearFx() { parts.length = 0; texts.length = 0; rings.length = 0; flashes.length = 0; SF.clear(); }
+export function clearFx() { parts.length = 0; texts.length = 0; rings.length = 0; flashes.length = 0; SF.clear(); SA.clearShots(); SK.clearSkills(); }
 export { shade };

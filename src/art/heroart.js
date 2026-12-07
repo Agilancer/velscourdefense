@@ -337,11 +337,11 @@ export function heroCanvas(L, hd = 2) {
   // the held pieces in the armor's fists (the main hand wins a hand both want); a piece held behind the body (the
   // Rogue's second dagger) goes under the hero
   const cl = ART.classes[L.cls], fists = heldIndex.fists[L.cls]?.[clamp(L.armor | 0, 1, meta.armor.n) - 1], pieces = [];
-  for (const [set, i, fin] of [[cl.offhand, L.offhand, L.offFin], [cl.weapon, L.weapon, L.weaponFin]]) {
+  for (const [set, i, fin, slot] of [[cl.offhand, L.offhand, L.offFin, 'offhand'], [cl.weapon, L.weapon, L.weaponFin, 'weapon']]) {
     if (!set || i < 0 || !heldSets[set] || !fists) continue;
     const S = heldSets[set], d = S.meta.designs[i], F = fists[S.meta.hand];
     if (!d || !F) continue;
-    pieces.push({ set, i, fin, d, hand: S.meta.hand, x: F[0] + d.off[0], y: F[1] + d.off[1], shadow: S.meta.shadow, behind: !!S.meta.behind });
+    pieces.push({ set, i, fin, d, hand: S.meta.hand, fist: F, slot, x: F[0] + d.off[0], y: F[1] + d.off[1], shadow: S.meta.shadow, behind: !!S.meta.behind, behindN: +S.meta.behind || 0 });
   }
   if (pieces.length === 2 && pieces[0].hand === pieces[1].hand) pieces.shift();
   // a painted hero whose weapon's painting has not landed yet borrows the pixel piece (smoothed) and is not kept, so
@@ -353,7 +353,7 @@ export function heroCanvas(L, hd = 2) {
     return b ? { s: b.img, x0: p.x + b.ox, y0: p.y + b.oy, q: HDK } : { s: heldCanvas(p.set, p.i, p.fin, L.element, 'held'), x0: p.x, y0: p.y, q: 1 };
   };
   const put = (S, dx = 0, dy = 0, img = S.s) => { x.imageSmoothingEnabled = (S.q > 1 && S.q !== hd) || (!!big && S.q === 1); x.imageSmoothingQuality = 'high'; x.drawImage(img, (S.x0 + dx) * hd, (S.y0 + dy) * hd, img.width * hd / S.q, img.height * hd / S.q); };
-  for (const p of pieces) if (p.behind) { const S = sprite(p); if (S.s) put(S); }
+  for (const p of pieces) if (p.behind) { const S = (p.S = sprite(p)); if (S.s) put(S); }
   if (big) x.drawImage(big, 0, 0);
   else { x.imageSmoothingEnabled = false; x.drawImage(armorCanvas(L.cls, L.armor, L.armorFin), 0, 0, FRAME_W * hd, FRAME_H * hd); }
   if (L.helm > 0) {
@@ -373,7 +373,7 @@ export function heroCanvas(L, hd = 2) {
   }
   for (const p of pieces) {
     if (p.behind) continue;
-    const S = sprite(p);
+    const S = (p.S = sprite(p));
     if (!S.s) continue;
     if (p.shadow) { // a contact shadow: the piece's silhouette, offset, darkening only the hero under it
       const t = makeCanvas(S.s.width, S.s.height), tx = t.getContext('2d');
@@ -386,6 +386,13 @@ export function heroCanvas(L, hd = 2) {
   }
   c.feet = meta.feet * hd; c.headTop = meta.headTop * hd; c.hd = hd; c.hdArt = !!big;
   c.pts = pieces.map((p) => ({ set: p.set, x: p.x, y: p.y, pts: p.d.pts, rarity: p.d.rarity }));
+  // the pieces' effect points in frame art px (fist-relative in the set's data), for the weapon and gem effects (heldfx.js)
+  c.pieces = pieces.map((p) => {
+    const f = p.fist, P = p.d.pts || {}, pt = (q) => q && [f[0] + q[0], f[1] + q[1], q[2]];
+    const S = p.S?.s && p.S, art = S && { img: S.s, x: S.x0, y: S.y0, w: S.s.width / S.q, h: S.s.height / S.q };   // its picture, for the enchant's glow
+    return { slot: p.slot, rarity: p.d.rarity | 0, element: p.d.element, behind: p.behind, behindN: p.behindN, art,
+      pts: { head: pt(P.head) || [f[0], f[1], 4], tip: pt(P.tip), line: P.line && [pt(P.line[0]), pt(P.line[1])], orbit: pt(P.orbit), slots: (P.slots || []).map(pt) } };
+  });
   if (stopgap) { c.stopgap = true; return c; }
   return lru(heroCache, big ? 40 : 64, key, c);
 }

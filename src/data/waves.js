@@ -99,7 +99,7 @@ function buildRosters() {
   const rng = new RNG('rosters'), uses = new Map(), use = (m) => uses.set(m.id, (uses.get(m.id) || 0) + 1), used = (m) => uses.get(m.id) || 0;
   // stages 1-300 march the monsters they always did; Act VI (301+) only City State Phobos' own (x6), whose painted
   // bosses are captains and giants both
-  const pools = (x6) => { const M = ART.monsters.filter((m) => !!m.x6 === x6); return { regular: M.filter((m) => !m.lone && !m.boss), captains: M.filter((m) => m.boss && (x6 || !m.lone)), giants: M.filter((m) => m.lone) }; };
+  const pools = (x6) => { const M = ART.monsters.filter((m) => !!m.x6 === x6 && !m.fam); return { regular: M.filter((m) => !m.lone && !m.boss), captains: M.filter((m) => m.boss && (x6 || !m.lone)), giants: M.filter((m) => m.lone) }; };
   const P0 = pools(false), P6 = pools(true);
   const named = (name) => ART.monsters.find((m) => m.name === name);
   const out = [];
@@ -124,7 +124,45 @@ function buildRosters() {
     roster.warlord = L.warlord ? [giant(R.warlord)] : L.n >= 61 && !L.boss && !L.lieutenant ? [giant('')] : [];
     out.push(roster);
   }
+  enrich(out);
   return out;
+}
+// The families VELSCOUR grew later (art index `fam`) march where they belong, added on top of each stage's first roster
+// with their own random stream: the waves' sizes and roles, and so the fitted difficulty, are untouched; a role's list
+// only gets longer (the new monsters take turns with the old). The families' giants lead there as captains.
+const FAM_REGIONS = { sand: ['sand', 'glasswind', 'sunken'], castle: ['ironcrown', 'rampart', 'phobos'], breach: ['rift', 'veilscar', 'breach', 'throne', 'hall'], air: ['drowned', 'towerring'] };
+const WINGED = new Set(['bat', 'gargoyle']);   // no ground role takes them: they fly
+function enrich(out) {
+  const rng = new RNG('rosters-families'), uses = new Map(), used = (m) => uses.get(m.id) || 0, use = (m) => { uses.set(m.id, used(m) + 1); return m.id; };
+  for (const [fam, regions] of Object.entries(FAM_REGIONS)) {
+    const M = ART.monsters.filter((m) => m.fam === fam), regular = M.filter((m) => !m.lone && !m.boss), captains = M.filter((m) => m.boss && !m.lone), giants = M.filter((m) => m.lone);
+    if (!M.length) continue;
+    for (const L of LEVELS) {
+      if (!regions.includes(L.region)) continue;
+      const roster = out[L.n - 1], inStage = new Set(), taste = TASTE[L.region] || {}, add = L.n <= 80 ? 2 : 3;
+      const score = (m) => ((taste.els || []).includes(m.el) ? 0.6 : 0) + rng.next() * 1.5 - used(m) * 2;
+      for (const role of HORDE) {
+        const def = ROLES[role];
+        if (def.from > L.n) continue;
+        const c = regular.filter((m) => !inStage.has(m.id) && (role === 'flyer' ? m.fly : !m.fly && def.arches.includes(m.arch))).sort((a, b) => score(b) - score(a)).slice(0, add);
+        for (const m of c) { inStage.add(m.id); roster[role].push(use(m)); }
+      }
+      if (roster.captain.length) { const c = captains.filter((m) => !inStage.has(m.id)).sort((a, b) => score(b) - score(a))[0]; if (c) { inStage.add(c.id); roster.captain.push(use(c)); } }
+      // the family's giants lead as captains (the warlords stay the old ones: every monster that marched still does)
+      if (roster.captain.length && giants.length) { const g = giants.slice().sort((a, b) => used(a) - used(b) || rng.next() - 0.5)[0]; inStage.add(g.id); roster.captain.push(use(g)); }
+    }
+    // any the stages did not take yet go where they fit with the fewest faces already, so every one of them marches
+    const stages = LEVELS.filter((L) => regions.includes(L.region));
+    for (const m of M) {
+      if (used(m)) continue;
+      let best = null, bl = Infinity;
+      for (const L of stages) {
+        const roster = out[L.n - 1], fits = m.lone || m.boss ? ['captain'] : HORDE.filter((r) => ROLES[r].from <= L.n && (r === 'flyer' ? m.fly || WINGED.has(m.arch) : !m.fly && ROLES[r].arches.includes(m.arch)));
+        for (const r of fits) if (roster[r].length && roster[r].length < bl) { bl = roster[r].length; best = [roster, r]; }
+      }
+      if (best) best[0][best[1]].push(use(m));
+    }
+  }
 }
 /** Which painted monsters play each role in stage n. */
 export function stageRoster(n) {

@@ -66,6 +66,14 @@ const puffCaches = [0, 1, 2, 3].map((v) => sprites(64, (x, r, g, b) => {
   x.fillStyle = q; x.fillRect(0, 0, 64, 64);
 }));
 const puffSprite = (col, v = 0) => puffCaches[v & 3](col);
+// smoke off a blast: the same lumps with a darker core and a rim lit round them (no flat grey balloons)
+const smokeCaches = [0, 1, 2, 3].map((v) => sprites(64, (x, r, g, b) => {
+  x.drawImage(puffMask(v), 0, 0); x.globalCompositeOperation = 'source-in';
+  const q = x.createRadialGradient(28, 28, 2, 32, 32, 30), c = (k, d) => `rgb(${Math.min(255, r * k + d) | 0},${Math.min(255, g * k + d) | 0},${Math.min(255, b * k + d) | 0})`;
+  q.addColorStop(0, c(0.5, 0)); q.addColorStop(0.55, c(0.8, 0)); q.addColorStop(0.85, c(1.15, 34)); q.addColorStop(1, c(1.3, 50));
+  x.fillStyle = q; x.fillRect(0, 0, 64, 64);
+}));
+const smokeSprite = (col, v = 0) => smokeCaches[v & 3](col);
 // flame tongues: a teardrop with a wavy lick, base at the bottom
 const tongueCaches = [0, 1, 2].map((v) => sprites(64, (x, r, g, b) => {
   x.save(); x.scale(0.5, 1);
@@ -187,7 +195,7 @@ function puffs(x, y, z, n, col, size, o = {}) {
   for (let i = 0; i < N(n); i++) {
     const a = rand(TAU), s = (o.spread ?? 0.4) * rand(0.2, 1);
     mote({ k: 'puff', x: x + rand(-0.15, 0.15), y: y + rand(-0.15, 0.15), z: z + rand(0, 0.3), vx: Math.cos(a) * s, vy: Math.sin(a) * s, vz: rand(0.4, 1.4) * (o.up ?? 1), drag: o.drag ?? 1.5,
-      life: rand(0.8, 1.4) * (o.life ?? 1), size: size * rand(0.6, 1), size1: size * rand(1.8, 2.4), col, alpha: o.alpha ?? 0.5, v: randi(0, 3), vr: rand(-0.8, 0.8), add: !!o.add });
+      life: rand(0.55, 0.8) * (o.life ?? 1), size: size * rand(0.6, 1), size1: size * rand(1.8, 2.4), col, alpha: Math.min(0.35, o.alpha ?? 0.35), v: randi(0, 3), vr: rand(-0.8, 0.8), add: !!o.add, rim: !o.add });
   }
 }
 function shards(x, y, z, n, cols, force = 1, o = {}) {
@@ -212,7 +220,7 @@ function drawMotes(ctx) {
     if (p.k === 'puff') {
       const s = lerp(p.size, p.size1, easeOut(k)), a = p.alpha * Math.min(1, k * 8) * (1 - k);
       ctx.globalCompositeOperation = p.add ? 'lighter' : 'source-over'; ctx.globalAlpha = a;
-      const T = ctx.getTransform(); ctx.translate(x, y); ctx.rotate(p.rot); ctx.drawImage(puffSprite(p.col, p.v), -s, -s * (p.sq || 1), s * 2, s * 2 * (p.sq || 1)); ctx.setTransform(T);
+      const T = ctx.getTransform(); ctx.translate(x, y); ctx.rotate(p.rot); ctx.drawImage((p.rim ? smokeSprite : puffSprite)(p.col, p.v), -s, -s * (p.sq || 1), s * 2, s * 2 * (p.sq || 1)); ctx.setTransform(T);
     } else if (p.k === 'spark') { // a white head leading, a coloured tail stretched by its speed
       const [tx, ty] = P(p.x - p.vx * 0.035, p.y - p.vy * 0.035, p.z - p.vz * 0.035), a = k < 0.6 ? 1 : (1 - k) / 0.4;
       ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
@@ -238,12 +246,30 @@ function drawMotes(ctx) {
 // ---------------------------------------------------------------- the effects
 const effects = { ground: [], top: [] };
 const add = (e, layer = 'top') => { const L = effects[layer]; if (L.length > (host.low ? 70 : 140)) L.shift(); L.push(e); return e; };
+/** what a blast lays on the floor (its dark, its light, its rings), drawn in the ground layer, under the bodies */
+class Under {
+  constructor(of) { this.of = of; this.t = 0; }
+  update(dt) { this.t += dt; return this.t < this.of.dur; }
+  draw(ctx) { this.of.drawFloor(ctx); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
+}
+const under = (e) => { add(new Under(e), 'ground'); return add(e); };
+// the exposure budget: the big pops of late (where, how wide, when). One going off within 1.5 tiles and 0.3 s of another
+// draws its hot core and star at 0.35 (a crowd under a barrage must not burn to white), and a foe inside one in its first
+// 0.15 s skips its hit flash (battle/render.js: the pop is the flash)
+const pops = []; let clock = 0;
+function popAt(x, y, r) {
+  let dim = 1;
+  for (const p of pops) if (clock - p.t < 0.3 && Math.hypot(p.x - x, p.y - y) < 1.5) { dim = 0.35; break; }
+  pops.push({ x, y, r, t: clock }); if (pops.length > 32) pops.shift();
+  return dim;
+}
+export const inPop = (x, y) => pops.some((p) => clock - p.t < 0.15 && Math.hypot(p.x - x, p.y - y) < p.r);
 
 const HOLDS = [2, 1, 3, 1, 2];
 /** the canonical bolt from one point to another (levels), re-jagged on a 2-1-3 frame hold, eroding at the end */
 class ForkStrike {
   constructor(x0, y0, z0, x1, y1, z1, o = {}) {
-    Object.assign(this, { x0, y0, z0, x1, y1, z1, t: 0, dur: o.dur || 0.3, col: o.color || '#a8ccff', w: o.w || 3, n: o.branches ?? 3, hold: 0, hi: 0, lift0: o.lift0 ?? 18, lift1: o.lift1 ?? 14 });
+    Object.assign(this, { x0, y0, z0, x1, y1, z1, t: 0, dur: o.dur || 0.3, col: o.color || '#a8ccff', w: o.w || 3, n: o.branches ?? 3, hold: 0, hi: 0, lift0: o.lift0 ?? 18, lift1: o.lift1 ?? 14, A: o.alpha ?? 1 });
     this.body = deep(this.col); this.build();
     sparks(x1, y1, z1 + 0.6, 5, this.col, 0.8);
   }
@@ -258,7 +284,7 @@ class ForkStrike {
     return this.t < this.dur;
   }
   draw(ctx) {
-    const k = this.t / this.dur, a = k < 0.06 ? 1 : (1 - k) * (0.75 + 0.25 * Math.sin(this.t * 90)), branchA = Math.max(0, 1 - k * 2.2);
+    const k = this.t / this.dur, a = (k < 0.06 ? 1 : (1 - k) * (0.75 + 0.25 * Math.sin(this.t * 90))) * this.A, branchA = Math.max(0, 1 - k * 2.2);
     underlay(ctx, [this.segs[0]], this.w, a);
     ctx.globalCompositeOperation = 'lighter';
     drawBolt(ctx, [this.segs[0]], this.col, a, this.w, 1, this.body);
@@ -276,7 +302,7 @@ export const forkStrike = (x0, y0, z0, x1, y1, z1, o) => add(new ForkStrike(x0, 
  *  floor, a crackling shock ring a beat later, sparks and smoke. color gold for holy light. */
 class SkyStrike {
   constructor(x, y, z, o = {}) {
-    Object.assign(this, { x, y, z, t: 0, lead: o.lead ?? 0.12, r: o.r || 1, col: o.color || '#a8ccff', w: o.w || 4, big: o.big || 1, hold: 0, hi: 0 });
+    Object.assign(this, { x, y, z, t: 0, lead: o.lead ?? 0.12, r: o.r || 1, col: o.color || '#a8ccff', w: o.w || 4, big: o.big || 1, hold: 0, hi: 0, A: o.alpha ?? 1 });
     this.dur = this.lead + 0.42; this.body = deep(this.col); this.disc = 40 * this.big;
     const [gx, gy] = P(x, y, z), top = gy - 300 * this.big, sx = gx - 50 * this.big + rand(-20, 20);
     this.g = [gx, gy]; this.top = [sx, top];
@@ -290,7 +316,7 @@ class SkyStrike {
       sparks(this.x, this.y, this.z + 0.1, 16 * this.big, this.col, 1.1 * this.big);
       puffs(this.x, this.y, this.z, 3, '#2a2c3c', 10 * this.big, { alpha: 0.38 });
       add(new Scorch(this.x, this.y, this.z, 0.45 * this.big, '#080a1a'), 'ground');
-      host.shake(3 + 3 * this.big); if (this.big >= 1.2) host.flash(this.col, 0.12);
+      host.shake(3 + 3 * this.big); if (this.big >= 1.2) host.flash(this.col, 0.12, this.x, this.y, this.z);
     }
     if (this.t >= this.lead && (this.hold -= dt * 60) <= 0 && this.t < this.dur - 0.15) { this.hold = HOLDS[this.hi++ % 5]; this.build(); }
     return this.t < this.dur;
@@ -308,11 +334,11 @@ class SkyStrike {
       floorGlow(ctx, gx, gy, 18 * this.big * f, this.body, 0.45 * f);
     }
     if (this.t >= this.lead) {
-      const u = this.t - this.lead, k = u / (this.dur - this.lead), a = u < 0.05 ? 1 : (1 - k) * (0.7 + 0.3 * Math.sin(u * 80)), branchA = Math.max(0, 1 - k * 2.4);
+      const u = this.t - this.lead, k = u / (this.dur - this.lead), a = (u < 0.05 ? 1 : (1 - k) * (0.7 + 0.3 * Math.sin(u * 80))) * this.A, branchA = Math.max(0, 1 - k * 2.4);
       underlay(ctx, [this.segs[0]], this.w, a); ctx.globalCompositeOperation = 'lighter';
       drawBolt(ctx, [this.segs[0]], this.col, a, this.w, 0.8, this.body);
       if (branchA > 0) drawBolt(ctx, this.segs.slice(1), this.col, a * branchA, this.w, 1, this.body);
-      if (u < 0.034) floorGlow(ctx, gx, gy, this.disc, '#ffffff', 0.6);
+      if (u < 0.034) floorGlow(ctx, gx, gy, this.disc, '#ffffff', 0.6 * this.A);
       floorGlow(ctx, gx, gy, this.disc * 0.85, this.body, 0.5 * (1 - k));
       if (u > 0.08) { const q = Math.min(1, (u - 0.08) / 0.3); crackle(ctx, gx, gy, this.r * R2PX * (0.2 + 0.8 * easeOut(q)), 1 - q, this.col, u, 3); }
       coreLine(ctx, this.segs[0].p, Math.round(this.w * 0.55), Math.max(0, 1 - k));
@@ -338,7 +364,7 @@ class CrossFlare {
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   }
 }
-export const crossFlare = (x, y, z, o) => add(new CrossFlare(x, y, z, o));
+export const crossFlare = (x, y, z, o) => add(new CrossFlare(x, y, z, o), o?.layer);
 
 /** a burn on the floor, fading slowly */
 class Scorch {
@@ -363,13 +389,15 @@ class Shock {
     if (this.t < 0) return;
     const k = this.t / this.dur, [x, y] = P(this.x, this.y, this.z), R = this.front() * R2PX, f = 1 - k, bw = 7 + this.r * 1.5;
     ctx.globalCompositeOperation = 'source-over'; ctx.strokeStyle = '#0c0604';
-    for (const [w, al] of [[bw, 0.1], [bw * 0.55, 0.12], [bw * 0.25, 0.14]]) { ctx.lineWidth = w; ctx.globalAlpha = al * f * 1.6; ctx.beginPath(); floorEllipse(ctx, x, y, Math.max(1, R - 2 - bw * 0.5)); ctx.stroke(); }
-    ctx.lineWidth = 1.5; ctx.globalAlpha = 0.5 * f; ctx.beginPath(); floorEllipse(ctx, x, y + 1.2, R + 1.2); ctx.stroke();
+    for (const [w, al] of [[bw, 0.1], [bw * 0.55, 0.12], [bw * 0.25, 0.14]]) { ctx.lineWidth = w; ctx.globalAlpha = al * f * f * 1.6; ctx.beginPath(); floorEllipse(ctx, x, y, Math.max(1, R - 2 - bw * 0.5)); ctx.stroke(); }
+    ctx.lineWidth = 1.5; ctx.globalAlpha = 0.5 * f * f; ctx.beginPath(); floorEllipse(ctx, x, y + 1.2, R + 1.2); ctx.stroke();
     ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = this.col; ctx.lineCap = 'round';
-    ctx.globalAlpha = 0.95 * f; ctx.lineWidth = Math.round(1 + 2.4 * f); ctx.beginPath(); floorEllipse(ctx, x, y, R, 0.15, Math.PI - 0.15); ctx.stroke();
-    ctx.lineWidth = Math.round(1 + 1.4 * f); ctx.beginPath(); floorEllipse(ctx, x, y, R, -0.15, 0.15); floorEllipse(ctx, x, y, R, Math.PI - 0.15, Math.PI + 0.15); ctx.stroke();
-    ctx.globalAlpha = 0.6 * f; ctx.lineWidth = 1; ctx.beginPath(); floorEllipse(ctx, x, y, R, Math.PI + 0.15, TAU - 0.15); ctx.stroke();
-    if (k < 0.3) { ctx.strokeStyle = '#ffffff'; ctx.globalAlpha = 0.65 * (1 - k / 0.3); ctx.beginPath(); floorEllipse(ctx, x, y, R, 0.5, Math.PI - 0.5); ctx.stroke(); }
+    // (a flat ring floats wherever the ground steps up or down: its far side and flanks go first, the near arc last)
+    ctx.globalAlpha = 0.95 * f * Math.sqrt(f); ctx.lineWidth = Math.round(1 + 2.4 * f); ctx.beginPath(); floorEllipse(ctx, x, y, R, 0.15, Math.PI - 0.15); ctx.stroke();
+    ctx.globalAlpha = 0.9 * f * f; ctx.lineWidth = Math.round(1 + 1.4 * f); ctx.beginPath(); floorEllipse(ctx, x, y, R, -0.15, 0.15); floorEllipse(ctx, x, y, R, Math.PI - 0.15, Math.PI + 0.15); ctx.stroke();
+    ctx.globalAlpha = 0.55 * f * f * f; ctx.lineWidth = 1; ctx.beginPath(); floorEllipse(ctx, x, y, R, Math.PI + 0.15, TAU - 0.15); ctx.stroke();
+    const wk = 0.08 / this.dur;   // its white edge: a blink (0.08 s), then only its colour
+    if (k < wk) { ctx.strokeStyle = '#ffffff'; ctx.globalAlpha = 0.6 * (1 - k / wk); ctx.beginPath(); floorEllipse(ctx, x, y, R, 0.5, Math.PI - 0.5); ctx.stroke(); }
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   }
 }
@@ -378,23 +406,31 @@ export const shockwave = (x, y, z, r, o) => add(new Shock(x, y, z, r, o), 'groun
 // the layered fire explosion: an additive heart wrapped in soot that swallows it as it cools and climbs, then smoke
 const HEART = ['#ffe9a8', '#ffc45a', '#ff9a30', '#f06a1c', '#c8420e', '#8a2608'];
 export const PAL = {
-  fire: { heart: HEART, soot: '#3a1408', smoke: '#6a5a50', spark: '#ffc050', light: '#ff6a18', ring: '#ffc890' },
-  holy: { heart: ['#ffffff', '#fff6d0', '#ffe08a', '#ffc860', '#d09a30', '#8a6418'], soot: '#4a3410', smoke: '#9a8a70', spark: '#fff0a0', light: '#ffd060', ring: '#fff0c0' },
-  arcane: { heart: ['#ffffff', '#f0d0ff', '#d090ff', '#a060ff', '#6a30d0', '#3a1080'], soot: '#1a0830', smoke: '#5a4a70', spark: '#e0b0ff', light: '#a060ff', ring: '#e0c0ff' },
+  fire: { heart: HEART, soot: '#3a1408', smoke: '#3a2c26', spark: '#ffc050', light: '#ff6a18', ring: '#ffc890', core: '#ffe0a0' },
+  holy: { heart: ['#ffffff', '#fff6d0', '#ffe08a', '#ffc860', '#d09a30', '#8a6418'], soot: '#4a3410', smoke: '#7a6440', spark: '#fff0a0', light: '#ffd060', ring: '#fff0c0' },
+  arcane: { heart: ['#ffffff', '#f0d0ff', '#d090ff', '#a060ff', '#6a30d0', '#3a1080'], soot: '#1a0830', smoke: '#5a4a70', spark: '#e0b0ff', light: '#a060ff', ring: '#e0c0ff', core: '#d8ccff' },
   frost: { heart: ['#ffffff', '#e0f8ff', '#90d8ff', '#40a0ff', '#2060d0', '#102870'], soot: '#0a1830', smoke: '#8aa0b8', spark: '#c0f0ff', light: '#60c0ff', ring: '#d0f4ff' },
-  poison: { heart: ['#f0fff0', '#d0ffa0', '#a0e060', '#70c040', '#409020', '#205010'], soot: '#102008', smoke: '#5a6a48', spark: '#d0ff90', light: '#80e040', ring: '#d0ffb0' },
+  poison: { heart: ['#f0fff0', '#d0ffa0', '#a0e060', '#70c040', '#409020', '#205010'], soot: '#102008', smoke: '#44543a', spark: '#d0ff90', light: '#80e040', ring: '#d0ffb0' },
   shadow: { heart: ['#ffffff', '#e0d0ff', '#9a7aff', '#6a4ad0', '#3a2090', '#1a0840'], soot: '#06020c', smoke: '#3a3048', spark: '#c0a8ff', light: '#7a5aff', ring: '#c8b8ff' },
-  blood: { heart: ['#fff0f0', '#ff9090', '#ff3040', '#d01020', '#8a0010', '#3a0008'], soot: '#200004', smoke: '#5a3a3a', spark: '#ff8080', light: '#ff3040', ring: '#ffb0b0' },
+  blood: { heart: ['#fff0f0', '#ff9090', '#ff3040', '#d01020', '#8a0010', '#3a0008'], soot: '#200004', smoke: '#4a2a2a', spark: '#ff8080', light: '#ff3040', ring: '#ffb0b0' },
 };
 class FireBlast {
   constructor(x, y, z, r, o = {}) {
     const pal = o.pal || PAL.fire;
     Object.assign(this, { x, y, z, r, t: 0, R: r * R2PX, pal, fb: clamp(0.3 + r * 0.1, 0.34, 0.5), ring: r >= 0.6 });
     this.dur = this.fb + 0.3;
+    if (o.meteor) {   // a meteor's blast: solid fire with a dark edge, a column and its smoke cap, burning rocks thrown out
+      this.meteor = true; this.dur = Math.max(this.dur, 0.9);
+      this.rocks = Array.from({ length: host.low ? 5 : 7 }, (_, i) => ({ a: (i / 7) * TAU + rand(-0.35, 0.35), sp: rand(1.3, 2.4), vz: rand(120, 190), life: rand(0.55, 0.8), s: rand(1.8, 2.8) }));
+      // the body's billows: many small lumps (each with a defined edge) rather than a few big soft ones
+      this.bill = Array.from({ length: 16 }, (_, i) => { const a = (i / 16) * TAU + rand(-0.3, 0.3), d = i < 4 ? rand(0, 0.2) : rand(0.3, 0.62); return { dx: Math.cos(a) * d, dy: Math.sin(a) * d * 0.72, s: rand(0.26, 0.38) * (i < 4 ? 1.25 : 1), v: i & 3, up: rand(0.5, 1.5) }; }).sort((p, q) => q.dy - p.dy);
+    }
     const n = clamp(Math.round(4 + r * 3), 5, 11);
     this.lumps = Array.from({ length: n }, (_, i) => { const a = (i / n) * TAU + rand(-0.4, 0.4), d = i ? rand(0.32, 0.62) : 0; return { dx: Math.cos(a) * d, dy: Math.sin(a) * d * 0.8 - (i ? rand(0, 0.15) : 0.12), s: i ? rand(0.4, 0.55) : 0.66, v: i & 3, up: rand(0.6, 1.4), hs: rand(0.85, 1.1) }; });
     sparks(x, y, z + 0.5, Math.min(22, 5 + r * 6), pal.spark, 0.8 + r * 0.3);
-    if (r >= 0.5) add(new Scorch(x, y, z, r * 0.8, pal.soot), 'ground');
+    if (o.scorch) add(new Scorch(x, y, z, ...o.scorch), 'ground'); else if (r >= 0.5) add(new Scorch(x, y, z, r * 0.8, pal.soot), 'ground');
+    this.dim = r >= 0.6 ? popAt(x, y, r * 0.9) : 1;   // its core and flash at 0.35 if another went off right here just now
+    this.core = pal.core || mixHex(pal.heart[1], pal.heart[2], 0.3);
     if (r >= 1) shards(x, y, z, Math.min(10, 3 + r * 3), ['#2a1a12', '#4a2a1a', '#1a1210'], 1 + r * 0.3, { lit: '#ff9a40' });
   }
   geo() { const fbk = Math.min(1, this.t / this.fb), g = easeOut3(Math.min(1, this.t / 0.08)), [x, y] = P(this.x, this.y, this.z); return { x, y, fbk, cy: y - 6 - this.R * (0.34 + 0.3 * easeOut(fbk)), sz: this.R * 0.54 * (0.45 + 0.55 * g + 0.3 * fbk) }; }
@@ -403,44 +439,96 @@ class FireBlast {
     if (!this.smoked && this.t > this.fb * 0.65) { // the soot becomes the smoke
       this.smoked = true;
       const { cy, y, sz } = this.geo();
-      for (const L of this.lumps) { if (Math.random() < 0.35 && this.r < 1) continue; const lr = sz * L.s * 1.15; mote({ k: 'puff', x: this.x + L.dx * sz / 64, y: this.y - L.dx * sz / 64, z: this.z + (y - (cy + L.dy * sz)) / 15, vz: rand(0.6, 1.5), drag: 0.6, life: rand(1.3, 2.2), size: lr * 0.85, size1: lr * 1.7, col: this.pal.smoke, alpha: 0.55, v: L.v, vr: rand(-0.4, 0.4) }); }
+      for (const L of this.lumps) { if (Math.random() < 0.35 && this.r < 1) continue; const lr = sz * L.s * 1.15; mote({ k: 'puff', x: this.x + L.dx * sz / 64, y: this.y - L.dx * sz / 64, z: this.z + (y - (cy + L.dy * sz)) / 15, vz: rand(0.6, 1.5), drag: 0.6, life: rand(0.55, 0.8), size: Math.min(20, lr * 0.85), size1: Math.min(30, lr * 1.7), col: this.pal.smoke, alpha: Math.min(0.3, this.pal.smokeA ?? 0.3), v: L.v, vr: rand(-0.4, 0.4), rim: 1 }); }
     }
     return this.t < this.dur;
   }
-  draw(ctx) {
-    const t = this.t, R = this.R, { x, y, fbk, cy, sz } = this.geo();
-    floorGlow(ctx, x, y, R * 1.05, '#100604', 0.5 * Math.max(0, 1 - t / (this.fb + 0.2)));
+  // what it lays on the floor: drawn in the ground layer (fireBlast() adds an Under), so the bodies stand over it
+  drawFloor(ctx) {
+    const t = this.t, R = this.R, [x, y] = P(this.x, this.y, this.z), fb = this.fb, m = this.meteor;
+    floorGlow(ctx, x, y, R * 1.05, '#100604', (m ? 0.6 : 0.5) * Math.max(0, 1 - t / (fb + (m ? 0.35 : 0.2))));
     ctx.globalCompositeOperation = 'lighter';
-    floorGlow(ctx, x, y, R * 0.95, this.pal.light, 0.45 * Math.max(0, 1 - t / this.fb));
-    if (t < 0.045) { glow(ctx, x, cy, R * 1.4, this.pal.heart[0], 0.5); hot(ctx, x, cy, R * 0.32, '#fff0c8', 0.75); }
+    if (m) floorGlow(ctx, x, y, R * 0.8, '#ff5a10', 0.34 * Math.max(0, 1 - t / fb));
+    else floorGlow(ctx, x, y, R * 0.95, this.pal.light, (this.pal.floorA ?? 0.45) * Math.max(0, 1 - t / fb));
     const rt = (t - 0.06) / 0.26;
-    if (this.ring && rt > 0 && rt < 1) ring(ctx, x, y, R * (0.35 + 0.65 * easeOut3(rt)), this.pal.ring, 0.65 * (1 - rt) * (1 - rt));
+    if ((m || this.ring) && rt > 0 && rt < 1) ring(ctx, x, y, R * (0.35 + 0.65 * easeOut3(rt)), m ? '#ffc890' : this.pal.ring, (m ? 0.5 : 0.65) * (1 - rt) * (1 - rt));
+  }
+  draw(ctx) {
+    if (this.meteor) return this.drawMeteor(ctx);
+    const t = this.t, R = this.R, { x, fbk, cy, sz } = this.geo(), dim = this.dim;
+    // the blink as it goes off: a wide glow in screen (it brightens toward white, never past it) and a white point
+    if (t < 0.045) { ctx.globalCompositeOperation = 'screen'; glow(ctx, x, cy, Math.min(R * 1.4, 60), this.pal.heart[0], 0.45 * dim); ctx.globalCompositeOperation = 'lighter'; hot(ctx, x, cy, R * 0.32, '#ffffff', 0.6 * dim); }
     const fa = 1 - Math.max(0, (t - this.fb) / 0.22);
     if (fa > 0) {
       ctx.globalCompositeOperation = 'source-over';
       const sa = Math.min(0.9, 0.25 + fbk * 0.9) * fa;
       for (const L of this.lumps) lumpAt(ctx, puffSprite(this.pal.soot, L.v), x + L.dx * sz + 2, cy + L.dy * sz - L.up * fbk * R * 0.1 + 3, sz * L.s * 1.38, sa);
       ctx.globalCompositeOperation = 'lighter';
-      for (const L of this.lumps) { const c = this.pal.heart[Math.min(5, Math.floor(fbk * 4.6 + (L.dx || L.dy > -0.1 ? 0.7 : 0)))]; lumpAt(ctx, puffSprite(c, (L.v + 1) & 3), x + L.dx * sz - 1, cy + L.dy * sz - L.up * fbk * R * 0.1 - 1.5, sz * L.s * (1.05 - 0.5 * fbk) * L.hs, 0.9 * (1 - fbk * fbk * 0.5) * fa); }
-      hot(ctx, x, cy, sz * 0.4 * (1 - fbk), '#ffe8b0', 0.85 * (1 - fbk));
+      // (its palest heart at 0.75; a pop on top of another's starts a step cooler and dimmer, so a barrage stays fire)
+      const h0 = dim < 1 ? 1 : 0, ha = dim < 1 ? 0.65 : 1;
+      for (const L of this.lumps) { const i = Math.min(5, h0 + Math.floor(fbk * 4.6 + (L.dx || L.dy > -0.1 ? 0.7 : 0))); lumpAt(ctx, puffSprite(this.pal.heart[i], (L.v + 1) & 3), x + L.dx * sz - 1, cy + L.dy * sz - L.up * fbk * R * 0.1 - 1.5, sz * L.s * (1.05 - 0.5 * fbk) * L.hs, (i ? 0.9 : 0.75) * ha * (1 - fbk * fbk * 0.5) * fa); }
+      hot(ctx, x, cy, sz * 0.4 * (1 - fbk), this.core, 0.85 * (1 - fbk) * dim);
     }
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   }
 }
-export function fireBlast(x, y, z, r, o = {}) { add(new FireBlast(x, y, z, r, o)); if (r >= 1.6) shockwave(x, y, z, r * 1.1, { delay: 0.06, color: (o.pal || PAL.fire).ring }); }
+// the meteor's: value structure, not a pastel ball. Under the body a soot layer set low and right, so the mass keeps a
+// dark lower edge; the body's lumps solid deep orange-red, cooling to soot; the fire laid over them in light, smaller and
+// set up-left, so the edge stays dark; a white-yellow core in the inner third for a beat; a column climbing 50 px under a
+// flat dark cap; burning rocks thrown out on arcs, each with a short fire trail
+FireBlast.prototype.drawMeteor = function (ctx) {
+  const t = this.t, R = this.R, { x, fbk, cy, sz } = this.geo(), fb = this.fb;
+  const fa = 1 - Math.max(0, (t - fb) / 0.3), cu = easeOut(Math.min(1, t / 0.4)), ca = fa * Math.min(1, t / 0.05);
+  if (fa > 0) {
+    const top = cy - sz * (0.3 + 0.9 * cu), col = [0.2, 0.36, 0.52, 0.68, 0.84, 1].map((k, i) => [x + Math.sin(i * 1.7 + t * 3) * 2.5, cy + (top - cy) * k, sz * (0.3 - k * 0.12)]);
+    const body = fbk < 0.35 ? '#a82c08' : fbk < 0.7 ? '#6a200a' : '#3a1a10', B = (L) => [x + L.dx * sz, cy + L.dy * sz - L.up * fbk * R * 0.08];
+    ctx.globalCompositeOperation = 'source-over';
+    // soot under everything, low and right; then the column and the body solid
+    for (const [cx2, cy2, r2] of col) lumpAt(ctx, puffSprite('#24100a', 2), cx2 + 2, cy2 + 3, r2 * 1.12, 0.85 * ca);
+    for (const L of this.bill) { const [bx, by] = B(L); lumpAt(ctx, puffSprite('#2a0e06', L.v), bx + 2.5, by + 4, sz * L.s * 1.18 * (1 + 0.2 * fbk), 0.88 * fa); }
+    for (const [cx2, cy2, r2] of col) lumpAt(ctx, puffSprite(body, 3), cx2, cy2, r2, 0.95 * ca);
+    for (const L of this.bill) { const [bx, by] = B(L); lumpAt(ctx, puffSprite(Math.hypot(L.dx, L.dy) > 0.45 && fbk > 0.3 ? '#4a180a' : body, (L.v + 2) & 3), bx, by, sz * L.s * (1 + 0.2 * fbk), 0.95 * fa); }
+    // the cap: a flat dark head of smoke riding the column up
+    if (t > 0.07) { const k = Math.min(1, (t - 0.07) / 0.12), cw = sz * (0.5 + 0.32 * k), capY = top - sz * 0.12; ctx.globalAlpha = 0.9 * fa * k; ctx.drawImage(puffSprite('#2a1a14', 1), x - cw, capY - cw * 0.34, cw * 2, cw * 0.68); ctx.globalAlpha = 0.7 * fa * k; ctx.drawImage(puffSprite('#3a2418', 3), x - cw * 0.6, capY - cw * 0.55, cw * 1.2, cw * 0.56); }
+    // the fire in light, inside the billows and set up-left (so their dark lower edges stay), hotter at the heart
+    ctx.globalCompositeOperation = 'lighter';
+    const fire = fbk < 0.3 ? '#ff9020' : fbk < 0.6 ? '#e85a14' : '#a8380c', fk = (1 - fbk * 0.75) * fa * addK;
+    for (const L of this.bill) { const [bx, by] = B(L), d = Math.hypot(L.dx, L.dy); if (d > 0.6) continue; lumpAt(ctx, puffSprite(fire, (L.v + 1) & 3), x + (bx - x) * 0.8 - 1.5, cy + (by - cy) * 0.8 - 2.5, sz * L.s * 0.72, 0.62 * fk); }
+    for (const [cx2, cy2, r2] of col.slice(0, 4)) lumpAt(ctx, puffSprite(fire, 1), cx2 - 1, cy2 - 1.5, r2 * 0.62, 0.5 * (1 - fbk) * ca * addK);
+    if (fbk < 0.6) lumpAt(ctx, puffSprite('#ffc050', 0), x - 2, cy - 3, sz * 0.36, 0.55 * (1 - fbk / 0.6) * fa * addK);
+    if (t < 0.12) hot(ctx, x - 1, cy - 2, sz * 0.32, t < 0.06 ? '#fff4d8' : '#ffe0a0', 0.95 * (1 - t / 0.12) * this.dim);
+  }
+  // the ejecta: a dark rock with a hot face, its last few places drawn as a tapering trail of fire
+  ctx.lineCap = 'round';
+  for (const e of this.rocks) {
+    const pos = (u) => { const d = e.sp * u, [px, py] = P(this.x + Math.cos(e.a) * d, this.y + Math.sin(e.a) * d, this.z); return [px, py - Math.max(0, e.vz * u - 320 * u * u)]; };
+    if (t > e.life) continue;
+    const f = 1 - t / e.life, [hx, hy] = pos(t);
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 4; i++) { const [ax, ay] = pos(Math.max(0, t - i * 0.025)), [bx, by] = pos(Math.max(0, t - (i + 1) * 0.025)); ctx.strokeStyle = i < 2 ? '#ffb040' : '#ff5a10'; ctx.lineWidth = 2 * (1 - i * 0.2); ctx.globalAlpha = 0.85 * f * (1 - i / 4) * addK; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); }
+    glow(ctx, hx, hy, 6, '#ff7a20', 0.6 * f);
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = f; ctx.fillStyle = '#24120a'; ctx.beginPath(); ctx.arc(hx, hy, e.s, 0, TAU); ctx.fill();
+    ctx.globalCompositeOperation = 'lighter'; hot(ctx, hx - 0.6, hy - 0.6, e.s * 0.9, '#ffc060', 0.7 * f);
+  }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+};
+export function fireBlast(x, y, z, r, o = {}) { under(new FireBlast(x, y, z, r, o)); if (r >= 1.6) shockwave(x, y, z, r * 1.1, { delay: 0.06, color: (o.pal || PAL.fire).ring }); }
 
 /** motes spiral in on comet paths onto a gathering core with a tilted accretion arc; then a pop, a star, rings, sparks */
-const VOIDPAL = ['#ffffff', '#f0d0ff', '#c060ff', '#5a10c0'], SUNPAL = ['#ffffff', '#fff0a0', '#ff9a28', '#c03008'];
-export const IMPLODE = { void: VOIDPAL, sun: SUNPAL, frost: ['#ffffff', '#e0f8ff', '#80d0ff', '#2060d0'], holy: ['#ffffff', '#fff6d0', '#ffd860', '#b08020'] };
+const VOIDPAL = ['#ffffff', '#f0d0ff', '#c060ff', '#5a10c0'], SUNPAL = ['#ffffff', '#fff0a0', '#ff9a28', '#c03008'], NOVAPAL = ['#ffffff', '#e0dcff', '#8a78ff', '#3a24c0'];
+// the pop's hot centre, tinted (pure white only for a blink)
+const CORE = new Map([[VOIDPAL, '#e0b8ff'], [SUNPAL, '#ffe0a0'], [NOVAPAL, '#d8ccff']]);
+export const IMPLODE = { void: VOIDPAL, sun: SUNPAL, nova: NOVAPAL, frost: ['#ffffff', '#e0f8ff', '#80d0ff', '#2060d0'], holy: ['#ffffff', '#fff6d0', '#ffd860', '#b08020'] };
+CORE.set(IMPLODE.frost, '#b8e8ff').set(IMPLODE.holy, '#ffe6a0');
 class Implode {
   constructor(x, y, z, r, pal, lift = 20) {
-    Object.assign(this, { x, y, z, r, t: 0, dur: 0.75, pal, R: r * R2PX, popT: 0.18, dark: pal === VOIDPAL, tilt: rand(-0.5, 0.5), lift });
+    Object.assign(this, { x, y, z, r, t: 0, dur: 0.75, pal, R: r * R2PX, popT: 0.18, dark: pal === VOIDPAL || pal === NOVAPAL, tilt: rand(-0.5, 0.5), lift, core: CORE.get(pal) || pal[1] });
     const tw = Math.random() < 0.5 ? -1 : 1;
     this.motes = Array.from({ length: N(20) }, () => ({ a: rand(TAU), d: rand(0.8, 1.7), z: rand(-14, 34), w: rand(1, 2.6), tw: tw * rand(0.9, 2), dl: rand(0, 0.06), c: Math.random() < 0.6 ? 1 : 2 }));
   }
   update(dt) {
     this.t += dt;
-    if (!this.popped && this.t >= this.popT) { this.popped = true; sparks(this.x, this.y, this.z + this.lift / 15, 24, this.pal[2], 1.2 + this.r * 0.3, 0.6); host.flash(this.pal[2], 0.15); host.shake(3 + this.r * 2); }
+    if (!this.popped && this.t >= this.popT) { this.popped = true; this.dim = popAt(this.x, this.y, Math.min(this.r, 1.2)); sparks(this.x, this.y, this.z + this.lift / 15, 24, this.pal[2], 1.2 + this.r * 0.3, 0.6); host.flash(this.pal[2], 0.15, this.x, this.y, this.z); host.shake(3 + this.r * 2); }
     return this.t < this.dur;
   }
   draw(ctx) {
@@ -462,18 +550,27 @@ class Implode {
       if (this.dark) { ctx.globalCompositeOperation = 'source-over'; glow(ctx, x, cy, cr * 1.6, '#020004', 0.95); ctx.globalCompositeOperation = 'lighter'; hot(ctx, x + cr * 0.6, cy - cr * 0.2, 2.5, this.pal[1], 0.8 * e); }
       else hot(ctx, x, cy, cr * 1.5, this.pal[1], 0.5 + 0.4 * e);
     } else {
-      const k = (this.t - this.popT) / (this.dur - this.popT), g = k < 0.15 ? k / 0.15 : 1, f = 1 - k;
+      // the pop: its light held to ~1.2 tiles (a big one must not wash a crowd in colour), its glow in screen (it lifts
+      // toward white and never past it), a tinted hot centre for 0.15 s and white only for a blink; rings and floor
+      // light in the ground layer (drawFloor)
+      const k = (this.t - this.popT) / (this.dur - this.popT), g = k < 0.15 ? k / 0.15 : 1, f = 1 - k, Rc = Math.min(R, 1.2 * R2PX), hk = (this.t - this.popT) / 0.15, dim = this.dim ?? 1;
+      ctx.globalCompositeOperation = 'screen'; glow(ctx, x, cy, Rc * g, this.pal[2], 0.5 * f * f);
       ctx.globalCompositeOperation = 'lighter';
-      glow(ctx, x, cy, R * g, this.pal[2], 0.55 * f * f); hot(ctx, x, cy, R * 0.2 * g * (1 - k * 0.6), this.pal[1], 0.8 * f);
-      star(ctx, x, cy, R * 1.1 * g * (1 - k * 0.5), this.pal[2], 0.7 * f, 0.2);
-      ring(ctx, x, y, R * (0.2 + 0.8 * easeOut3(k)), this.pal[2], 0.9 * f * f); ring(ctx, x, y, R * (0.15 + 0.75 * easeOut3(k)), this.pal[1], 0.5 * f * f);
-      floorGlow(ctx, x, y, R * 1.1, this.pal[2], 0.3 * f);
-      if (k < 0.07) hot(ctx, x, cy, R * 0.14, '#ffffff', 1);
+      if (hk < 1) hot(ctx, x, cy, Rc * 0.2 * g, this.core, 0.8 * (1 - hk) * dim);
+      star(ctx, x, cy, Rc * 1.1 * g * (1 - k * 0.5), this.pal[2], 0.6 * f * dim, 0.2);
+      if (k < 0.07) hot(ctx, x, cy, R * 0.14, '#ffffff', dim);
     }
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   }
+  drawFloor(ctx) {
+    if (this.t < this.popT) return;
+    const [x, y] = P(this.x, this.y, this.z), R = this.R, k = (this.t - this.popT) / (this.dur - this.popT), f = 1 - k;
+    ctx.globalCompositeOperation = 'lighter';
+    ring(ctx, x, y, R * (0.2 + 0.8 * easeOut3(k)), this.pal[2], 0.7 * f * f); ring(ctx, x, y, R * (0.15 + 0.75 * easeOut3(k)), this.pal[1], 0.4 * f * f);
+    floorGlow(ctx, x, y, Math.min(R, 1.2 * R2PX), this.pal[2], 0.15 * f);
+  }
 }
-export function implode(x, y, z, r, pal = VOIDPAL, lift) { add(new Implode(x, y, z, r, pal, lift)); if (r >= 1.6) shockwave(x, y, z, r, { delay: 0.18, color: pal[1] }); }
+export function implode(x, y, z, r, pal = VOIDPAL, lift) { under(new Implode(x, y, z, r, pal, lift)); if (r >= 1.6) shockwave(x, y, z, r, { delay: 0.18, color: mixHex(pal[1], pal[2], 0.5) }); }
 
 /** a slam's mark: a dent of tilted slabs and angular cracks racing out, tapered dark seams with a lit lip */
 function taperPath(path, p, w0, w1) {
@@ -519,13 +616,13 @@ class Cracks {
   draw(ctx) {
     const k = this.t / this.life, grow = easeOut3(Math.min(1, this.t / 0.14)), fade = Math.min(1, (1 - k) * 3);
     ctx.save();
-    floorGlow(ctx, this.cx, this.cy, this.R * 0.36, '#0a0604', 0.55 * fade);
+    floorGlow(ctx, this.cx, this.cy, this.R * 0.36, '#0a0604', 0.4 * fade);
     ctx.globalAlpha = 0.3 * fade; ctx.fillStyle = '#000000'; ctx.fill(this.shade);
     ctx.globalAlpha = 0.16 * fade; ctx.fillStyle = '#fff0dc'; ctx.fill(this.lit);
     ctx.beginPath(); ctx.ellipse(this.cx, this.cy, this.R * 1.08 * grow + 2, (this.R * 1.08 * grow + 2) * ISO, 0, 0, TAU); ctx.clip();
-    ctx.globalAlpha = 0.92 * fade; ctx.fillStyle = '#0a0604'; ctx.fill(this.path);
-    ctx.globalAlpha = 0.45 * fade; ctx.fillStyle = '#f0e0c8'; ctx.fill(this.lip);
-    if (this.glowCol && this.t < 1.2) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.8 * (1 - this.t / 1.2); ctx.fillStyle = this.glowCol; ctx.fill(this.path); }
+    ctx.globalAlpha = 0.62 * fade; ctx.fillStyle = '#24160c'; ctx.fill(this.path);   // dark earth, not ink, with a warm lip
+    ctx.globalAlpha = 0.4 * fade; ctx.fillStyle = '#ffd8a8'; ctx.fill(this.lip);
+    if (this.t < 1) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (this.glowCol ? 0.8 : 0.45) * (1 - this.t); ctx.fillStyle = this.glowCol || '#ff7a30'; ctx.fill(this.path); }   // embers cooling in the seams
     ctx.restore();
   }
 }
@@ -536,17 +633,18 @@ export function groundSlam(x, y, z, r, o = {}) {
     mote({ k: 'puff', x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, z, vx: Math.cos(a) * s, vy: Math.sin(a) * s, vz: rand(0.6, 1.6), drag: 3, life: rand(0.8, 1.3), size: 6 + r * 1.5, size1: 14 + r * 4, col: o.dust || '#7a6a58', alpha: 0.5, v: randi(0, 3), vr: rand(-1, 1), sq: 0.7 });
   }
   shards(x, y, z, Math.min(14, 5 + r * 4), o.chunks || ['#5a4a3a', '#6a5a48', '#3a3028'], 0.9 + r * 0.4, { size: 1.1 + r * 0.15 });
-  add(new Cracks(x, y, z, r * 0.95, 3.5, o.glow || null), 'ground');
+  add(new Cracks(x, y, z, r * 0.95, 1.6, o.glow || null), 'ground');
   if (r >= 1.2 || o.shock) shockwave(x, y, z, r * 1.15, { color: o.ring || '#ffe0b0' });
   host.shake(Math.min(12, 2 + r * 3));
 }
 
 /** a column of light from the sky: a thin ray feels its way down, then the shaft slams, narrows and fades */
 class Pillar {
-  constructor(x, y, z, col, r = 1) { Object.assign(this, { x, y, z, col, r, t: 0, dur: 0.9 }); this.body = deep(col, 0.25); }
+  // o: dur, maxW (px: the widest it gets), core (its middle's colour) and coreA, floor (the glow at its foot)
+  constructor(x, y, z, col, r = 1, o = {}) { Object.assign(this, { x, y, z, col, r, t: 0, dur: 0.9, maxW: 999, core: '#ffffff', coreA: 0.95, floor: 0.8 }, o); this.body = deep(col, 0.25); }
   update(dt) {
     const was = this.t; this.t += dt;
-    if (was < 0.08 && this.t >= 0.08) { sparks(this.x, this.y, this.z + 0.1, 18, this.col, 1.2, 1.3); host.flash(this.col, 0.12); host.shake(5); }
+    if (was < 0.08 && this.t >= 0.08) { sparks(this.x, this.y, this.z + 0.1, 18, this.col, 1.2, 1.3); host.flash(this.col, 0.12, this.x, this.y, this.z); host.shake(5); }
     if (this.t > 0.08 && Math.random() < 0.6) { const a = rand(TAU), d = rand(0, this.r * 0.5); mote({ k: 'ember', x: this.x + Math.cos(a) * d, y: this.y + Math.sin(a) * d, z: this.z + rand(0, 1), vz: rand(3, 8), life: rand(0.4, 0.8), size: rand(1.5, 2.5), col: this.col }); }
     return this.t < this.dur;
   }
@@ -555,19 +653,19 @@ class Pillar {
     ctx.globalCompositeOperation = 'lighter';
     if (this.t < 0.08) { const f = this.t / 0.08; ctx.strokeStyle = this.col; ctx.globalAlpha = 0.8; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y - H); ctx.lineTo(x, y - H + H * f); ctx.stroke(); }
     else {
-      const k = (this.t - 0.08) / (this.dur - 0.08), w = W * (1.4 - k * 1.1), a = k < 0.1 ? 1 : 1 - (k - 0.1) / 0.9;
-      for (const [ww, c, al] of [[w * 1.8, this.body, 0.35], [w, this.col, 0.75], [w * 0.3, '#ffffff', 0.95]]) {
+      const k = (this.t - 0.08) / (this.dur - 0.08), w = Math.min(this.maxW / 1.8, W * (1.4 - k * 1.1)), a = k < 0.1 ? 1 : 1 - (k - 0.1) / 0.9;
+      for (const [ww, c, al] of [[w * 1.8, this.body, 0.35], [w, this.col, 0.75], [w * 0.3, this.core, this.coreA]]) {
         const g = ctx.createLinearGradient(0, y - H, 0, y); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, c); g.addColorStop(1, c);
         ctx.globalAlpha = a * al * addK; ctx.fillStyle = g; ctx.fillRect(x - ww / 2, y - H, ww, H);
       }
-      floorGlow(ctx, x, y, W * 3.5, this.col, a * 0.8); ring(ctx, x, y, W * (1.5 + 3 * easeOut3(k)), this.col, a);
-      streak(ctx, x, y - 4, 140 * this.r * (1 - k * 0.5), 4, this.col, a * 0.9);
-      hot(ctx, x, y - 6, W * 0.9, '#ffffff', a);
+      floorGlow(ctx, x, y, W * 3.5, this.col, a * this.floor); ring(ctx, x, y, W * (1.5 + 3 * easeOut3(k)), this.col, a * Math.min(1, this.floor * 1.25));
+      streak(ctx, x, y - 4, 140 * this.r * (1 - k * 0.5), 4, this.col, a * 0.9 * Math.min(1, this.floor * 1.25));
+      hot(ctx, x, y - 6, Math.min(W * 0.9, this.maxW * 0.4), this.core, a * this.coreA);
     }
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   }
 }
-export function pillar(x, y, z, col, r) { add(new Pillar(x, y, z, col, r)); }
+export function pillar(x, y, z, col, r, o) { add(new Pillar(x, y, z, col, r, o), o?.layer); }
 
 /** a weapon smear: a tapered crescent swept past the target in the swing's tilted plane, a white edge on its leading rim */
 class Smear {
@@ -614,15 +712,16 @@ class Thrust {
   }
 }
 export function thrust(u, m, col, len) { add(new Thrust(u, m, col, len)); }
-/** a palm strike's shock front: a bulging crescent of compressed air rushing on past the foe, dust thrown off its feet */
+/** a palm strike's shock front: a bulging crescent of compressed air bursting just past the foe (no farther: out on its
+ *  own it read as a stray arc), gone in a quarter second */
 class Front {
   constructor(u, m, col, big = 1) { const [ax, ay] = P(u.x, u.y, u.z, 16), [bx, by] = P(m.x, m.y, m.z, 14); Object.assign(this, { ax, ay, bx, by, col, t: 0, dur: 0.3, big }); this.a = Math.atan2(by - ay, bx - ax); }
   update(dt) { this.t += dt; return this.t < this.dur; }
   draw(ctx) {
-    const k = this.t / this.dur, e = easeOut3(k), f = 1 - k, d = 6 + 34 * e * this.big, x = this.bx + Math.cos(this.a) * d, y = this.by + Math.sin(this.a) * d * 0.7;
+    const k = this.t / this.dur, e = easeOut3(k), f = (1 - k) * (1 - k), d = 4 + 16 * e * this.big, x = this.bx + Math.cos(this.a) * d, y = this.by + Math.sin(this.a) * d * 0.7;
     const T = ctx.getTransform(); ctx.translate(x, y); ctx.rotate(this.a); ctx.scale(0.5, 1);
     ctx.globalCompositeOperation = 'lighter';
-    for (const [r, w, c, al] of [[16 + 14 * e, 7, deep(this.col, 0.25), 0.5], [16 + 14 * e, 3, this.col, 0.9], [16 + 14 * e, 1, '#ffffff', 0.9]]) {
+    for (const [r, w, c, al] of [[13 + 9 * e, 7, deep(this.col, 0.25), 0.5], [13 + 9 * e, 3, this.col, 0.9], [13 + 9 * e, 1, '#ffffff', 0.8]]) {
       ctx.strokeStyle = c; ctx.lineWidth = w * f + 0.5; ctx.globalAlpha = al * f * addK; ctx.beginPath(); ctx.arc(0, 0, r * this.big, -1.1, 1.1); ctx.stroke();
     }
     ctx.setTransform(T);
@@ -667,16 +766,26 @@ export function flameCone(x, y, z, ang, r, n = 18, pal = HEART) {
 }
 /** the Ninja's dash: a dark streak along the path with after-images, gone in a breath */
 class ShadowDash {
-  constructor(pts, col) { this.pts = pts.map(([x, y, z]) => P(x, y, z, 14)); Object.assign(this, { col, t: 0, dur: 0.25 + pts.length * 0.11 }); }
+  // the Ninja's dash from foe to foe: a short curved comet (a tile at most) running along a bowed path, never a beam
+  constructor(pts, col) { this.pts = pts.map(([x, y, z]) => P(x, y, z, 14)); Object.assign(this, { col, t: 0, dur: 0.25 + pts.length * 0.11 }); this.dc = deep(col, 0.3); }
   update(dt) { this.t += dt; return this.t < this.dur; }
   draw(ctx) {
-    const n = this.pts.length - 1, f = Math.min(1, this.t / (this.dur - 0.2)) * n;
+    const n = this.pts.length - 1, f = Math.min(1, this.t / (this.dur - 0.2)) * n * 1.25, fade = 1 - this.t / this.dur * 0.5;
     ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
     for (let i = 0; i < n; i++) {
-      const k = clamp(f - i, 0, 1); if (k <= 0) break;
-      const [ax, ay] = this.pts[i], [bx, by] = this.pts[i + 1], ex = lerp(ax, bx, k), ey = lerp(ay, by, k), age = Math.max(0, f - i - 1), al = Math.max(0, 1 - age * 0.6) * (1 - this.t / this.dur * 0.5);
-      for (const [w, c, a] of [[9, deep(this.col, 0.3), 0.45], [3.5, this.col, 0.9], [1.2, '#ffffff', 1]]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.globalAlpha = a * al * addK; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(ex, ey); ctx.stroke(); }
-      if (k >= 1) { star(ctx, bx, by, 16, this.col, al, i); hot(ctx, bx, by, 5, '#ffffff', al); }
+      const k = f - i * 1.25; if (k <= 0) break;
+      const [ax, ay] = this.pts[i], [bx, by] = this.pts[i + 1], len = Math.hypot(bx - ax, by - ay) || 1, sg = i % 2 ? 0.22 : -0.22;
+      const cx = (ax + bx) / 2 - (by - ay) * sg, cy = (ay + by) / 2 + (bx - ax) * sg, Q = (u) => { const v = 1 - u; return [v * v * ax + 2 * v * u * cx + u * u * bx, v * v * ay + 2 * v * u * cy + u * u * by]; };
+      const u1 = Math.min(1, k), u0 = clamp(k - Math.min(1, 60 / len), 0, 1);
+      if (u0 < 1) {
+        let [px, py] = Q(u0);
+        for (let j = 1; j <= 6; j++) {   // tapering from the head back
+          const [qx, qy] = Q(u0 + (u1 - u0) * j / 6), w = j / 6;
+          for (const [lw, c, a] of [[8, this.dc, 0.4], [3.2, this.col, 0.85], [1.1, '#ffffff', 1]]) { ctx.strokeStyle = c; ctx.lineWidth = lw * w; ctx.globalAlpha = a * w * fade * addK; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(qx, qy); ctx.stroke(); }
+          px = qx; py = qy;
+        }
+      }
+      if (k >= 1) { const al = Math.max(0, 1 - (k - 1) * 1.2) * fade; star(ctx, bx, by, 14, this.col, al, i); hot(ctx, bx, by, 4.5, '#ffffff', al); }
     }
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   }
@@ -691,11 +800,15 @@ export { sparks, puffs, shards };
 
 // ---------------------------------------------------------------- the frame
 export function update(dt) {
-  addK = Math.max(0.6, Math.min(1, 1.1 - 0.012 * (effects.top.length + effects.ground.length))) * (host.low ? 0.85 : 1);
+  clock += dt; while (pops.length && clock - pops[0].t > 0.4) pops.shift();
+  addK =Math.max(0.6, Math.min(1, 1.1 - 0.012 * (effects.top.length + effects.ground.length))) * (host.low ? 0.85 : 1);
   for (const L of [effects.ground, effects.top]) for (let i = L.length - 1; i >= 0; i--) if (!L[i].update(dt)) L.splice(i, 1);
   updateMotes(dt);
 }
 export function drawGround(ctx) { for (const e of effects.ground) e.draw(ctx); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
 export function drawTop(ctx) { for (const e of effects.top) e.draw(ctx); drawMotes(ctx); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
-export function clear() { effects.ground.length = 0; effects.top.length = 0; motes.length = 0; }
+export function clear() { effects.ground.length = 0; effects.top.length = 0; motes.length = 0; pops.length = 0; }
 export const count = () => effects.ground.length + effects.top.length + motes.length;
+// the kit's brushes and layers, for battle/shotart.js (projectiles) and battle/skillart.js (the skills' set pieces)
+export const K = { glow, hot, floorGlow, ring, streak, star, add, under, popAt, mote, glowSprite, hotSprite, ringSprite, puffSprite, tongueSprite, P, N, deep, ISO, R2PX, floorEllipse, Scorch, Cracks,
+  get low() { return host.low; }, get addK() { return addK; }, shake: (a) => host.shake(a), flash: (c, d, x, y, z) => host.flash(c, d, x, y, z), easeOut, easeOut3, lerp, clamp };
