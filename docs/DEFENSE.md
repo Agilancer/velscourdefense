@@ -193,8 +193,11 @@ played at https://agilancer.github.io/velscourdefense/. Until December 2026 it l
   face down, the card gathers light for 0.9-1.6 s (the rift dims, a rune circle wakes behind it, motes stream in, it
   trembles, its rim and the circle climb the rarities: violet, then gold, then red), then bursts face up with a lens
   flare, shockwaves, crystal shards, sparks, god rays, a pillar of light (Legendary+) and embers while its rarity is
-  slammed in above it in Cinzel Decorative (`.p3-rar` in `css/packs.css`) with its name under that. A tap in the tease
-  skips to the burst, one after it ends the call-out; Reveal all gives each a ring and shards where it lands.
+  slammed in above it in Cinzel Decorative (`.p3-rar` in `css/packs.css`) with its name under that, and a prismatic
+  sweep crosses its face. The rest of the pack steps back and darkens out while it shows; in its last 0.3 s the tease
+  leaks light through the card's back. A Mythic is two-tone (crimson behind, gold carrying the light); afterwards the
+  rift returns to the pack's colour. A tap in the tease skips to the burst, one after it ends the call-out; Reveal all
+  gives each a ring and shards where it lands. On a short screen the grid fits between the hint and the buttons.
 - **The Summoning Altar** (`meta/gacha.js`): Rift Summons (heroes), Armory, Nocturne Forge, Reliquary, Bastion
   Booster, **Bestiary Booster** (4 trophies from monsters you have met) and a free Daily Rift Pack. Odds on every pack.
 - **Rewards** (`meta/rewards.js`): a 7-day login calendar (gold, shards, essence, Seals, packs, tickets), an hourly

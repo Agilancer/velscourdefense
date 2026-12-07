@@ -85,7 +85,10 @@ const PLATE = [
  */
 export function rarityPlate(ctx, xr, cy, rarity, size = 30) {
   const P = PLATE[rarity], word = RARITIES[rarity].name, h = Math.round(size * 1.4), font = '900 $px "Cinzel Decorative", Cinzel, serif';
-  const fs = fitText(ctx, word, size * 6.4, size, font, Math.round(size * 0.6)), tw = ctx.measureText(word).width, gem = h * 0.3;
+  // the swash initial, except an L (its swash reads as a bracket at this size): Cinzel's plain capital for that
+  const fs = fitText(ctx, word, size * 6.4, size, font, Math.round(size * 0.6)), F = font.replace('$', fs), FI = word[0] === 'L' ? `900 ${fs}px Cinzel, serif` : F;
+  ctx.font = FI; const iw = ctx.measureText(word[0]).width; ctx.font = F; const tw = iw + ctx.measureText(word.slice(1)).width, gem = h * 0.3;
+  const say = (fn) => { ctx.font = FI; fn(word[0], tx); ctx.font = F; fn(word.slice(1), tx + iw); };
   const w = tw + gem * 2 + h * 0.95, x0 = xr - w, y0 = cy - h / 2, cut = h * 0.42;
   const shape = (i) => { ctx.beginPath(); ctx.moveTo(x0 + cut + i, y0 + i); ctx.lineTo(xr - cut - i, y0 + i); ctx.lineTo(xr - i, cy); ctx.lineTo(xr - cut - i, y0 + h - i); ctx.lineTo(x0 + cut + i, y0 + h - i); ctx.lineTo(x0 + i, cy); ctx.closePath(); };
   ctx.save();
@@ -106,11 +109,11 @@ export function rarityPlate(ctx, xr, cy, rarity, size = 30) {
   if (rarity === 5) { wg.addColorStop(0, '#fff4c8'); wg.addColorStop(0.38, '#ffc040'); wg.addColorStop(0.62, '#ff4a3a'); wg.addColorStop(1, '#9a0a28'); }
   else { wg.addColorStop(0, P[2]); wg.addColorStop(0.48, P[3]); wg.addColorStop(1, P[4]); }
   if (rarity >= 3) { ctx.shadowColor = P[3]; ctx.shadowBlur = size * (0.35 + (rarity - 3) * 0.12); }
-  ctx.lineWidth = Math.max(2, fs * 0.16); ctx.strokeStyle = '#040206'; ctx.strokeText(word, tx, ty);
-  ctx.shadowColor = 'transparent'; ctx.fillStyle = wg; ctx.fillText(word, tx, ty);
+  ctx.lineWidth = Math.max(2, fs * 0.16); ctx.strokeStyle = '#040206'; say((t, x) => ctx.strokeText(t, x, ty));
+  ctx.shadowColor = 'transparent'; ctx.fillStyle = wg; say((t, x) => ctx.fillText(t, x, ty));
   // a fine lit edge along the letters' tops
   ctx.save(); ctx.beginPath(); ctx.rect(tx - 4, cy - fs, tw + 8, fs * 0.62); ctx.clip();
-  ctx.lineWidth = Math.max(0.8, fs * 0.045); ctx.strokeStyle = rgba('#ffffff', rarity >= 3 ? 0.55 : 0.35); ctx.strokeText(word, tx, ty); ctx.restore();
+  ctx.lineWidth = Math.max(0.8, fs * 0.045); ctx.strokeStyle = rgba('#ffffff', rarity >= 3 ? 0.55 : 0.35); say((t, x) => ctx.strokeText(t, x, ty)); ctx.restore();
   if (rarity >= 4) { // a glint on the initial and one on the last letter
     for (const [gx, gy, k] of [[tx + fs * 0.32, cy - fs * 0.34, 1], [tx + tw - fs * 0.12, cy + fs * 0.12, 0.7]]) {
       ctx.globalCompositeOperation = 'lighter'; const r = fs * 0.55 * k, sg = ctx.createRadialGradient(gx, gy, 0, gx, gy, r * 0.5);
