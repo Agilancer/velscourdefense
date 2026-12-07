@@ -3,7 +3,7 @@
 // Also a viewer to turn any card in 3D. three.js loads only when one of these opens.
 import { RARITIES } from '../data/kits.js';
 import { ART } from '../core/assets.js';
-import { makeCanvas, shade, rgba } from '../core/util.js';
+import { makeCanvas, shade, rgba, RNG } from '../core/util.js';
 import { renderCard, renderBack, ensureCardArt, CARD_W, CARD_H } from './cardart.js';
 import { heroCanvas, loadHeroArt, loadHeroHD, HDK } from '../art/heroart.js';
 import { heroBaseLook, HEROES } from '../data/heroes.js';
@@ -80,13 +80,13 @@ function setup() {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 0.1, 100);
   camera.position.set(0, 0, 10);
   // the rift behind everything: a swirling blue-black vortex on a big plane
-  const riftMat = new THREE.ShaderMaterial({ uniforms: { time: { value: 0 }, flash: { value: 0 }, tint: { value: new THREE.Color('#3a6cff') } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
-    fragmentShader: `uniform float time; uniform float flash; uniform vec3 tint; varying vec2 vUv;
+  const riftMat = new THREE.ShaderMaterial({ uniforms: { time: { value: 0 }, flash: { value: 0 }, dim: { value: 0 }, tint: { value: new THREE.Color('#3a6cff') } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+    fragmentShader: `uniform float time; uniform float flash; uniform float dim; uniform vec3 tint; varying vec2 vUv;
       void main(){ vec2 p = vUv - 0.5; p.x *= 1.8; float r = length(p), a = atan(p.y, p.x);
         float sw = sin(a * 5.0 + r * 18.0 - time * 1.4) * 0.5 + 0.5, sw2 = sin(a * 3.0 - r * 11.0 + time * 0.9) * 0.5 + 0.5;
         float core = exp(-r * 5.5);
         vec3 c = mix(vec3(0.005, 0.008, 0.02), tint * 0.55, sw * sw2 * exp(-r * 2.6)) + tint * core * 0.9 + vec3(0.7,0.8,1.0) * exp(-r * 22.0) * 0.6;
-        c += tint * flash * exp(-r * 2.0);
+        c *= 1.0 - dim * 0.85; c += tint * flash * exp(-r * 2.0);
         gl_FragColor = vec4(c, 1.0); }` });
   const rift = new THREE.Mesh(new THREE.PlaneGeometry(40, 22), riftMat);
   rift.position.z = -8; scene.add(rift);
@@ -111,7 +111,7 @@ function setup() {
     pg.attributes.position.needsUpdate = true;
     light.set(Math.sin(R.t * 0.6) * 4, 2.5 + Math.cos(R.t * 0.4) * 1.5, 6);
     for (let i = R.tweens.length - 1; i >= 0; i--) { const tw = R.tweens[i]; tw.t += dt; const k = Math.min(1, tw.t / tw.dur); tw.fn(tw.ease ? tw.ease(k) : k); if (k >= 1) { R.tweens.splice(i, 1); tw.done?.(); } }
-    for (let i = R.bursts.length - 1; i >= 0; i--) { const b = R.bursts[i]; b.t += dt; b.update(b.t); if (b.t > b.life) { scene.remove(b.obj); b.obj.geometry?.dispose(); b.obj.material?.dispose(); R.bursts.splice(i, 1); } }
+    for (let i = R.bursts.length - 1; i >= 0; i--) { const b = R.bursts[i]; b.t += dt; if (b.update(b.t) === true || b.t > b.life) { scene.remove(b.obj); b.obj.geometry?.dispose(); b.obj.material?.map?.dispose(); b.obj.material?.dispose(); R.bursts.splice(i, 1); } }
     scene.traverse((o) => { if (o.material?.uniforms?.time && o !== rift) { o.material.uniforms.time.value = R.t; o.material.uniforms.light.value.copy(light); } });
     R.onFrame?.(dt);
     if (R.shake > 0) { R.shake = Math.max(0, R.shake - dt * 3); camera.position.x = (Math.random() - 0.5) * R.shake * 0.15; camera.position.y = (Math.random() - 0.5) * R.shake * 0.15; }
@@ -183,6 +183,7 @@ function rimLight(color) {
         float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - ${f(rad)};
         float g = d > 0.0 ? exp(-d * 10.0) * 0.55 + exp(-d * 45.0) * 0.9 : 0.0;
         gl_FragColor = vec4(col * g * a, 1.0); }` });
+  mat.side = THREE.DoubleSide;   // face down too: a big pull's back gathers light before it turns
   const m = new THREE.Mesh(new THREE.PlaneGeometry(W, H), mat);
   m.position.z = -0.012; m.visible = false; m.raycast = () => {};
   return m;
@@ -213,6 +214,155 @@ function badgeMesh(r) {
   const pw = dup ? 0.92 : 0.86, m = new THREE.Mesh(new THREE.PlaneGeometry(pw, pw * H / W), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
   m.position.set(dup ? -0.72 : -0.74, dup ? 1.06 : 1.12, 0.014); m.rotation.z = 0.09; m.raycast = () => {};   // top left of the art: long pieces lie head up and right
   return m;
+}
+
+// ---- The big pulls (Epic and up). Face down, the card gathers light: the rift dims, a rune circle wakes behind it,
+// motes stream into it and it trembles, its glow climbing the rarities (an Epic's violet, then a Legendary's gold,
+// then a Mythic's red). Then it bursts face up: a lens flare, shockwaves, crystal shards, a pillar of light, embers
+// and the rarity's name slammed in above it. Everything is light behind or round the card, never over its face for
+// longer than the flip's flash. A tap hurries it along.
+const CEL = [null, null, null,
+  { tease: 0.9, hold: 1.25, steps: ['#c070ff'], shards: 44, rings: 2, shake: 0.6, flash: 0.32, rays: 0.34, embers: 46, ember: ['#c070ff', '#e8c0ff', '#9a5aff'], circle: 0.42, pillar: 0 },
+  { tease: 1.25, hold: 1.6, steps: ['#c070ff', '#ff9a2a'], shards: 68, rings: 3, shake: 1.1, flash: 0.45, rays: 0.42, embers: 80, ember: ['#ffb040', '#ffe8a0', '#ff7a20'], circle: 0.52, pillar: 0.5 },
+  { tease: 1.6, hold: 2, steps: ['#c070ff', '#ff9a2a', '#ff3a4a'], shards: 96, rings: 3, shake: 1.6, flash: 0.48, rays: 0.5, embers: 110, ember: ['#ff3a4a', '#ffc040', '#fff0c0', '#ff6a2a'], circle: 0.62, pillar: 0.75 },
+];
+// the called-out name's metal: [top, middle, bottom]
+const TITLE = { 3: ['#fbefff', '#c070ff', '#5a1aa0'], 4: ['#fffbe0', '#ffc040', '#b04a0a'], 5: ['#fff4c8', '#ff6a3a', '#8a0a24'] };
+let dotC = null, runeC = null;
+/** A soft round dot (Points' sprite). A fresh texture each time: closing the overlay disposes them. */
+function dotTex() {
+  if (!dotC) { dotC = makeCanvas(64, 64); const x = dotC.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.22, 'rgba(255,255,255,0.8)'); g.addColorStop(0.5, 'rgba(255,255,255,0.22)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); }
+  return new THREE.CanvasTexture(dotC);
+}
+/** A summoning circle, white on clear (its material tints it): rings, a band of sigils, a star of two triangles, a dial. */
+function runeCanvas() {
+  if (runeC) return runeC;
+  const S = 1024, c = makeCanvas(S, S), x = c.getContext('2d'), rn = new RNG(7);
+  x.translate(S / 2, S / 2); x.strokeStyle = x.fillStyle = '#fff'; x.lineCap = x.lineJoin = 'round'; x.shadowColor = '#fff'; x.shadowBlur = 8;
+  const ring = (r, w) => { x.lineWidth = w; x.beginPath(); x.arc(0, 0, r, 0, Math.PI * 2); x.stroke(); };
+  ring(496, 7); ring(470, 2.5); ring(404, 3.5); ring(392, 1.5);
+  const G = [[-10, -15], [0, -15], [10, -15], [-10, 0], [0, 0], [10, 0], [-10, 15], [0, 15], [10, 15]], pick = () => G[Math.floor(rn.range(0, 8.999))];
+  for (let i = 0; i < 40; i++) { // a band of sigils, each a few strokes on a 3x3 grid
+    x.save(); x.rotate(i / 40 * Math.PI * 2); x.translate(0, -437); x.lineWidth = 3.2;
+    x.beginPath(); let p = pick(); x.moveTo(p[0], p[1]); for (let k = 0, n = 2 + Math.floor(rn.range(0, 2.99)); k < n; k++) { p = pick(); x.lineTo(p[0], p[1]); } x.stroke();
+    if (rn.chance(0.45)) { p = pick(); x.beginPath(); x.arc(p[0], p[1], 3.5, 0, Math.PI * 2); x.fill(); }
+    x.restore();
+  }
+  x.lineWidth = 3.5;
+  for (const a0 of [-Math.PI / 2, Math.PI / 2]) { x.beginPath(); for (let k = 0; k <= 3; k++) { const a = a0 + k * Math.PI * 2 / 3; x.lineTo(Math.cos(a) * 388, Math.sin(a) * 388); } x.stroke(); }
+  for (let k = 0; k < 6; k++) { const a = -Math.PI / 2 + k * Math.PI / 3; x.fillStyle = '#000'; x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.arc(Math.cos(a) * 388, Math.sin(a) * 388, 22, 0, Math.PI * 2); x.fill(); x.globalCompositeOperation = 'source-over'; x.fillStyle = '#fff'; x.lineWidth = 2.5; x.beginPath(); x.arc(Math.cos(a) * 388, Math.sin(a) * 388, 22, 0, Math.PI * 2); x.stroke(); x.beginPath(); x.arc(Math.cos(a) * 388, Math.sin(a) * 388, 6, 0, Math.PI * 2); x.fill(); }
+  ring(224, 3); ring(198, 1.5);
+  for (let k = 0; k < 72; k++) { const a = k / 72 * Math.PI * 2, r0 = k % 6 ? 204 : 178; x.lineWidth = k % 6 ? 1.6 : 3.2; x.beginPath(); x.moveTo(Math.cos(a) * r0, Math.sin(a) * r0); x.lineTo(Math.cos(a) * 220, Math.sin(a) * 220); x.stroke(); }
+  ring(128, 2.5);
+  x.lineWidth = 3; x.beginPath(); for (let k = 0; k <= 4; k++) { const a = k * Math.PI / 2; x.lineTo(Math.cos(a) * 126, Math.sin(a) * 126); } x.stroke();
+  x.beginPath(); for (let k = 0; k <= 4; k++) { const a = k * Math.PI / 2 + Math.PI / 4; x.lineTo(Math.cos(a) * 126, Math.sin(a) * 126); } x.stroke();
+  ring(46, 3); x.beginPath(); x.arc(0, 0, 12, 0, Math.PI * 2); x.fill();
+  return (runeC = c);
+}
+/** Something that lives in the scene until its update says it is done (R.bursts disposes it). */
+const live = (obj, life, update) => { obj.raycast = () => {}; R.scene.add(obj); const b = { obj, t: 0, life, update }; R.bursts.push(b); return b; };
+const addMat = (extra) => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, ...extra });
+const glowShader = (frag, uniforms) => new THREE.ShaderMaterial({ uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: VS_UV, fragmentShader: frag });
+/** The rune circle behind a card: two layers of it turning opposite ways; .a (its light), .col and .spin steer it, .end(s) fades it. */
+function runeCircle(c, col) {
+  const ctl = { a: 0, cur: 0, spin: 0.3, ang: 0, col: new THREE.Color(col), dead: -1 }, tex = new THREE.CanvasTexture(runeCanvas()); tex.colorSpace = THREE.SRGBColorSpace;
+  const outer = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 5.6), addMat({ map: tex, color: ctl.col, opacity: 0 })), inner = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 2.7), addMat({ map: tex, color: ctl.col, opacity: 0 }));
+  for (const [m, k] of [[outer, 1], [inner, -1.7]]) live(m, 1e9, (t) => {
+    const dt = t - (m.userData.t0 ?? t); m.userData.t0 = t;
+    if (k === 1) { ctl.ang += ctl.spin * dt; ctl.cur += ((ctl.dead >= 0 ? 0 : ctl.a) - ctl.cur) * Math.min(1, dt * 6); }
+    m.position.set(c.position.x, c.position.y, c.position.z - (k === 1 ? 0.7 : 0.62)); m.rotation.z = ctl.ang * k; m.rotation.x = -0.12;
+    m.material.color.copy(ctl.col); m.material.opacity = ctl.cur * (k === 1 ? 1 : 0.8);
+    if (ctl.dead >= 0 && ctl.cur < 0.01) return true;
+  });
+  return ctl;
+}
+/** Motes streaming in to the card while it gathers light; .col steers them, .end() stops the stream. */
+function converge(c, col) {
+  const N = 150, geo = new THREE.BufferGeometry(), pos = new Float32Array(N * 3), cols = new Float32Array(N * 3), M = [];
+  for (let i = 0; i < N; i++) M.push({ a: Math.random() * Math.PI * 2, r: 2.4 + Math.random() * 3, w: 0.5 + Math.random() * 0.9, o: Math.random(), sp: (Math.random() < 0.5 ? 1 : -1) * (1.4 + Math.random() * 1.4), z: (Math.random() - 0.5) * 0.8 });
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+  const ctl = { col: new THREE.Color(col), dead: -1 }, white = new THREE.Color('#ffffff'), tmp = new THREE.Color();
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.24, map: dotTex(), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  pts.frustumCulled = false;
+  live(pts, 1e9, (t) => {
+    const fade = ctl.dead >= 0 ? Math.max(0, 1 - (t - ctl.dead) / 0.18) : Math.min(1, t / 0.3);
+    for (let i = 0; i < N; i++) {
+      const m = M[i], u = (t * m.w + m.o) % 1, r = m.r * Math.pow(1 - u, 1.7), a = m.a + u * m.sp, k = Math.sin(u * Math.PI) * fade * (0.9 + u * 1.2);
+      pos[i * 3] = c.position.x + Math.cos(a) * r * 1.2; pos[i * 3 + 1] = c.position.y + Math.sin(a) * r; pos[i * 3 + 2] = c.position.z + 0.2 + m.z * (1 - u);
+      tmp.copy(ctl.col).lerp(white, u * u * 0.6).multiplyScalar(k); cols.set([tmp.r, tmp.g, tmp.b], i * 3);
+    }
+    geo.attributes.position.needsUpdate = true; geo.attributes.color.needsUpdate = true;
+    return fade <= 0 && ctl.dead >= 0;
+  });
+  ctl.end = () => { ctl.dead = R.t; };
+  return ctl;
+}
+/** A shockwave: a ring of light racing out from p (radius R0 units) over dur, a softer wake inside it. */
+function shockRing(p, col, { R0 = 5.5, dur = 0.75, w = 0.03, a = 1, delay = 0, tilt = 0 } = {}) {
+  const mat = glowShader(`uniform vec3 col; uniform float k, a, w; varying vec2 vUv;
+    void main(){ float d = length(vUv - 0.5) * 2.0, e = 1.0 - k; float g = exp(-pow((d - k) / w, 2.0)) * e + exp(-pow((d - k * 0.9) / (w * 4.0), 2.0)) * 0.3 * e * e;
+      gl_FragColor = vec4(col * g * a * smoothstep(0.0, 0.08, k), 1.0); }`, { col: { value: new THREE.Color(col) }, k: { value: 0 }, a: { value: 0 }, w: { value: w } });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(R0 * 2, R0 * 2), mat); m.position.copy(p); m.rotation.x = tilt;
+  live(m, dur + delay, (t) => { const u = Math.max(0, (t - delay) / dur); mat.uniforms.k.value = 1 - Math.pow(1 - Math.min(1, u), 3); mat.uniforms.a.value = t < delay ? 0 : a; });
+}
+/** Crystal shards flung out from behind the card, long while fast, glinting from white into the rarity's colour. */
+function shards(p, col, n, speed = 1) {
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0.5, 0, 0.055, 0, 0, 0, -0.5, 0, -0.055, 0, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
+  const mesh = new THREE.InstancedMesh(g, addMat({ color: '#ffffff', side: THREE.DoubleSide }), n), S = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), at = new THREE.Vector3(), zA = new THREE.Vector3(0, 0, 1);
+  const base = new THREE.Color(col), white = new THREE.Color('#ffffff'), cc = new THREE.Color();
+  for (let i = 0; i < n; i++) { S.push({ a: Math.random() * Math.PI * 2, v: (4 + Math.random() * 8) * speed, L: 0.8 + Math.random() * 0.7, len: (0.25 + Math.random() * 0.5) * speed, z: -0.1 - Math.random() * 0.5, tw: Math.random() * 6 }); mesh.setColorAt(i, white); }
+  mesh.frustumCulled = false;
+  live(mesh, 1.6, (t) => {
+    for (let i = 0; i < n; i++) {
+      const s = S[i], k = Math.min(1, t / s.L), d = s.v * (1 - Math.exp(-2.8 * t)) / 2.8, fast = Math.exp(-2.8 * t);
+      at.set(p.x + Math.cos(s.a) * d * 1.15, p.y + Math.sin(s.a) * d - t * t * 0.6, p.z + s.z);
+      q.setFromAxisAngle(zA, s.a - Math.PI / 2); sc.set(1 - k * 0.5, s.len * (0.35 + 1.4 * fast) * (1 - k * 0.6), 1);
+      mesh.setMatrixAt(i, m4.compose(at, q, sc));
+      const gl = 0.55 + 0.45 * Math.sin(t * 16 + s.tw); cc.copy(white).lerp(base, Math.min(1, t * 2.5)).multiplyScalar((1 - k) * (1 - k) * gl * 1.4); mesh.setColorAt(i, cc);
+    }
+    mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true;
+  });
+}
+/** The flip's flash: a hot core and a wide anamorphic streak, gone in half a second. */
+function lensFlare(p, col, peak = 1) {
+  const mat = glowShader(`uniform vec3 col; uniform float a; varying vec2 vUv;
+    void main(){ vec2 q = (vUv - 0.5) * 2.0; float r = length(q);
+      float core = exp(-r * 7.0), halo = exp(-r * 2.4) * 0.3, st = exp(-abs(q.y) * 70.0) * exp(-abs(q.x) * 1.6), st2 = exp(-abs(q.x) * 80.0) * exp(-abs(q.y) * 3.2) * 0.3;
+      vec3 c = mix(col, vec3(1.0), 0.6) * (core + st * 0.9) + col * (halo + st2);
+      gl_FragColor = vec4(c * a, 1.0); }`, { col: { value: new THREE.Color(col) }, a: { value: 0 } });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(11, 11), mat); m.position.set(p.x, p.y, p.z + 0.35); m.renderOrder = 5;
+  live(m, 0.55, (t) => { mat.uniforms.a.value = peak * (t < 0.05 ? t / 0.05 : Math.pow(1 - (t - 0.05) / 0.5, 2)); });
+}
+/** A pillar of light shooting up behind the card, settling to a slow glow while it shows. */
+function pillar(c, col, a0, hold) {
+  const geo = new THREE.PlaneGeometry(3.2, 15); geo.translate(0, 7.5, 0);
+  const mat = glowShader(`uniform vec3 col; uniform float a, t; varying vec2 vUv;
+    void main(){ float x = (vUv.x - 0.5) * 2.0, y = vUv.y;
+      float core = exp(-x * x * 90.0), body = exp(-x * x * 8.0), st = 0.55 + 0.45 * sin(y * 46.0 - t * 15.0 + sin(x * 11.0) * 2.0);
+      float v = smoothstep(0.0, 0.1, y) * (1.0 - smoothstep(0.45, 1.0, y));
+      gl_FragColor = vec4((mix(col, vec3(1.0), 0.75) * core + col * body * 0.45 * st) * v * a, 1.0); }`, { col: { value: new THREE.Color(col) }, a: { value: 0 }, t: { value: 0 } });
+  const m = new THREE.Mesh(geo, mat), life = hold + 0.6;
+  live(m, life, (t) => {
+    m.position.set(c.position.x, c.position.y - 2.4, c.position.z - 0.9); m.scale.y = 0.1 + 0.9 * (1 - Math.pow(1 - Math.min(1, t / 0.28), 3));
+    mat.uniforms.t.value = t; mat.uniforms.a.value = a0 * (t < 0.3 ? 1.6 : 0.6 + 1 * Math.exp(-(t - 0.3) * 3)) * (1 - sstep(hold, life, t));
+  });
+}
+/** Embers rising round the card while it shows, in the rarity's colours. */
+function embers(c, cols, n, hold) {
+  const geo = new THREE.BufferGeometry(), pos = new Float32Array(n * 3), cl = new Float32Array(n * 3), E = [], tmp = new THREE.Color(), C = cols.map((h) => new THREE.Color(h)), life = hold + 0.8;
+  for (let i = 0; i < n; i++) E.push({ x: (Math.random() - 0.5) * 9, w: 0.35 + Math.random() * 0.5, o: Math.random(), z: -0.3 - Math.random() * 1.6, sw: Math.random() * 6, c: C[i % C.length], f: 0.6 + Math.random() * 0.4 });
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(cl, 3));
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.13, map: dotTex(), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  pts.frustumCulled = false;
+  live(pts, life, (t) => {
+    const g = Math.min(1, t / 0.25) * (1 - sstep(hold, life, t));
+    for (let i = 0; i < n; i++) {
+      const e = E[i], u = (t * e.w + e.o) % 1;
+      pos[i * 3] = c.position.x + e.x + Math.sin(t * 1.6 + e.sw) * 0.25; pos[i * 3 + 1] = c.position.y - 2.8 + u * 6.4; pos[i * 3 + 2] = c.position.z + e.z;
+      tmp.copy(e.c).multiplyScalar(Math.sin(u * Math.PI) * g * e.f * (0.7 + 0.3 * Math.sin(t * 9 + e.sw))); cl.set([tmp.r, tmp.g, tmp.b], i * 3);
+    }
+    geo.attributes.position.needsUpdate = true; geo.attributes.color.needsUpdate = true;
+  });
 }
 
 /** The booster's wrapper art: foil colour, the pack's name, a hero from its class and the logo. */
@@ -330,8 +480,8 @@ export async function openPack3D(pack, results, opts = {}) {
   setup();
   const V3 = THREE.Vector3;
   R.riftMat.uniforms.tint.value.set(pack.color);
-  const hint = ui(`<div class="p3-hint">Drag along the top seam to tear it open</div><div class="p3-name"></div><div class="p3-swipe"></div><div class="p3-ui"><button class="btn ghost" data-k="skip">Reveal all ⏭</button></div>`);
-  const hintEl = hint.querySelector('.p3-hint'), nameEl = hint.querySelector('.p3-name'), swipe = hint.querySelector('.p3-swipe');
+  const hint = ui(`<div class="p3-hint">Drag along the top seam to tear it open</div><div class="p3-rar"><span></span></div><div class="p3-name"></div><div class="p3-swipe"></div><div class="p3-ui"><button class="btn ghost" data-k="skip">Reveal all ⏭</button></div>`);
+  const hintEl = hint.querySelector('.p3-hint'), nameEl = hint.querySelector('.p3-name'), rarEl = hint.querySelector('.p3-rar'), swipe = hint.querySelector('.p3-swipe');
   // one face for the body and the strip, each mapped to the part of it it covers, so the art (and the foil's crinkle)
   // runs on across the tear; the perforation and notches above the seam, the torn edge's light below it
   const wrap = await packTexture(pack), VS = 1 - SH / PH, cut = wrap.height * SH / PH, face = makeCanvas(wrap.width, wrap.height), fx = face.getContext('2d'), FW = face.width;
@@ -537,31 +687,90 @@ export async function openPack3D(pack, results, opts = {}) {
   };
   R.onFrame = frame;
 
+  let celeb = null;   // the big pull showing now ({ hurry }: a tap asks it to move along)
+  const waitOr = (sec) => new Promise((res) => { const tw = { t: 0, dur: sec, fn: () => { if (celeb?.hurry) tw.t = tw.dur; }, done: res }; R.tweens.push(tw); });
   const reveal = async (i, fast = false) => {
-    const c = cards[i], s = c.userData.sp, r = c.userData.r, col = RARITIES[r.card.rarity].color, L = layout()[i];
+    const c = cards[i], s = c.userData.sp, r = c.userData.r, col = RARITIES[r.card.rarity].color, L = layout()[i], rar = r.card.rarity;
     busy = !fast;
-    sfx(r.card.rarity >= 4 ? 'portcullis_gate' : 'door_open', r.card.rarity >= 4 ? 0.8 : 0.45); foley('snap', fast ? 0.35 : 0.7);
-    if (!fast) {
+    if (!fast && rar >= 3) await bigReveal(c, r);
+    else if (!fast) {
+      sfx('door_open', 0.45); foley('snap', 0.7);
       s.K = 95; s.C = 12; s.x.t = 0; s.y.t = -0.1; s.z.t = 2.6; s.s.t = sNear; s.ry.t = 0; s.rz.t = 0; s.rx.t = 0; s.y.u += 4; s.z.u += 3;
       await wait(0.5);
-      const rar = r.card.rarity, hold = rar >= 4 ? 1.1 : 0.55;
-      if (rar >= 3) { // the big pulls are called out above the card; the rest speak for themselves
-        nameEl.style.color = col; nameEl.classList.add('loud'); nameEl.textContent = `${r.card.name}${r.foil ? ' ✦ FOIL' : ''}${r.dup ? (r.gain ? ` · DUPE +${r.gain} ✧ Essence` : ' · DUPE: another copy') : ' · NEW'}`; nameEl.style.opacity = 1;
-      }
       showBadge(c);
       // the light comes from behind: a rim round the card and soft rays, the card itself stays readable
-      if (rar >= 2) { burst(new V3(c.position.x, c.position.y, c.position.z - 0.25), col, 40 + rar * 30, 2 + rar, true); godRays(c, col, [0, 0, 0.16, 0.24, 0.3, 0.35][rar], hold); c.userData.rimT = 1; }
-      if (rar >= 3) { R.riftMat.uniforms.flash.value = 0.12 + rar * 0.05; buzz(25); }
-      if (rar >= 4) { R.shake = 1.2; sfx('firebuff', 0.9); buzz([30, 40, 60]); }
-      await wait(hold);
-      nameEl.style.opacity = 0;
-    } else showBadge(c);
+      if (rar >= 2) { burst(new V3(c.position.x, c.position.y, c.position.z - 0.25), col, 40 + rar * 30, 2 + rar, true); godRays(c, col, 0.16, 0.55); c.userData.rimT = 1; }
+      await wait(0.55);
+    } else {
+      foley('snap', 0.35);
+      if (rar >= 2) sfx(rar >= 4 ? 'portcullis_gate' : 'door_open', rar >= 4 ? 0.6 : 0.35);
+      showBadge(c);
+      if (rar >= 3) { // even in a hurry the big pulls go off where they land
+        const p = new V3(L.x, L.y, -0.5);
+        shockRing(p, col, { R0: 2.6 + rar * 0.4, dur: 0.55, w: 0.04 }); shards(p, col, 14 + (rar - 3) * 10, 0.45); burst(p, col, 30 + rar * 10, 1.5 + rar * 0.4, true);
+        R.riftMat.uniforms.flash.value = Math.max(R.riftMat.uniforms.flash.value, 0.12 + (rar - 3) * 0.08); if (rar >= 4) R.shake = 0.5; buzz(15);
+      }
+    }
     c.userData.rimT = [0, 0, 0.18, 0.32, 0.45, 0.6][r.card.rarity];
     s.K = fast ? 80 : 70; s.C = 12; s.x.t = L.x; s.y.t = L.y; s.z.t = -0.5 + i * 0.01; s.s.t = L.s; s.rx.t = 0; s.ry.t = 0; s.rz.t = L.rz;
     if (fast) s.y.u += 2.5;
     revealed = i + 1; busy = false;
     if (revealed >= cards.length) finish();
     else if (!fast && pending > 0) { pending--; reveal(revealed); }   // taps made while a card was showing
+  };
+  // an Epic, Legendary or Mythic: the tease, the burst, the call-out (see CEL)
+  const bigReveal = async (c, r) => {
+    const rar = r.card.rarity, C = CEL[rar], s = c.userData.sp, col = RARITIES[rar].color, rift = R.riftMat.uniforms;
+    celeb = { hurry: false }; hintEl.style.opacity = 0;
+    const bar = hint.querySelector('.p3-ui'); Object.assign(bar.style, { transition: 'opacity .3s', opacity: 0, pointerEvents: 'none' });   // a tap anywhere hurries it
+    // 1. face down, it comes close and gathers light
+    // (a little lower and smaller than the others: its rarity and name are called out above it)
+    s.K = 95; s.C = 12; s.x.t = 0; s.y.t = -0.36; s.z.t = 2.3; s.s.t = sNear * 0.86; s.ry.t = Math.PI; s.rz.t = 0; s.rx.t = 0; s.y.u += 4; s.z.u += 3;
+    sfx('gate_open', 0.35); foley('snap', 0.55);
+    const rim = c.userData.rim.material.uniforms, circ = runeCircle(c, C.steps[0]), motes = converge(c, C.steps[0]);
+    rim.col.value.set(C.steps[0]);
+    tween(0.45, (k) => { rift.dim.value = Math.max(rift.dim.value, k * 0.75); R.pts.material.opacity = 0.8 * (1 - k * 0.75); });
+    let step = 0;
+    const escalate = (h) => { // the glow climbs a rarity: a pulse, a ring, a tick in the hand
+      rim.col.value.set(h); circ.col.set(h); motes.col.set(h); rift.tint.value.set(h); rift.flash.value = 0.2;
+      shockRing(new V3(c.position.x, c.position.y, c.position.z - 0.3), h, { R0: 3, dur: 0.45, w: 0.035, a: 0.8 }); sfx('spell_impact', 0.4); buzz(20);
+    };
+    const tease = { t: 0, dur: C.tease, fn: (k) => {
+      const e = k * k; s.rz.t = Math.sin(R.t * 43) * 0.04 * e; s.x.t = Math.sin(R.t * 31 + 1) * 0.045 * e; s.y.t = -0.36 + Math.sin(R.t * 37) * 0.025 * e;
+      c.userData.rimT = 0.3 + 0.7 * k * (0.7 + 0.3 * Math.sin(R.t * 26)); circ.a = C.circle * (0.25 + 0.75 * k); circ.spin = 0.25 + 2.4 * e;
+      const st = Math.min(C.steps.length - 1, Math.floor(k * C.steps.length));
+      if (st > step && !celeb.hurry) { step = st; escalate(C.steps[st]); }
+      if (celeb.hurry) tease.t = tease.dur;
+    } };
+    await new Promise((res) => { tease.done = res; R.tweens.push(tease); });
+    celeb.hurry = false;   // a tap in the tease skips to the burst; one after it (and its first 0.6 s) ends the call-out
+    // 2. it bursts face up
+    motes.end(); rim.col.value.set(col); c.userData.rimT = 1; circ.col.set(col); circ.a = C.circle; circ.spin = 0.35;
+    s.K = 170; s.C = 13; s.ry.t = 0; s.ry.u -= 9; s.x.t = 0; s.y.t = -0.36; s.z.t = 2.6; s.s.t = sNear * 0.93; s.s.u += 2.4; s.rz.t = 0;
+    const p = new V3(0, -0.36, 2.6);
+    rift.tint.value.set(col); rift.flash.value = C.flash;
+    tween(0.6, (k) => { rift.dim.value = 0.75 * (1 - k); R.pts.material.opacity = 0.8 * (0.25 + 0.75 * k); });
+    lensFlare(p, col, 0.85 + (rar - 3) * 0.1);
+    for (let k = 0; k < C.rings; k++) shockRing(new V3(p.x, p.y, p.z - 0.4 - k * 0.2), k === 1 ? '#ffffff' : k === 2 ? '#ffd890' : col, { R0: 5.5 + k * 1.5, dur: 0.75 + k * 0.15, w: k === 1 ? 0.018 : 0.03, a: k === 1 ? 0.7 : 1, delay: k * 0.09 });
+    shards(new V3(p.x, p.y, p.z - 0.15), col, C.shards);
+    burst(new V3(p.x, p.y, p.z - 0.3), col, 70 + rar * 25, 3 + rar * 0.6, true);
+    godRays(c, col, C.rays, C.hold);
+    if (C.pillar) pillar(c, col, C.pillar, C.hold);
+    embers(c, C.ember, C.embers, C.hold);
+    R.shake = C.shake;
+    if (rar >= 4) { sfx('portcullis_gate', 0.8); sfx('firebuff', 0.9); buzz(rar >= 5 ? [40, 30, 60, 30, 90] : [30, 40, 60]); } else { sfx('chest_open', 0.7); sfx('spell_impact', 0.55); buzz([25, 30, 35]); }
+    if (rar >= 5) sfx('rock_wall', 0.5);
+    // 3. its rarity, called out above it, and the card's name under that
+    const T = TITLE[rar]; rarEl.className = 'p3-rar r' + rar; rarEl.firstChild.textContent = RARITIES[rar].name;
+    rarEl.style.setProperty('--hi', T[0]); rarEl.style.setProperty('--c', T[1]); rarEl.style.setProperty('--lo', T[2]);
+    void rarEl.offsetWidth; rarEl.classList.add('on');
+    nameEl.style.color = T[0]; nameEl.style.setProperty('--glow', col); nameEl.classList.add('loud', 'under'); nameEl.textContent = `${r.card.name}${r.foil ? ' ✦ FOIL' : ''}${r.dup ? (r.gain ? ` · DUPE +${r.gain} ✧ Essence` : ' · DUPE: another copy') : ' · NEW'}`; nameEl.style.opacity = 1;
+    await wait(0.28);
+    showBadge(c);
+    await wait(0.32);
+    await waitOr(C.hold - 0.6);
+    rarEl.classList.add('out'); nameEl.style.opacity = 0; circ.dead = 0; hintEl.style.opacity = ''; bar.style.opacity = ''; bar.style.pointerEvents = '';
+    celeb = null;
   };
   const showBadge = (c) => {
     if (c.userData.badge) return;
@@ -580,8 +789,9 @@ export async function openPack3D(pack, results, opts = {}) {
   hint.querySelector('[data-k=skip]').onclick = async () => {
     if (state === 'pack' || (state === 'tearing' && !auto)) startAuto(true);
     else if (auto) auto.fast = true;
-    pending = 0;
+    pending = 0; if (celeb) celeb.hurry = true;
     while (R && state !== 'cards' && state !== 'done') await wait(0.05);
+    while (R && busy) await wait(0.05);
     while (R && state === 'cards' && revealed < cards.length) { await reveal(revealed, true); await wait(0.06); }
   };
   // pointer: grab the seam to tear by hand; a tap anywhere tears it for you, then reveals
@@ -605,7 +815,7 @@ export async function openPack3D(pack, results, opts = {}) {
       return;
     }
     if (state === 'tearing' || state === 'open') { pending++; if (auto) auto.fast = true; return; }
-    if (state === 'cards') { if (busy) { pending++; return; } await reveal(revealed); }
+    if (state === 'cards') { if (busy) { if (celeb && !celeb.hurry) celeb.hurry = true; else pending++; return; } await reveal(revealed); }
   };
   const onMove = (e) => {
     if (grab) { const q = packLocal(e); if (q) grab.p.set(sg * q.x, q.y, 0); return; }

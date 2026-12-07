@@ -172,9 +172,17 @@ played at https://agilancer.github.io/velscourdefense/. Until December 2026 it l
 - **Cards** (`data/cards.js`, 5,921): 117 heroes; each class's 50 weapon and 50 off-hand designs (950 each); 1,012
   armors and 708 helmets; 64 relics (`data/relics2.js` adds 40); 2,120 monster trophies. Gear changes the hero's stats *and* looks.
 - **Card faces** (`cards/cardart.js`): a collectible-card-game layout; trophies show the painted monster on a red ground.
+  The rarity is named on a plate over the art's lower right corner (`rarityPlate`): the set gem and the word in Cinzel
+  Decorative, a metal gradient in the rarity's colour on dark enamel; Epic and up glow, Legendary and up catch a glint,
+  Mythic runs red into gold.
 - **Packs in 3D** (`cards/pack3d.js`): the foil booster torn open, cards rising and flipping one by one, a foil shader;
   revealed cards are laid out in the grid that shows them biggest on the screen, and the pack, the card being revealed
-  and the inspector all scale to fit a short screen.
+  and the inspector all scale to fit a short screen. **Big pulls** (Epic, Legendary, Mythic; `CEL` in `pack3d.js`):
+  face down, the card gathers light for 0.9-1.6 s (the rift dims, a rune circle wakes behind it, motes stream in, it
+  trembles, its rim and the circle climb the rarities: violet, then gold, then red), then bursts face up with a lens
+  flare, shockwaves, crystal shards, sparks, god rays, a pillar of light (Legendary+) and embers while its rarity is
+  slammed in above it in Cinzel Decorative (`.p3-rar` in `css/packs.css`) with its name under that. A tap in the tease
+  skips to the burst, one after it ends the call-out; Reveal all gives each a ring and shards where it lands.
 - **The Summoning Altar** (`meta/gacha.js`): Rift Summons (heroes), Armory, Nocturne Forge, Reliquary, Bastion
   Booster, **Bestiary Booster** (4 trophies from monsters you have met) and a free Daily Rift Pack. Odds on every pack.
 - **Rewards** (`meta/rewards.js`): a 7-day login calendar (gold, shards, essence, Seals, packs, tickets), an hourly

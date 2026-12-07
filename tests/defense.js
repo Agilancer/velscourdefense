@@ -104,6 +104,7 @@ const mobile = process.argv.includes('mobile');
     const tap = () => page.mouse.click(mobile ? 422 : 800, mobile ? 200 : 450);
     await tap(); await page.waitForTimeout(1500); await shot('pack_torn');
     for (let i = 0; i < 5; i++) { await tap(); await page.waitForTimeout(i === 4 ? 1800 : 1300); if (i === 0) await shot('pack_reveal1'); }
+    for (let i = 0; i < 10 && !(await page.$('#pack3d .btn.green')); i++) { await tap(); await page.waitForTimeout(1300); }   // an Epic+'s call-out takes a tap of its own
     await shot('pack_all');
     await page.click('#pack3d .btn.green'); await page.waitForTimeout(500);
   });
