@@ -358,11 +358,11 @@ function fallen(ctx, s, t) {
   switch (s.kind) {
     case 'arrowrain': {
       // a sheaf of three arrows to each shot, dropping steeply on white streaks
-      const a = Math.atan2(250, 72), tr = track(s, gx - 72 * (1 - Math.pow(k, 1.25)), gy - 8 - 250 * (1 - Math.pow(k, 1.25)));
+      const a = Math.atan2(190, 56), tr = track(s, gx - 56 * (1 - Math.pow(k, 1.25)), gy - 8 - 190 * (1 - Math.pow(k, 1.25)));
       s._look = [[1.6, '#f4f0e0', 0.55, { taper: 1.2 }]];
       ctx.globalCompositeOperation = 'lighter'; ribbon(ctx, tr, ...s._look[0]);
       for (const [dx, dy, dk] of SHEAF) {
-        const f = Math.pow(clamp(k + dk, 0, 1), 1.25), x = gx + dx - 72 * (1 - f), y = gy + dy - 8 - 250 * (1 - f);
+        const f = Math.pow(clamp(k + dk, 0, 1), 1.25), x = gx + dx - 56 * (1 - f), y = gy + dy - 8 - 190 * (1 - f);
         if (f >= 1) continue;
         ctx.globalCompositeOperation = 'lighter'; K.streak(ctx, x - Math.cos(a) * 16, y - Math.sin(a) * 16, 22, 1, '#ffffff', 0.6, a);
         shadowAt(ctx, gx + dx, gy + dy, 2 + 3 * f, 0.22 * f);
@@ -493,7 +493,7 @@ class Flick {
 }
 /** an arrow left standing in the ground where the volley fell, for a breath */
 class Stuck {
-  constructor(x, y, z) { Object.assign(this, { x, y, z, t: 0, dur: 0.9, a: Math.atan2(250, 72) + rand(-0.15, 0.15) }); }
+  constructor(x, y, z) { Object.assign(this, { x, y, z, t: 0, dur: 0.9, a: Math.atan2(190, 56) + rand(-0.15, 0.15) }); }
   update(dt) { this.t += dt; return this.t < this.dur; }
   draw(ctx) {
     const [x, y] = P(this.x, this.y, this.z), f = Math.min(1, (1 - this.t / this.dur) * 3);

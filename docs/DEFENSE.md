@@ -47,22 +47,39 @@ played at https://agilancer.github.io/velscourdefense/. Until December 2026 it l
   broadhead, a bone lance with rune cuts, a dagger, a shuriken, a moon-blade, an iron bomb with a lit fuse, a cannonball,
   a cratered meteor with lava seams, the Bard's notes), each on tapering ribbon trails of its last positions in layers
   (an air streak, a fire tail over a smoke wake, a violet spectral wisp, a comet's tail) that linger a moment after it
-  lands. Arrows and thrown blades fly a shallow arc and point along it; the volley, meteors, cannonballs and the
-  Supernova fall onto a rune-marked spot (the cannonballs lobbed from the Gunner's cannon); the Witch's crows are
-  VELSCOUR's ravens, flapping. A weapon of an element other than the kit's own colours the shot (an enchanted bow
+  lands. Arrows and thrown blades fly a shallow arc and point along it; the boomerang loops out on one side and home on
+  the other; the volley (a sheaf of three arrows a shot), meteors, cannonballs and the Supernova fall onto a
+  rune-marked spot (the cannonballs lobbed from the muzzle of the Gunner's cannon); the Witch's crows are VELSCOUR's
+  ravens, flapping, with a venom-green rim so black wings read on dark ground. A weapon of an element other than the kit's own colours the shot (an enchanted bow
   looses burning, frozen or venomous arrows). Launch flares at the hand, muzzle flashes, and an impact per kind: bone
   shatter, feathers, arrows left standing where the volley fell, a meteor's crater burning for two seconds. Motes shed
   in flight follow the battle's clock (none while paused).
-- **Skills' set pieces** (`battle/skillart.js`): a rune circle (glyph rings round a hexagram, painted once per colour)
-  turns on the ground under every cast and where it lands; VELSCOUR's summons appear for the big ones (Cinder the elder
-  wyrm rears over the Dragon Knight's Wyrmfire, a cannon fires each Cannonade ball beside the Gunner, four phantom
-  knights charge out of the Phalanx, ravens burst out of the Murder), a sun with god rays over Dawnbreak, ice spikes
-  erupting and shattering under Obliterate, Shadowstar's X cuts. The skills that stay on the field are drawn whole: the
-  storm totem rising under its thundercloud (its bolts fork down from the cloud), the jelly dome, the whirlwind's
-  ribbons, the eclipse over the Moonblade with his great blade circling on a teal wake, the raven murder.
+- **Skills' set pieces** (`battle/skillart.js`): a rune circle (glyph rings round a hexagram, painted once per colour;
+  the big ones a finer ring of glyphs) burns in under every cast and where it lands, then holds faint, five at most on
+  the field; VELSCOUR's summons appear as spirits for the big ones (a rim of the skill's light, the body a little
+  see-through, coming apart from the feet up in embers): Cinder the elder wyrm rises behind the Dragon Knight and
+  breathes a widening jet of fire from its jaws across the Wyrmfire's cone, a cannon on the Gunner's far side kicks
+  back with a muzzle flash for each Cannonade ball, four phantom knights charge out of the Phalanx with afterimages,
+  ravens burst out of the Murder. A sun with god rays over Dawnbreak, ice spikes erupting and shattering under
+  Obliterate, Shadowstar's crescent cuts, the Supernova's violet star and shock rings. The skills that stay on the field
+  are drawn whole: the storm totem rising under its thundercloud (its bolts fork down from the cloud), the jelly dome,
+  the whirlwind (a skirt of dust, bands of wind and steel), the dark moon over the Moonblade with his great blade
+  circling on a teal wake, the raven murder, the Monk's golden palm prints. VELSCOUR's sheets face right.
+- **Hits and flashes**: a hit lays a cream silhouette over the foe's paint in light for 0.07 s, at most every 0.3 s per
+  foe (zone ticks would keep it white); a big blast lights the field round it, at most once every 1.2 s, never the whole
+  screen. A leak closes a crimson band on the foe that got through and chips the Heart.
+- **Gear on the heroes** (`art/heldfx.js`, after VELSCOUR's held-item effects): Epic-or-better and refined weapons glow
+  round their own painted outline in their element's colour, brighter and busier with each refine (+2 a band of light
+  sweeps them, +5 an edge of light runs along the blade); Rare twinkles, Epic sheds rising motes, Legendary its
+  element's effect (embers, frost glints, acid drips, shadow wisps, holy rays, arcane orbs, lightning, blood drops),
+  Mythic motes circling the head and crackle along it. The relic's gem (VELSCOUR's gem art) sits in the weapon's sockets
+  (one to three by refine) and circles the hero at chest height on a ribbon of light, behind and in front; Epic adds a
+  faint ring of its path, Mythic a glint ring, +3 a second jewel, +5 rays. Off-hands get fewer motes; touch screens half;
+  zoomed out on a phone it draws up to 1.4x bigger. Battle, the title screen, the MVP portrait and the cards (one baked
+  instant) all show it; `view.gearFx = false` turns it off in battle.
 - **The field's props** (`art/props3d.js`, VELSCOUR's Blender props; `art/summons.js`, its summon sheets): the Bastion
-  Heart is the pylon's floating crystal, tinted by its health, beating (two thumps, quicker as it weakens), flaring on
-  a hit, cracking with red light as it fails; the rift tears are broken standing stones round a breathing wound; the
+  Heart is the pylon's floating crystal, tinted by its health, beating (two thumps, quicker as it weakens) over a slow
+  breath, backlit, flaring on a hit, cracking with red light as it fails; the rift tears are broken standing stones round a breathing wound; the
   Heart Ward's crystals orbit the Heart, the War Drums and the Rally Standard stand beside it; the Necromancer's Legion
   are VELSCOUR's skeletal warriors climbing out of a lit grave. Each falls back to a drawing of its own until its art
   is in.
@@ -273,6 +290,7 @@ node tests/diag_stage.mjs 289      # a maxed squad against a weak horde: a stage
 node tests/defense.js [mobile]     # browser: menus, stages of all five acts, three modes, wheel zoom, 3D packs, inspector
 node tests/packtear.js [mobile]    # browser: a pack torn by hand (let go, regrab, rip), tap only, Reveal all; fps while tearing
 node tests/spellfx.js [stage] [mobile]   # browser: one hero of every class, each skill forced and photographed, fps with all firing
+node tests/gearfx.js [quick]       # browser: enchanted weapons, socket gems and relic orbits on heroes, cards and in battle; their fps cost
 node tests/iphone.js [se|iphone|promax|android|safari|upright]   # browser: every view fits phones held sideways; upright is covered and pauses
 node tests/maps.mjs                # every stage's map: routes from each rift to the Heart, spare posts by the road (no browser)
 node tests/perf.js [stages] [landscape|promax] [throttle]   # browser: frame cost of a battle on a slowed phone + CPU profile
