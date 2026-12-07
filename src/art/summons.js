@@ -20,7 +20,7 @@ export async function loadSummons(ids) {
 export const summonMeta = (id) => cat?.[id] || null;
 /**
  * Draw summon `id` with its feet at (x, y), world px, h px tall at rest. o: state ('idle', 'summoned', 'fly',
- * 'attack', 'active'...), u 0..1 through that state's frames (or t seconds and fps to loop it), flip, lean, alpha, tint (a
+ * 'attack', 'active'...), u 0..1 through that state's frames (or t seconds and fps to loop it), flip, lean, sx, alpha, tint (a
  * colour: the frame's silhouette filled with it), cut (0..1: the part from the feet up left out, as it dissolves).
  * Returns false until its sheet is in.
  */
@@ -32,6 +32,7 @@ export function drawSummon(ctx, id, x, y, h, o = {}) {
   const f = fr[i], k = h / m.restH, dx = -m.cellW * k / 2, dy = -m.floor * k, dw = m.cellW * k, dh = m.cellH * k;
   ctx.save();
   ctx.translate(x, y); if (o.flip) ctx.scale(-1, 1); if (o.lean) ctx.rotate(o.lean);   // lean: forward, about the feet
+  if (o.sx && o.sx !== 1) ctx.scale(o.sx, 1 - (o.sx - 1) * 0.35);   // sx: stretched along a charge, a little squat
   if (o.cut > 0) { ctx.beginPath(); ctx.rect(dx - 8, dy - 8, dw + 16, -h * o.cut - dy + 8); ctx.clip(); }   // gone from the feet up
   ctx.globalAlpha = o.alpha ?? 1;
   if (o.tint) ctx.drawImage(tinted(m, img, f, o.tint), dx, dy, dw, dh);

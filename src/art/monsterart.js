@@ -1,5 +1,5 @@
 // Velscour's painted monsters (assets/sprites/enemies/*): one pose each, cut from their sheets and cached.
-// Variants: 'base', 'flash' (a cream silhouette, laid over it in light when hit), 'elite' (a darker, redder breed), 'ghost' (green: the necromancer's raised).
+// Variants: 'base', 'flash' (a cream silhouette, laid over it in light when hit; 'flash:#rrggbb' in that colour), 'elite' (a darker, redder breed), 'ghost' (green: the necromancer's raised).
 import { makeCanvas, drawFiltered } from '../core/util.js';
 import { ART, loadAssetJSON, loadImage } from '../core/assets.js';
 
@@ -26,7 +26,7 @@ export function monsterImage(id, variant = 'base', maxH = 160) {
     /corpse/.test(variant) && 'brightness(0.45) saturate(0.6)'].filter(Boolean).join(' ');
   if (f) drawFiltered(x, f, img, cell.x, cell.y, cell.w, cell.h, 0, 0, c.width, c.height);
   else x.drawImage(img, cell.x, cell.y, cell.w, cell.h, 0, 0, c.width, c.height);
-  if (variant === 'flash') { x.globalCompositeOperation = 'source-atop'; x.fillStyle = '#fff0d8'; x.fillRect(0, 0, c.width, c.height); }
+  if (variant.startsWith('flash')) { x.globalCompositeOperation = 'source-atop'; x.fillStyle = variant.slice(6) || '#fff0d8'; x.fillRect(0, 0, c.width, c.height); }   // 'flash:#hex' a tinted one
   c.fx = cell.fx / cell.w;
   cuts.set(key, c);
   return c;
