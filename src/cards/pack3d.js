@@ -327,7 +327,7 @@ function shockRing(p, col, { R0 = 5.5, dur = 0.75, w = 0.03, a = 1, delay = 0, t
 }
 /** Crystal shards flung out from behind the card, long while fast, glinting from white into their colour (col: one
  * colour or a mix to deal them from). */
-function shards(p, col, n, speed = 1) {
+function shards(p, col, n, speed = 1, hot = 0.4) {   // hot: how long they stay white-hot before taking their colours
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0.5, 0, 0.055, 0, 0, 0, -0.5, 0, -0.055, 0, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
   const mesh = new THREE.InstancedMesh(g, addMat({ color: '#ffffff', side: THREE.DoubleSide }), n), S = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), at = new THREE.Vector3(), zA = new THREE.Vector3(0, 0, 1);
   const mix = (Array.isArray(col) ? col : [col]).map((h) => new THREE.Color(h)), white = new THREE.Color('#ffffff'), cc = new THREE.Color();
@@ -339,7 +339,7 @@ function shards(p, col, n, speed = 1) {
       at.set(p.x + Math.cos(s.a) * d * 1.15, p.y + Math.sin(s.a) * d - t * t * 0.6, p.z + s.z);
       q.setFromAxisAngle(zA, s.a - Math.PI / 2); sc.set(1 - k * 0.5, s.len * (0.35 + 1.4 * fast) * (1 - k * 0.6), 1);
       mesh.setMatrixAt(i, m4.compose(at, q, sc));
-      const gl = 0.55 + 0.45 * Math.sin(t * 16 + s.tw); cc.copy(white).lerp(s.c, Math.min(1, t * 2.5)).multiplyScalar((1 - k) * (1 - k) * gl * 1.4); mesh.setColorAt(i, cc);
+      const gl = 0.55 + 0.45 * Math.sin(t * 16 + s.tw); cc.copy(white).lerp(s.c, Math.min(1, t / hot)).multiplyScalar((1 - k) * (1 - k) * gl * 1.4); mesh.setColorAt(i, cc);
     }
     mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true;
   });
@@ -351,7 +351,7 @@ function lensFlare(p, col, peak = 1) {
       float core = exp(-r * 7.0), halo = exp(-r * 2.4) * 0.3, st = exp(-abs(q.y) * 70.0) * exp(-abs(q.x) * 1.6), st2 = exp(-abs(q.x) * 80.0) * exp(-abs(q.y) * 3.2) * 0.3;
       vec3 c = mix(col, vec3(1.0), 0.6) * (core + st * 0.9) + col * (halo + st2);
       gl_FragColor = vec4(c * a, 1.0); }`, { col: { value: new THREE.Color(col) }, a: { value: 0 } });
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(11, 11), mat); m.position.set(p.x, p.y, p.z + 0.35); m.renderOrder = 5;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(11, 11), mat); m.position.set(p.x, p.y, p.z - 0.25);   // behind the card: its light comes round the edges as it turns, the face never blows out
   live(m, 0.55, (t) => { mat.uniforms.a.value = peak * (t < 0.05 ? t / 0.05 : Math.pow(1 - (t - 0.05) / 0.5, 2)); });
 }
 /** A pillar of light shooting up behind the card, settling to a slow glow while it shows. */
@@ -548,11 +548,12 @@ export async function openPack3D(pack, results, opts = {}) {
   const glow = new THREE.Mesh(new THREE.PlaneGeometry(GW, GH), glowMat); glow.position.set(0, YS - GY, 0.09); glow.renderOrder = 2;
   let glowT = 0;
   packG.add(front, back, strip, glow);
-  const ps = Math.min(1, view(0).w * 0.8 / PW, view(0).h * 0.68 / PH);
+  // (on a short screen it fits between the hint, ~34 px, and the button bar, ~62 px, like the grid)
+  const shortS = innerHeight <= 500, ps = Math.min(1, view(0).w * 0.8 / PW, view(0).h * (shortS ? (innerHeight - 110) / innerHeight : 0.68) / PH), top = shortS ? view(0).h * (62 - 34) / 2 / innerHeight : -0.3;
   packG.scale.setScalar(ps); packG.position.set(0, -6, 0);
   R.scene.add(packG);
   let rise = -6, wob = 1, state = 'pack', idleT = 0, busy = false, revealed = 0, pending = 0;
-  tween(0.9, (k) => { rise = -6 + 5.7 * k; packG.rotation.z = (1 - k) * 0.4; }, null, ease.back);
+  tween(0.9, (k) => { rise = -6 + (6 + top) * k; packG.rotation.z = (1 - k) * 0.4; }, null, ease.back);
   // the cards ride inside the pack, face down between the layers, until the pack drops away from them
   const s0 = Math.min(1, view(0.6).w * 0.86 / CW, view(0.6).h * 0.7 / CH), sNear = Math.min(1, view(2.6).w * 0.9 / CW, view(2.6).h * 0.76 / CH);
   const cards = results.map((r, i) => {
@@ -715,6 +716,7 @@ export async function openPack3D(pack, results, opts = {}) {
   R.onFrame = frame;
 
   let celeb = null;   // the big pull showing now ({ hurry }: a tap asks it to move along)
+  const until = (ok, max) => new Promise((res) => { const tw = { t: 0, dur: max, fn: () => { if (ok()) tw.t = tw.dur; }, done: res }; R.tweens.push(tw); });
   const waitOr = (sec) => new Promise((res) => { const tw = { t: 0, dur: sec, fn: () => { if (celeb?.hurry) tw.t = tw.dur; }, done: res }; R.tweens.push(tw); });
   const reveal = async (i, fast = false) => {
     const c = cards[i], s = c.userData.sp, r = c.userData.r, col = RARITIES[r.card.rarity].color, L = layout()[i], rar = r.card.rarity;
@@ -733,8 +735,9 @@ export async function openPack3D(pack, results, opts = {}) {
       if (rar >= 2) sfx(rar >= 4 ? 'portcullis_gate' : 'door_open', rar >= 4 ? 0.6 : 0.35);
       showBadge(c);
       if (rar >= 3) { // even in a hurry the big pulls go off where they land
-        const p = new V3(L.x, L.y, -0.5);
-        shockRing(p, col, { R0: 2.6 + rar * 0.4, dur: 0.55, w: 0.04 }); shards(p, col, 14 + (rar - 3) * 10, 0.45); burst(p, col, 30 + rar * 10, 1.5 + rar * 0.4, true);
+        const p = new V3(L.x, L.y, -0.5), C = CEL[rar];
+        (rar >= 5 ? [C.light, C.script] : C.rings.slice(0, 2)).forEach((h, k) => shockRing(new V3(p.x, p.y, p.z - k * 0.1), h, { R0: 2.6 + rar * 0.4 + k * 0.6, dur: 0.55 + k * 0.1, w: k ? 0.022 : 0.04, delay: k * 0.07 }));
+        shards(p, C.shardCols, 14 + (rar - 3) * 10, 0.45, 0.1); burst(p, C.light, 30 + rar * 10, 1.5 + rar * 0.4, true);
         R.riftMat.uniforms.flash.value = Math.max(R.riftMat.uniforms.flash.value, 0.12 + (rar - 3) * 0.08); if (rar >= 4) R.shake = 0.5; buzz(15);
       }
     }
@@ -797,17 +800,20 @@ export async function openPack3D(pack, results, opts = {}) {
     R.shake = C.shake;
     if (rar >= 4) { sfx('portcullis_gate', 0.8); sfx('firebuff', 0.9); buzz(rar >= 5 ? [40, 30, 60, 30, 90] : [30, 40, 60]); } else { sfx('chest_open', 0.7); sfx('spell_impact', 0.55); buzz([25, 30, 35]); }
     if (rar >= 5) sfx('rock_wall', 0.5);
-    // 3. its rarity, called out above it, and the card's name under that
+    // 3. its rarity, called out above it, and the card's name under that, once it has turned past edge-on
+    await until(() => Math.abs(c.rotation.y) < Math.PI / 2, 0.3);
     const T = TITLE[rar]; rarEl.className = 'p3-rar r' + rar; rarEl.firstChild.textContent = RARITIES[rar].name;
     rarEl.style.setProperty('--hi', T[0]); rarEl.style.setProperty('--c', T[1]); rarEl.style.setProperty('--lo', T[2]);
     void rarEl.offsetWidth; rarEl.classList.add('on');
-    nameEl.style.color = T[0]; nameEl.style.setProperty('--glow', C.rim); nameEl.classList.add('loud', 'under'); nameEl.textContent = `${r.card.name}${r.foil ? ' ✦ FOIL' : ''}${r.dup ? (r.gain ? ` · DUPE +${r.gain} ✧ Essence` : ' · DUPE: another copy') : ' · NEW'}`; nameEl.style.opacity = 1;
-    await wait(0.28);
+    nameEl.style.color = T[0]; nameEl.style.setProperty('--glow', C.rim); nameEl.classList.add('loud', 'under'); nameEl.textContent = `${r.card.name}${r.foil ? ' ✦ FOIL' : ''}${r.dup ? (r.gain ? ` · DUPE +${r.gain} ✧ Essence` : ' · DUPE: another copy') : ' · NEW'}`;
+    await wait(0.2);
+    nameEl.style.opacity = 1;   // the face, then the rarity, then the name
     showBadge(c);
-    await wait(0.32);
+    await wait(0.3);
     await waitOr(C.hold - 0.6);
-    // the call-out goes; the others come back; the rift returns to the pack's own colour
+    // the call-out goes; once it has nearly faded the others come back; the rift returns to the pack's own colour
     rarEl.classList.add('out'); nameEl.style.opacity = 0; circ.dead = 0; bar.style.opacity = ''; bar.style.pointerEvents = '';
+    celeb.hurry = true; await wait(0.28);   // (a tap now queues the next card)
     returns();
     const t0 = rift.tint.value.clone(), f0 = rift.fcol.value.clone(), dim0 = rift.dim.value, pc = new THREE.Color(pack.color);
     tween(0.8, (k) => { if (celeb) return; rift.tint.value.lerpColors(t0, pc, k); rift.fcol.value.lerpColors(f0, pc, k); rift.dim.value = dim0 * (1 - k); });
