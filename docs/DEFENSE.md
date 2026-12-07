@@ -42,6 +42,11 @@ played at https://agilancer.github.io/velscourdefense/. Until December 2026 it l
   forked tapering lightning re-jagged on 2-1-3 frame holds, fire blasts, implosions, ground slams with cracks and
   chunks, light pillars, cross flares, shock fronts, weapon smears, cuts, thrusts, flame cones, frost bursts and shadow
   dashes, on a ground layer (under the bodies) and a top layer, with an additive budget (lower on touch screens).
+  A blast puts what it lays on the floor (its dark, its light, its rings) in the ground layer and only its body and core
+  on top, so a crowd stands over the light instead of under it. An exposure budget keeps a barrage from burning to
+  white: a big pop within 1.5 tiles and 0.3 s of another draws its hot core and star at 0.35; hot cores are tinted
+  (#ffe0a0 fire, #d8ccff arcane), pure white only for a blink (0.08 s at most); the pops' wide glows are drawn in
+  screen, which lifts toward white and never past it.
   Every class's attacks and skills draw through it; big skills and boss kills get a beat of hit-stop.
 - **Projectiles** (`battle/shotart.js`): sprites painted once at 4x (an arrow with crimson fletching and a steel
   broadhead, a bone lance with rune cuts, a dagger, a shuriken, a moon-blade, an iron bomb with a lit fuse, a cannonball,
@@ -57,7 +62,8 @@ played at https://agilancer.github.io/velscourdefense/. Until December 2026 it l
   low and right under deep orange-red lumps, the fire laid over them in light (smaller, so the dark edge stays), a
   white core for 0.12 s, a column climbing under a flat dark cap, and burning rocks thrown out on arcs with short fire
   trails. The Supernova falls blue-violet (#7a6aff: violet in light over lava turns pink) on a 1 px rune ring, its
-  motes rising from inside the area, its pop's light held to ~1.2 tiles and its hot centre to 0.15 s. Motes shed
+  motes rising from inside the area, its pop's light held to ~1.2 tiles and its hot centre to 0.15 s, a violet-black
+  scorch at 0.6 of the area gone in 0.6 s. Motes shed
   in flight follow the battle's clock (none while paused).
 - **Skills' set pieces** (`battle/skillart.js`): a rune circle (glyph rings round a hexagram, painted once per colour;
   the big ones a finer ring of glyphs) burns in under every cast and where it lands, then holds faint, five at most on
@@ -65,32 +71,40 @@ played at https://agilancer.github.io/velscourdefense/. Until December 2026 it l
   see-through, coming apart from the feet up in embers; the ones that stand on the ground are drawn among the bodies
   in depth order): Cinder the elder wyrm rises behind the Dragon Knight (drawn before him, its jaws over his shoulder,
   its eye glinting as it rears and draws breath) and breathes a stream of fire across the Wyrmfire's cone: two dozen
-  flame puffs travelling jaws to ground on a bent path, growing and cooling white-yellow to deep red, each near one with
-  a hot heart, smoke curling off the far end and a flat fan of fire where it lands; then the whole wyrm fades (a
-  spirit with `fadeAll` goes at once, not from the feet up). A cannon on the Gunner's far side kicks back with a muzzle
-  flash for each Cannonade ball; four phantom knights (0.65 opaque, stretched 1.12x along the charge, bobbing a stride,
-  kicking dust) charge out of the Phalanx in a leaning wedge with afterimages and dark-gold rims, each hit a gold
-  thrust streak and ring; ravens (black, a venom-green rim) burst out of the Murder. A slim warm shaft
+  flame puffs (14 px at the least) travelling jaws to ground on a bent path, growing and cooling white-yellow to deep
+  red, each near one with a hot heart, smoke curling off the far end and a flat fan of fire where it lands (the jaws'
+  glow and the stream's first quarter are drawn with the wyrm, so behind the knight); then the whole wyrm fades (a
+  spirit with `fadeAll` goes at once, not from the feet up). A cannon stands beside the Gunner on the foe's side and a
+  step nearer the camera, clear of his figure, its barrel along the aim (`gunSpot` in shotart.js), kicking back with a
+  short muzzle flash for each Cannonade ball lobbed from its muzzle; four phantom knights (0.65 opaque, stretched 1.12x
+  along the charge, bobbing a stride, kicking dust) charge out of the Phalanx in a leaning wedge with afterimages and
+  dark-gold rims, their light (glaze 0.08, aura 0.15) halved while more than 4 foes are within 1.5 tiles, each hit a
+  gold thrust streak and ring; ravens (black, a venom-green rim) burst out of the Murder. A slim warm shaft
   behind the Paladin gives way to a sun with god rays over Dawnbreak; the Bard's chord fans eight notes up and away from
   his lute; ice spikes erupt and shatter under Obliterate; Shadowstar's crescent cuts and short curved dashes; the
   Supernova's blue-violet star and shock rings (the shock's far side and flanks fade first, so its ellipse never floats
   over raised or sunken ground). The skills that stay on the field are drawn whole: the storm totem rising
-  under its thundercloud (one flat-bottomed mass, a lump lit from inside by each bolt), the jelly dome, the whirlwind (a
+  under its thundercloud (one flat-bottomed mass, dark violet up to ~60% of its height so it reads as a storm when
+  zoomed out, a lump lit from inside by each bolt), the jelly dome, the whirlwind (a
   skirt of dust, bands of wind and steel), the dark moon over the Moonblade (in the sky, behind whoever stands in front
   of it: a thin white limb, a teal inner glow) with his great blade circling on a teal wake, the raven murder, the Monk's golden palm prints. Smoke stays dark
   and of its skill's colour, rim-lit, 0.3 at most and gone in under a second. VELSCOUR's sheets face right.
 - **Hits and flashes**: a hit lays a silhouette over the foe's paint in light for 0.07 s, tinted by the hit's element
   (warm for steel and fire, ice-blue, pale green, lilac...), at most every 0.3 s per foe (zone ticks would keep it
-  white), 0.45 after a quiet spell, 0.3 in a run of hits, less on pale art; a big blast lights the field round it, at most once every 1.2 s, never the whole
-  screen. A leak closes a crimson band on the foe that got through and chips the Heart.
+  white), 0.45 after a quiet spell, 0.3 in a run of hits, 0.15 under the Monk's flurry, less on pale art; one blow
+  hitting N foes flashes each 1/sqrt(N) of that, and a foe inside a big pop's first 0.15 s does not flash (the pop is
+  its flash). A big blast lights the field round it, at most once every 1.2 s, never the whole screen. A leak closes a
+  crimson ring on the floor on the foe that got through (a crisp inner edge, a soft outer one, its centre clear, 0.4 at
+  most) and chips the Heart.
 - **Gear on the heroes** (`art/heldfx.js`, after VELSCOUR's held-item effects): Epic-or-better and refined weapons glow
   round their own painted outline in their element's colour (outside the piece only, so its paint keeps its value;
   Legendary and up pulse every 1.5 s), brighter and busier with each refine (+2 a band of light
   sweeps them, +5 an edge of light runs along the blade); Rare twinkles, Epic sheds rising motes, Legendary its
   element's effect (embers, frost glints, acid drips, shadow wisps, holy rays, arcane orbs, lightning, blood drops),
   Mythic motes circling the head and crackle along it. The relic's stone is set in the weapon's sockets (one to three
-  by refine, never two close together, and on a long blade only at the guard and pommel: a small cut stone in a dark
-  bezel with a 1 px specular, its halo brightening as the glint passes) and its jewel (VELSCOUR's gem
+  by refine, never two close together, on a long blade only at the guard and pommel, on the Barbarian's axes one each,
+  in the eye: a small cut stone in a near-black bezel 1.5 screen px wide, so it sits in the metal, with a 1 px
+  specular, its halo brightening as the glint passes) and its jewel (VELSCOUR's gem
   art, a square cut turned on its point) circles the hero at chest height on a ribbon of light, half as bright and
   smaller behind him; Epic adds a faint ring of its path, Mythic a glint ring, +3 a second jewel, +5 rays. Off-hands get
   fewer motes; touch screens half; zoomed out on a phone it draws up to 1.4x bigger, the glow baked wider and brighter

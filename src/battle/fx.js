@@ -76,12 +76,16 @@ export function updateFx(dt) {
 // ------------------------------------------------------------------ the sim's events become bursts and sounds
 export function handleEvents(b, R) {
   SF.bindHost({ shake: (a) => R.shake(a), flash: (col, dur, x, y, z) => { if (!R.settings.noFlash && x !== undefined && sinceFlash > 1.2) { sinceFlash = 0; flashes.push({ kind: 'flash', col, x, y, z, t: 0, dur: Math.max(0.2, dur * 1.5) }); } }, low: LOW });
-  const hits = new Map();
+  const hits = new Map(), per = new Map();   // per: the foes each source hit this frame (render.js dims a crowd's flashes)
+  let palms = null;
   for (const e of b.events) {
     switch (e.type) {
       case 'hit': {
         const m = e.m, col = EL(e.el);
         m._fe = e.el;   // the hit flash takes the blow's element (render.js)
+        let l = per.get(e.u || 0); if (!l) per.set(e.u || 0, (l = [])); l.push(m);
+        palms ??= new Set(b.zones.filter((z) => z.kind === 'palms').map((z) => z.u));
+        m._fz = palms.has(e.u) ? 0.15 : 0;   // the Monk's flurry ticks eight times a second: a faint flash, or the queue glazes
         if (chance(0.7)) burst(m.x, m.y, m.z + 0.9, col, 4, 1.4, { size: 2 });
         m.barT = 1.5;
         if (R.settings.numbers && e.d >= 1) { let g = hits.get(e.u || 0); if (!g) hits.set(e.u || 0, (g = { foes: new Set(), list: [] })); g.foes.add(m); g.list.push(e); }
@@ -130,6 +134,7 @@ export function handleEvents(b, R) {
       case 'crows': for (const m of e.ts.slice(0, 6)) spawn({ x: m.x + rand(-0.4, 0.4), y: m.y + rand(-0.4, 0.4), z: m.z + rand(1, 2), vx: rand(-2, 2), vy: rand(-2, 2), vz: rand(-1, 1), life: 0.5, size: 3, size1: 2, color: '#1a1418', add: false, kind: 'crow' }); break;
     }
   }
+  for (const l of per.values()) for (const m of l) m._fn = l.length;
   for (const [u, g] of hits) {
     if (g.foes.size >= 3) {
       let x = 0, y = 0, z = 0, d = 0;
@@ -215,17 +220,18 @@ function skillFx(e, R) {
   }
 }
 
-/** a leak: a soft crimson band closing in on the foe that reached the Heart */
+/** a leak: a crimson band on the floor closing in on the foe that reached the Heart: a ring, its inner edge crisp, its
+ *  outer edge soft, its centre clear (the foe and the Heart stay readable), at most 0.4 */
 class Drain {
   constructor(x, y, z) { Object.assign(this, { x, y, z, t: 0, dur: 0.55 }); }
   update(dt) { this.t += dt; return this.t < this.dur; }
   draw(ctx) {
-    const k = this.t / this.dur, [x, y] = P(this.x, this.y, this.z), R = (1.5 - 1.2 * SF.K.easeOut(k)) * SF.K.R2PX, a = Math.min(1, this.t / 0.06) * (1 - k) * SF.K.addK;
+    const k = this.t / this.dur, [x, y] = P(this.x, this.y, this.z), R = (1.5 - 1.05 * SF.K.easeOut(k)) * SF.K.R2PX, a = Math.min(1, this.t / 0.06) * (1 - k * k) * SF.K.addK;
     ctx.globalCompositeOperation = 'lighter';
     const T = ctx.getTransform(); ctx.translate(x, y); ctx.scale(1, SF.K.ISO);
-    const g = ctx.createRadialGradient(0, 0, R * 0.5, 0, 0, R); g.addColorStop(0, 'rgba(255,40,60,0)'); g.addColorStop(0.78, `rgba(255,60,70,${0.6 * a})`); g.addColorStop(1, 'rgba(255,40,60,0)');
-    ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, R, 0, TAU); ctx.fill(); ctx.setTransform(T);
-    SF.K.floorGlow(ctx, x, y, R * 0.5, '#ff3040', 0.45 * a);
+    const g = ctx.createRadialGradient(0, 0, R * 0.62, 0, 0, R * 1.25);
+    g.addColorStop(0, 'rgba(255,40,60,0)'); g.addColorStop(0.12, `rgba(255,50,64,${0.4 * a})`); g.addColorStop(0.32, `rgba(230,30,50,${0.22 * a})`); g.addColorStop(0.62, `rgba(200,20,40,${0.07 * a})`); g.addColorStop(1, 'rgba(200,20,40,0)');
+    ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, R * 1.25, 0, TAU); ctx.arc(0, 0, R * 0.62, 0, TAU, true); ctx.fill(); ctx.setTransform(T);
     ctx.globalCompositeOperation = 'source-over';
   }
 }

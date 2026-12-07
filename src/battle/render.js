@@ -188,7 +188,7 @@ export class BattleView {
     for (const c of cols) if (c.water) { const [x, y] = [isoX(c.x + 0.5, c.y + 0.5), isoY(c.x + 0.5, c.y + 0.5, c.h)]; ctx.strokeStyle = 'rgba(200,240,255,0.25)'; ctx.lineWidth = 1; ctx.beginPath(); const o = Math.sin(t * 2 + c.x + c.y * 1.3) * 6; ctx.moveTo(x - 14 + o, y - 2); ctx.lineTo(x - 2 + o, y - 2); ctx.stroke(); }
     for (const p of b.map.posts) this.drawPost(ctx, p, t);
     SF.drawGround(ctx);   // scorches, cracks, shock fronts: under the bodies
-    drawSky(ctx, b, t);   // the eclipse's dark moon: behind whoever stands in front of it
+    drawSky(ctx, b, t);   // the eclipse's dark moon (behind whoever stands in front of it), the Monk's palm prints (under the foes)
     // the depth pass: sprites in front-to-back order with raised columns cutting in front of what stands behind them
     const list = [];
     for (const c of cols) if (c.occl) list.push([c.key, 0, c]);
@@ -293,8 +293,12 @@ export class BattleView {
   drawMonster(ctx, m, t) {
     // a hit flashes it: a silhouette in the blow's colour (warm for fire and steel, cyan for cold, violet for arcane...)
     // over the paint for 0.07 s, at most one every 0.3 s (zones tick far faster); 0.45 after a quiet spell, 0.3 in a run
-    // of hits (a zone ticking), and less on pale art (it would clip to white)
-    if (m.hitT > (m._ph ?? 0) && t - (m._fs ?? -9) > 0.3) { m._fk = t - (m._fs ?? -9) < 0.5 ? 0.3 : 0.45; m._fs = t; m._fc = FLASH[m._fe] || FLASH.phys; }
+    // of hits (a zone ticking), 0.15 under the Monk's flurry, less on pale art (it would clip to white), and over a
+    // crowd 1/sqrt(N) of that for one blow hitting N; none inside a big pop's first 0.15 s (the pop is the flash)
+    if (m.hitT > (m._ph ?? 0) && t - (m._fs ?? -9) > 0.3) {
+      m._fk = (m._fz ? Math.min(m._fz, 0.45) : t - (m._fs ?? -9) < 0.5 ? 0.3 : 0.45) / Math.sqrt(Math.max(1, m._fn || 1)) * (SF.inPop(m.x, m.y) ? 0 : 1);
+      m._fs = t; m._fc = FLASH[m._fe] || FLASH.phys;
+    }
     m._ph = m.hitT;
     const img = monsterImage(m.art, m.elite ? 'elite' : 'base'), fl = Math.max(0, 1 - (t - (m._fs ?? -9)) / 0.07) * (m._fk ?? 0.45) * (img ? paleK(img) : 1);
     const fly = m.air ? 1.3 + Math.sin(m.anim * 4) * 0.15 : 0;
