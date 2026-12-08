@@ -91,6 +91,14 @@
 .mini-rewards .btn > span b { font-weight: 800; }
 .mini-rewards .btn > span small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 @media (max-height: 500px) {
+  /* Settings on a short screen: tight rows, the one-line explanations dropped, so it all shows without scrolling */
+  .settings-panel { padding-top: 8px; padding-bottom: 8px; }
+  .settings-panel .toggle { padding: 1px 0; }
+  .settings-panel .toggle small, .settings-panel .toggle br { display: none; }
+  .settings-panel .swatch { padding: 2px 4px; gap: 2px; }
+  .settings-panel .swatch i { width: 18px; height: 18px; }
+  .settings-panel .row { margin-top: 4px !important; }
+  .settings-panel > p { margin: 4px 0 0; }
   .hub { grid-template-columns: minmax(0, 1fr) clamp(214px, 30vw, 262px); gap: 8px; }
   .hub-logo { display: none; }
   .hub-side { gap: 6px; padding: 0 2px 2px 0; margin: 0; }

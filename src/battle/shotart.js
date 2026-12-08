@@ -18,6 +18,31 @@ const EL = (el) => ELEMENT_COL[el] || '#ffffff';
 const lerp = (a, b, t) => a + (b - a) * t;
 /** the world point drawn dx px right of (x, y, z) and h px above it */
 const W = (x, y, z, dx, h) => ({ x: x + dx / 64, y: y - dx / 64, z: z + h / HZ });
+// where a hero's shot leaves him, read off the pieces in his hands as he was drawn (render.js keeps u._held, world px):
+// a spell from the top of the staff or the wand's tip, an arrow from the bow's grip, a bullet from the muzzle, a note
+// from the lute, a bomb, a star or a knife from the hand that throws it. (The sim's own start, knee-high at his middle,
+// still decides where the shot is; the art draws it from here and closes the gap by the time it lands.)
+const FROM = { arrow: ['weapon', 'head'], fireball: ['weapon', 'tip'], bonespear: ['weapon', 'tip'], crow: ['weapon', 'tip'], starfall: ['weapon', 'tip'],
+  chain: ['weapon', 'tip'], note: ['weapon', 'head'], bullet: ['weapon', 'tip'], bomb: ['offhand', 'head'], shuriken: ['offhand', 'head'], rang: ['weapon', 'head'],
+  boomerang: ['weapon', 'head'], knife: ['weapon', 'head'] };
+/** the world px point a hero's shot of this kind leaves from (alt: the other hand), or null (not drawn yet: the sim's start) */
+export function heldAt(u, kind, alt = false) {
+  const H = u?._held, f = FROM[kind];
+  if (!H || !f) return null;
+  const other = f[0] === 'weapon' ? 'offhand' : 'weapon', q = (alt ? H[other] || H[f[0]] : H[f[0]] || H[other]);
+  return q ? q[f[1]] : null;
+}
+/** a world point (tile coords) whose projection is the screen point p, in the plane of hero u */
+const atW = (u, p) => W(u.x, u.y, u.z, p[0] - isoX(u.x, u.y), isoY(u.x, u.y, u.z) - p[1]);
+/** heldAt as a world point (tile coords, its z lifted), for effects placed in the world: null before he is drawn */
+export const heldW = (u, kind) => { const p = heldAt(u, kind); return p && atW(u, p); };
+const Z0 = [0, 0];
+// the gap (world px) from where the sim starts a shot to the piece it leaves from, kept from its first frame
+function originOf(s, ax, ay) {
+  const alt = s.kind === 'knife' && !!((s.u._kn = (s.u._kn | 0) + 1) & 1);   // the Rogue's knives leave each hand in turn
+  const p = heldAt(s.u, s.kind, alt);
+  return p && Math.abs(p[0] - ax) + Math.abs(p[1] - ay) < 160 ? [p[0] - ax, p[1] - ay] : Z0;
+}
 
 // ---------------------------------------------------------------- sprites, painted once at 4x their size in the world
 const SS = 4, made = new Map();
@@ -168,12 +193,16 @@ function enchantOf(u) {
   return e;
 }
 function flightOf(s) {
-  // where a straight shot is (world px) with its arc lift, and its screen heading
+  // where a straight shot is (world px) with its arc lift, and its screen heading; it leaves from the piece in the hand
+  // (o, the gap to the sim's start, closing as it flies: a straight line from the tip to the foe)
   const e = clamp(s.t / s.dur, 0, 1), tx = s.tx ?? s.m.x, ty = s.ty ?? s.m.y, tz = s.tz ?? s.m.z;
-  const [ax, ay] = P(s.sx, s.sy, s.sz), [bx, by] = P(tx, ty, tz), d = Math.hypot(bx - ax, by - ay);
+  let [ax, ay] = P(s.sx, s.sy, s.sz);
+  const o = (s._o ??= s.u ? originOf(s, ax, ay) : Z0), r = 1 - e;
+  ax += o[0]; ay += o[1];
+  const [bx, by] = P(tx, ty, tz), d = Math.hypot(bx - ax, by - ay);
   const H = s.kind === 'arrow' ? Math.min(44, 6 + d * 0.16) : s.kind === 'knife' || s.kind === 'shuriken' ? Math.min(14, d * 0.05) : 0;
   const [x, y] = P(s.x, s.y, s.z), lift = H * Math.sin(e * Math.PI);
-  return { x, y: y - lift, a: Math.atan2(by - ay - H * Math.PI * Math.cos(e * Math.PI), bx - ax), e, d };
+  return { x: x + o[0] * r, y: y + o[1] * r - lift, a: Math.atan2(by - ay - H * Math.PI * Math.cos(e * Math.PI), bx - ax), e, d, ox: o[0] * r, oy: o[1] * r };
 }
 let live = new Set();
 let lastLive = new Set();
@@ -248,14 +277,14 @@ export function updateShots(dt) { for (const g of ghosts) g.t += dt; EM = Math.m
 export function clearShots() { ghosts.length = 0; lastLive.clear(); live.clear(); }
 
 function flying(ctx, s, t) {
-  const { x, y, a, e } = flightOf(s), tr = track(s, x, y), col = enchantOf(s.u), k = s.kind;
+  const { x, y, a, e, ox, oy } = flightOf(s), tr = track(s, x, y), col = enchantOf(s.u), k = s.kind, at = (dz = 0) => W(s.x, s.y, s.z + dz, ox, -oy);   // at: where it is drawn, for what it sheds
   ctx.globalCompositeOperation = 'lighter';
   switch (k) {
     case 'arrow': {
       s._look = [[col ? 2.6 : 1.3, col || '#f4f0e8', col ? 0.75 : 0.42, { taper: 1.2 }]];
       if (col) s._look.unshift([6, col, 0.3, { taper: 1 }]);
       for (const l of s._look) ribbon(ctx, tr, ...l);
-      if (col) { K.glow(ctx, x, y, 9, col, 0.6); if (em(0.5)) K.mote({ k: 'ember', x: s.x, y: s.y, z: s.z + (y - P(s.x, s.y, s.z)[1]) / -HZ, vz: rand(-0.5, 0.5), life: 0.3, size: 1.6, col }); }
+      if (col) { K.glow(ctx, x, y, 9, col, 0.6); if (em(0.5)) K.mote({ k: 'ember', ...W(s.x, s.y, s.z, ox, P(s.x, s.y, s.z)[1] - y), vz: rand(-0.5, 0.5), life: 0.3, size: 1.6, col }); }
       ctx.globalCompositeOperation = 'source-over'; put(ctx, ARROW(), x, y, a, 0.92);
       if (col) { ctx.globalCompositeOperation = 'lighter'; K.hot(ctx, x + Math.cos(a) * 10, y + Math.sin(a) * 10, 3.2, '#ffffff', 0.8); }
       break;
@@ -270,13 +299,13 @@ function flying(ctx, s, t) {
     case 'fireball': {
       // a roiling ball: a white-hot core, tongues streaming back from it, a long fire tail over a smoke wake, embers shed
       s._look = [[8, '#c8320c', 0.45, { taper: 0.8, flick: 0.25, t }], [4.6, '#ff8a20', 0.8, { taper: 1, flick: 0.2, t }], [1.8, '#ffe8a0', 0.95, { taper: 1.3 }]];
-      if (em(0.55)) K.mote({ k: 'puff', x: s.x, y: s.y, z: s.z + 0.1, vz: rand(0.4, 1), drag: 1.2, life: rand(0.5, 0.8), size: 3, size1: 7, col: '#3a2a24', alpha: 0.35, v: (rand(4) | 0) });
+      if (em(0.55)) K.mote({ k: 'puff', ...at(0.1), vz: rand(0.4, 1), drag: 1.2, life: rand(0.5, 0.8), size: 3, size1: 7, col: '#3a2a24', alpha: 0.35, v: (rand(4) | 0) });
       for (const l of s._look) ribbon(ctx, tr, ...l);
-      if (em(0.6)) K.mote({ k: 'spark', x: s.x, y: s.y, z: s.z, vx: rand(-1.2, 1.2), vy: rand(-1.2, 1.2), vz: rand(0.5, 3), g: 6, drag: 1.4, life: rand(0.25, 0.5), size: 1.3, col: '#ff9a30', head: '#ffe0a0' });
+      if (em(0.6)) K.mote({ k: 'spark', ...at(), vx: rand(-1.2, 1.2), vy: rand(-1.2, 1.2), vz: rand(0.5, 3), g: 6, drag: 1.4, life: rand(0.25, 0.5), size: 1.3, col: '#ff9a30', head: '#ffe0a0' });
       // still in the caster's hand (within 0.7 tile of him): its glow and hot heart at 0.45 and no white, so it never
       // burns a hole in his robe as it leaves
       const lk = s.u ? 0.45 + 0.55 * clamp(Math.hypot(s.x - s.u.x, s.y - s.u.y) / 0.7, 0, 1) : 1;
-      K.floorGlow(ctx, ...P(s.x, s.y, s.z - 1.1 * (1 - e) - 0.7 * e), 16, '#ff6a18', 0.35);
+      { const [fx, fy] = P(s.x, s.y, s.z - 1.1 * (1 - e) - 0.7 * e); K.floorGlow(ctx, fx + ox, fy, 16, '#ff6a18', 0.35); }
       K.glow(ctx, x, y, 24, '#ff6a18', 0.75 * lk);
       const back = a + Math.PI;
       for (let i = 0; i < 3; i++) {   // tongues licking back along the flight
@@ -290,9 +319,9 @@ function flying(ctx, s, t) {
     }
     case 'bomb': {
       const [gx, gy] = P(s.x, s.y, s.sz - 1.1 + (s.tz - 0.7 - s.sz + 1.1) * e);
-      shadowAt(ctx, gx, gy, 7);
+      shadowAt(ctx, gx + ox, gy, 7);
       s._look = [[2.4, '#a8a098', 0.22, { taper: 1, add: false }]];
-      if (em(0.5)) K.mote({ k: 'puff', x: s.x, y: s.y, z: s.z, vz: 0.6, drag: 1, life: 0.6, size: 2, size1: 5, col: '#8a8078', alpha: 0.3, v: (rand(4) | 0) });
+      if (em(0.5)) K.mote({ k: 'puff', ...at(), vz: 0.6, drag: 1, life: 0.6, size: 2, size1: 5, col: '#8a8078', alpha: 0.3, v: (rand(4) | 0) });
       ctx.globalCompositeOperation = 'source-over'; put(ctx, BALL(false), x, y, t * 9);
       fuse(ctx, x + Math.cos(t * 9 - Math.PI / 2) * 5.5, y + Math.sin(t * 9 - Math.PI / 2) * 5.5, t);
       break;
@@ -300,7 +329,7 @@ function flying(ctx, s, t) {
     case 'bonespear': {
       s._look = [[6.5, '#6a30c0', 0.55, { taper: 0.8, wave: 7, amp: 2.6, t }], [3.2, '#c090ff', 0.7, { taper: 1, wave: 7, amp: -2.2, t }], [1.1, '#f4ecff', 0.9, { taper: 1.4 }]];
       for (const l of s._look) ribbon(ctx, tr, ...l);
-      if (em(0.5)) K.mote({ k: 'ember', x: s.x + rand(-0.1, 0.1), y: s.y + rand(-0.1, 0.1), z: s.z + rand(-0.2, 0.2), vz: rand(0.2, 1.2), life: rand(0.3, 0.6), size: 1.8, col: '#9a60ff' });
+      if (em(0.5)) K.mote({ k: 'ember', ...W(s.x + rand(-0.1, 0.1), s.y + rand(-0.1, 0.1), s.z + rand(-0.2, 0.2), ox, -oy), vz: rand(0.2, 1.2), life: rand(0.3, 0.6), size: 1.8, col: '#9a60ff' });
       K.glow(ctx, x, y, 14, '#5a20b0', 0.5);
       ctx.globalCompositeOperation = 'source-over'; put(ctx, BONE(), x, y, a, 0.95);
       ctx.globalCompositeOperation = 'lighter'; K.hot(ctx, x + Math.cos(a) * 14, y + Math.sin(a) * 14, 3.5, '#e0c0ff', 0.8);
@@ -311,7 +340,7 @@ function flying(ctx, s, t) {
       const flap = Math.sin(t * 22 + s.sx * 7), yy = y - 4 + flap * 1.2;
       s._look = [[3.6, '#7ad040', 0.35, { taper: 1, wave: 5, amp: 2, t }]];
       ribbon(ctx, tr, ...s._look[0]);
-      if (em(0.4)) K.mote({ k: 'puff', x: s.x, y: s.y, z: s.z, vz: 0.3, drag: 2, life: 0.5, size: 2, size1: 5, col: '#7ad040', alpha: 0.35, add: true, v: (rand(4) | 0) });
+      if (em(0.4)) K.mote({ k: 'puff', ...at(), vz: 0.3, drag: 2, life: 0.5, size: 2, size1: 5, col: '#7ad040', alpha: 0.35, add: true, v: (rand(4) | 0) });
       ctx.globalCompositeOperation = 'source-over';
       drawCrow(ctx, x, yy, a, t + s.sx);
       ctx.globalCompositeOperation = 'lighter'; K.glow(ctx, x, yy, 12, '#7ad040', 0.35);
@@ -321,7 +350,7 @@ function flying(ctx, s, t) {
       const bob = Math.sin(t * 9 + s.sx * 3) * 3, gy = y + bob;
       s._look = [[3.2, '#ff6a9a', 0.5, { taper: 0.8, wave: 9, amp: 3.5, t, speed: 8 }], [1, '#ffe0ec', 0.8, { taper: 1, wave: 9, amp: 3.5, t, speed: 8 }]];
       for (const l of s._look) ribbon(ctx, tr, ...l);
-      if (em(0.35)) K.mote({ k: 'ember', x: s.x, y: s.y, z: s.z + 0.3, vz: rand(0.3, 1.2), life: 0.5, size: 1.4, col: chance(0.5) ? '#ffe080' : '#ff8ab0' });
+      if (em(0.35)) K.mote({ k: 'ember', ...at(0.3), vz: rand(0.3, 1.2), life: 0.5, size: 1.4, col: chance(0.5) ? '#ffe080' : '#ff8ab0' });
       K.glow(ctx, x, gy, 18, '#ff5a8a', 0.6);
       ctx.globalCompositeOperation = 'source-over'; put(ctx, GLYPH(Math.floor(t * 3 + s.sx) % 2 ? '♪' : '♫'), x, gy, Math.sin(t * 5) * 0.25, 1.6);
       break;
@@ -515,8 +544,12 @@ function leapTrail(ctx, s, t) {
 }
 function rang(ctx, s, t) {
   // it swings out on one side and comes home on the other: a crescent loop
-  const u = s.u, dx = s.ex - u.x, dy = s.ey - u.y, l = Math.hypot(dx, dy) || 1, off = Math.sin(clamp(s.t / s.dur, 0, 1) * TAU) * 0.5;
-  const [x, y] = P(s.x - dy / l * off, s.y + dx / l * off, u.z + 1), tr = track(s, x, y);
+  // (it leaves the hand that holds the blade and comes back to it: the gap to the sim's path, at the hand, closes out there)
+  const u = s.u, k = clamp(s.t / s.dur, 0, 1), dx = s.ex - u.x, dy = s.ey - u.y, l = Math.hypot(dx, dy) || 1, off = Math.sin(k * TAU) * 0.5;
+  const hp = heldAt(u, 'rang'), [hx, hy] = P(u.x, u.y, u.z + 1), g = 1 - Math.sin(k * Math.PI);
+  let [x, y] = P(s.x - dy / l * off, s.y + dx / l * off, u.z + 1);
+  if (hp) { x += (hp[0] - hx) * g; y += (hp[1] - hy) * g; }
+  const tr = track(s, x, y);
   s._look = [[7, '#1a8a70', 0.35, { taper: 1.4 }], [2.8, '#7af0d0', 0.75, { taper: 1.4 }], [0.9, '#ffffff', 0.8, { taper: 1.6 }]];
   ctx.globalCompositeOperation = 'lighter';
   for (const l of s._look) ribbon(ctx, tr, ...l);
@@ -530,18 +563,21 @@ function rang(ctx, s, t) {
 // ---------------------------------------------------------------- launches and landings
 /** the moment a shot leaves the hand: a muzzle flash and smoke, a flare at the staff, feathers off the witch */
 export function launch(u, m) {
-  const fx = u.def.kit.fx, side = u.face || 1, hx = u.x + side * 0.22, hy = u.y - side * 0.22, z = u.z, col = enchantOf(u);
+  // where the shot leaves: the staff's top, the bow, the muzzle (heldAt); before the hero has been drawn, his chest
+  const fx = u.def.kit.fx, side = u.face || 1, col = enchantOf(u), p = heldAt(u, fx === 'boomerang' ? 'rang' : fx);
+  const w = p ? atW(u, p) : null, hx = w ? w.x : u.x + side * 0.22, hy = w ? w.y : u.y - side * 0.22, z = w ? w.z : u.z, L = (lift) => w ? 0 : lift;
   switch (fx) {
     case 'bullet':
-      crossFlare(hx + (m.x - u.x) * 0.1, hy + (m.y - u.y) * 0.1, z, { color: '#ffc060', s: 0.32, dur: 0.08, lift: 34 });
-      if (chance(0.5)) puffs(hx, hy, z + 2.1, 1, '#8a8078', 4, { alpha: 0.3, up: 0.5 });
+      crossFlare(w ? hx : hx + (m.x - u.x) * 0.1, w ? hy : hy + (m.y - u.y) * 0.1, z, { color: '#ffc060', s: 0.32, dur: 0.08, lift: L(34) });
+      if (chance(0.5)) puffs(hx, hy, w ? z + 0.2 : z + 2.1, 1, '#8a8078', 4, { alpha: 0.3, up: 0.5 });
       break;
-    case 'arrow': if (col) K.add(new Flick(hx, hy, z, col, 30)); break;
-    case 'fireball': K.add(new Flick(hx, hy, z, '#ff8a30', 40, 1.2)); break;
-    case 'bonespear': K.add(new Flick(hx, hy, z, '#a070ff', 40)); break;
-    case 'starfall': K.add(new Flick(hx, hy, z, '#c8b8ff', 50, 1.3)); break;
-    case 'note': K.add(new Flick(hx, hy, z, '#ff8ab0', 32)); break;
-    case 'crow': shards(hx, hy, z + 2.2, 3, ['#1a1418', '#2a2430'], 0.5, { size: 0.8, up: 0.4 }); break;
+    case 'arrow': if (col) K.add(new Flick(hx, hy, z, col, L(30))); break;
+    case 'fireball': K.add(new Flick(hx, hy, z, '#ff8a30', L(40), 1.2)); break;
+    case 'bonespear': K.add(new Flick(hx, hy, z, '#a070ff', L(40))); break;
+    case 'starfall': K.add(new Flick(hx, hy, z, '#c8b8ff', L(50), 1.3)); break;
+    case 'note': K.add(new Flick(hx, hy, z, '#ff8ab0', L(32))); break;
+    case 'chain': if (w) K.add(new Flick(hx, hy, z, '#ffe86a', 0, 0.8)); break;
+    case 'crow': shards(hx, hy, w ? z : z + 2.2, 3, ['#1a1418', '#2a2430'], 0.5, { size: 0.8, up: 0.4 }); break;
   }
 }
 /** a flare at a hero's hand as a spell leaves it */

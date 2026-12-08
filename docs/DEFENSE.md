@@ -61,7 +61,13 @@ played at https://agilancer.github.io/velscourdefense/. Until December 2026 it l
   rune-marked spot (the cannonballs lobbed from the muzzle of the Gunner's cannon); what they mark on the floor (the
   target's rings, the falling shadows) is drawn in the ground pass, under the bodies (`drawMarks`); the Witch's crows are VELSCOUR's
   ravens, flapping, with a venom-green rim so black wings read on dark ground. A weapon of an element other than the kit's own colours the shot (an enchanted bow
-  looses burning, frozen or venomous arrows). Launch flares at the hand (their hearts tinted, not white; a fireball
+  looses burning, frozen or venomous arrows). Every shot leaves the weapon that fires it: an arrow the bow, a fireball,
+  bone lance, crow, star or chain the top of the staff or the wand's tip, a note the lute, a bullet the muzzle, a bomb,
+  shuriken or knife the hand that throws it (the Rogue's knives each hand in turn), the boomerang the hand it comes
+  back to. `drawUnit` keeps where each held piece's head and tip are drawn this frame (`u._held`, from the hero's
+  `heroCanvas` pieces); `heldAt`/`heldW` in shotart.js read them, and the drawn shot starts there and closes on the
+  sim's path (which starts at knee height) by the time it lands, so the sim never sees it. Launch flares sit on the
+  same points (their hearts tinted, not white; a fireball
   still within 0.7 tile of its caster glows at 0.45 with no white, so it never burns a hole in his robe), muzzle flashes, and an impact per kind: bone
   shatter, feathers, arrows left standing where the volley fell, a meteor's crater burning for two seconds. A meteor's
   shadow tightens and darkens under it as it falls; its blast is built on values, not a pastel ball: a soot layer set
@@ -127,9 +133,16 @@ played at https://agilancer.github.io/velscourdefense/. Until December 2026 it l
   Heart Ward's crystals orbit the Heart on a tight 20x10 px ring 40 px up, each on a short trail of light, the War Drums and the Rally Standard stand beside it; the Necromancer's Legion
   are VELSCOUR's skeletal warriors climbing out of a lit grave. Each falls back to a drawing of its own until its art
   is in.
+- **Outlines** (`art/outline.js`): every figure on the field is ringed, so it reads on any ground: foes in red
+  (#ff2e2e; Settings, Enemy outline, on by default; off, a faint warm rim instead), heroes and the Necromancer's Legion
+  in the Commander's colour (Settings, Hero outline: purple by default, blue, green, the hero's rarity, or none; a
+  Mythic hero runs red into gold so it never reads as a foe). The silhouette is grown in two layers, a crisp line and a
+  faint lip outside it, and baked once per picture, colour and width (a summon per frame of its sheet); the width is
+  set from the base zoom, ~1.6 screen px on a desktop and ~1.2 on a phone, so the player's own zoom thickens it with
+  the art and never re-bakes it. Spell set pieces (the wyrm, knights, cannon, ravens) keep their own rims of light.
 - **The battle view** is framed by what matters: in landscape the camera fits every post (with its hero), the Heart and
   the rift tears into the clear band between the top HUD and the tray (`fit()` in `battle/render.js`); only the board's
-  bare edges may run under them. A vignette, warm rims on the monsters so they read on the darkest ground, life bars
+  bare edges may run under them. A vignette, the outlines (above), life bars
   only on bosses, lieutenants and the six foes hit last (fading), damage numbers that merge per spot on the ground and
   one total for a skill that hits three or more, skill callouts in a lane with the caster's bust, a charge gem over
   each hero, the boss bar on a plate in the HUD strip, a centred tray, and a beating Heart chip and red edge when the

@@ -247,7 +247,8 @@ export function drawOverlays(ctx, b, t) {
   for (const s of b.shots) {
     if (s.t < 0) continue;
     if (s.kind === 'bolt') {
-      const from = s.from || s.u, [x0, y0] = P(from.x, from.y, (from.z || 0) + 1.3), [x1, y1] = P(s.m.x, s.m.y, s.m.z + 0.9), hold = Math.floor(t * 24);
+      // (the first link leaves the top of the Totem Master's staff; the next leap foe to foe)
+      const from = s.from || s.u, tip = !s.from && SA.heldAt(s.u, 'chain'), [x0, y0] = tip || P(from.x, from.y, (from.z || 0) + 1.3), [x1, y1] = P(s.m.x, s.m.y, s.m.z + 0.9), hold = Math.floor(t * 24);
       if (!s.segs || s.hold !== hold && hold % 3 !== 1) { s.segs = SF.forkBolt(x0, y0, x1, y1, 2, 0.26, 0.8); s.hold = hold; }
       if (!s.sparked) { s.sparked = true; SF.sparks(s.m.x, s.m.y, s.m.z + 0.9, 4, '#ffe86a', 0.8, 0.6); }
       ctx.globalCompositeOperation = 'lighter'; SF.drawBolt(ctx, s.segs, '#ffe86a', 0.95, 2.6);

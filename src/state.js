@@ -11,7 +11,7 @@ export function freshSave() {
     cards: {}, squad: STARTERS.slice(), progress: {}, frontier: 1, research: {}, pity: { hero: 0 },
     daily: { last: '', day: 0, freePack: '' }, hourly: { last: Date.now() }, quests: { date: '', list: [] }, achieved: {},
     stats: { battles: 0, wins: 0, kills: 0, packs: 0, cards: 0, bestWave: 0, deploys: 0, skills: 0 },
-    settings: { speed: 1, autoBattle: false, sfx: 0.7, music: 0.4, skipDialogs: false },
+    settings: { speed: 1, autoBattle: false, sfx: 0.7, music: 0.4, skipDialogs: false, foeOutline: true, heroOutline: 'purple' },
     seen: {}, newCards: [], log: [],
   };
   for (const id of STARTERS) s.cards['h:' + id] = { n: 1, lvl: 1, stars: 1, equip: {} };

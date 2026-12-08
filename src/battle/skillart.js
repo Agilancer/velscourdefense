@@ -9,7 +9,7 @@ import { TAU, rand, randi, chance, clamp, rgba, makeCanvas, RNG } from '../core/
 import { isoX, isoY, HZ } from '../art/terrain.js';
 import { drawSummon } from '../art/summons.js';
 import { K, sparks, puffs, shards, crossFlare, forkStrike, mixHex } from './spellfx.js';
-import { drawCrow, RANG, put, ribbon, gunSpot } from './shotart.js';
+import { drawCrow, RANG, put, ribbon, gunSpot, heldW } from './shotart.js';
 
 const P = (x, y, z = 0, lift = 0) => [isoX(x, y), isoY(x, y, z) - lift];
 const ease = (k) => 1 - (1 - k) ** 3, back = (k) => 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2;
@@ -335,7 +335,7 @@ export function skill(e, R) {
   rune(u.x, u.y, u.z, 0.75, col, { dur: 1, spin: 2 });
   switch (e.id) {
     case 'dawnbreak': rune(w.x, w.y, w.z, 1.9, col, { dur: 1.6, spin: 0.8 }); K.add(new Sun(w.x, w.y, w.z)); break;
-    case 'volley': rune(w.x, w.y, w.z, 1.3, col, { dur: 2.1, spin: 0.6, delay: 0.05 }); crossFlare(u.x, u.y, u.z, { color: '#e8ffd0', s: 0.9, lift: 40 }); break;
+    case 'volley': { rune(w.x, w.y, w.z, 1.3, col, { dur: 2.1, spin: 0.6, delay: 0.05 }); const g = heldW(u, 'arrow'); crossFlare(g ? g.x : u.x, g ? g.y : u.y, g ? g.z : u.z, { color: '#e8ffd0', s: 0.9, lift: g ? 0 : 40 }); break; }   // the release, at the bow
     case 'meteor': rune(w.x, w.y, w.z, 1.7, col, { dur: 1.3, spin: 1.6 }); break;
     case 'supernova': rune(w.x, w.y, w.z, 2.3, col, { dur: 1.5, spin: -1.4, peak: 0.38, hold: 0.16 }); break;   // blue-violet and held down: violet in light over lava turns pink
     case 'dive': rune(w.x, w.y, w.z, 1.3, col, { dur: 0.9, spin: 2.4 }); break;

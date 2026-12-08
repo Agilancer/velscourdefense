@@ -88,6 +88,15 @@ h1, h2, h3, .cinzel { font-family: 'Cinzel', serif; letter-spacing: 0.04em; }
 .switch { position: relative; width: 46px; height: 24px; border-radius: 12px; background: #20263a; border: 1px solid #3a4462; flex: none; cursor: pointer; }
 .switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #8a92aa; transition: left .15s; }
 .switch.on { background: #1a4a8a; border-color: #4a7aff; }
+/* the hero outline's colours (Settings): a ring in each, the chosen one lit */
+.swatches { display: flex; gap: 4px; flex: none; }
+.swatch { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 5px 3px; border: 1px solid transparent; border-radius: 8px; background: none; color: #9aa6c4; font-family: inherit; font-size: 11px; font-weight: 700; line-height: 1; cursor: pointer; }
+.swatch i { width: 22px; height: 22px; border-radius: 50%; border: 3px solid var(--c); background: rgba(8,12,26,.85); box-shadow: 0 0 7px var(--c); }
+.swatch.on { color: #fff; border-color: rgba(140,170,255,.45); background: rgba(70,100,190,.22); }
+.swatch.on i { box-shadow: 0 0 10px var(--c), 0 0 0 2px rgba(255,255,255,.85); }
+.sw-purple { --c: #b45cff; } .sw-blue { --c: #3d9bff; } .sw-green { --c: #3fe07a; } .sw-rarity { --c: #c070ff; } .sw-off { --c: transparent; }
+.sw-rarity i { border-color: transparent; background: radial-gradient(circle, rgba(8,12,26,.9) 55%, transparent 57%), conic-gradient(#b8b8b0, #7ad06a, #5aa0ff, #c070ff, #ff9a2a, #ff3a4a, #ffc040, #b8b8b0); }
+.sw-off i { border: 2px dashed #6a7290; box-shadow: none; }
 .switch.on::after { left: 24px; background: #cfe0ff; box-shadow: 0 0 8px #6aa8ff; }
 .mini-rewards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .mini-rewards .btn { flex-direction: column; padding: 8px 4px; font-size: 13px; }
