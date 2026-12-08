@@ -11,6 +11,7 @@ import * as FX from './fx.js';
 import * as SF from './spellfx.js';
 import { drawProp3D, preloadProps3D, prop3DPoint } from '../art/props3d.js';
 import { loadSummons, drawSummon } from '../art/summons.js';
+import { outlined, heroLine, lineP, FOE_LINE } from '../art/outline.js';
 import { standing, drawSky } from './skillart.js';
 
 // a hit's flash, by the blow's element
@@ -189,6 +190,7 @@ export class BattleView {
     for (const p of b.map.posts) this.drawPost(ctx, p, t);
     SF.drawGround(ctx);   // scorches, cracks, shock fronts: under the bodies
     drawSky(ctx, b, t);   // the eclipse's dark moon (behind whoever stands in front of it), the Monk's palm prints (under the foes)
+    FX.drawMarks(ctx, b, t);   // where the falling shots will land (target rings, shadows): under the bodies, never on a hero's chest
     // the depth pass: sprites in front-to-back order with raised columns cutting in front of what stands behind them
     const list = [];
     for (const c of cols) if (c.occl) list.push([c.key, 0, c]);
@@ -198,6 +200,7 @@ export class BattleView {
     for (const s of b.summons) list.push([s.x + s.y, 4, s]);
     for (const u of b.units) list.push([u.x + u.y + 0.05, 5, u]);
     for (const a of standing()) if (a.t >= 0) list.push([a.x + a.y + 0.02, 8, a]);   // a skill's cannon, its phantom knights
+    for (const e of SF.depthFx()) list.push([e.x + e.y + 0.03, 9, e]);   // a blast on a foe behind a hero: the hero covers it
     for (const sp of b.map.spawns) list.push([sp[0] + sp[1] + 1, 6, sp]);
     list.push([b.map.heart[0] + b.map.heart[1] + 1, 7, b.map.heart]);
     list.sort((a, c) => a[0] - c[0]);
@@ -210,6 +213,7 @@ export class BattleView {
       else if (k === 5) this.drawUnit(ctx, o, t);
       else if (k === 6) this.drawRift(ctx, o, t);
       else if (k === 8) o.draw(ctx);
+      else if (k === 9) { o.draw(ctx); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
       else this.drawHeart(ctx, o, t);
     }
     FX.drawOverlays(ctx, b, t);
@@ -309,7 +313,8 @@ export class BattleView {
     const bob = walking ? Math.abs(Math.sin(m.anim * 9)) * 2 : 0, sq = walking ? 1 + Math.sin(m.anim * 18) * 0.03 : 1;
     ctx.save(); ctx.translate(x, y - bob); ctx.scale(m.face < 0 ? -1 : 1, 1);
     if (m.boss || m.lt || m.elite) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5 + Math.sin(t * 5) * 0.2; ctx.drawImage(FX.glow(m.boss ? '#ff2020' : m.lt ? '#ff8020' : '#c02040'), -w * 0.7, -h * 1.1, w * 1.4, h * 1.25); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
-    const rim = rimmed(img), k = w / img.width;
+    // outlined in red (Settings; on unless the Commander turns it off), else a faint warm rim that lifts it off dark ground
+    const k = w / img.width, rim = D.save?.settings.foeOutline !== false ? outlined(img, FOE_LINE, lineP(k, this.baseZoom)) : rimmed(img);
     if (rim) ctx.drawImage(rim, -w * img.fx - rim.P * k, -h * sq - rim.P * k * sq, rim.width * k, rim.height * k * sq);
     else ctx.drawImage(img, -w * img.fx, -h * sq, w, h * sq);
     const fim = fl > 0 && monsterImage(m.art, 'flash:' + (m._fc || FLASH.phys));
@@ -334,7 +339,8 @@ export class BattleView {
     ctx.globalCompositeOperation = 'source-over';
     const flip = s.foe ? isoX(s.foe.x, s.foe.y) < x : s.face < 0;   // VELSCOUR's sheets face right
     if (rise < 1) { ctx.save(); ctx.beginPath(); ctx.rect(x - 60, y - 120, 120, 120 + 3); ctx.clip(); }
-    const ok = drawSummon(ctx, s._kind, x, y + h * (1 - K3(rise)) * 0.9, h, rise < 1 ? { state: 'summoned', u: rise, flip, alpha: fade } : { state: s.foe && (t * 2.2 + s.u.id) % 1 < 0.25 ? 'cheer' : 'idle', flip, alpha: fade });
+    const line = heroLine(D.save?.settings.heroOutline, s.u.def.rarity), ol = line && { col: line, z: this.baseZoom };   // outlined like their Necromancer
+    const ok = drawSummon(ctx, s._kind, x, y + h * (1 - K3(rise)) * 0.9, h, rise < 1 ? { state: 'summoned', u: rise, flip, alpha: fade, outline: ol } : { state: s.foe && (t * 2.2 + s.u.id) % 1 < 0.25 ? 'cheer' : 'idle', flip, alpha: fade, outline: ol });
     if (rise < 1) ctx.restore();
     if (!ok) {
       const art = this.b.waves[0]?.groups[0]?.art, img = art && monsterImage(art, 'ghost'), hh = 40;
@@ -366,13 +372,24 @@ export class BattleView {
     ctx.save(); ctx.translate(x + atk * 4 * u.face, y - lift); ctx.scale(u.face < 0 ? -1 : 1, 1); ctx.scale(1 - breathe, 1 + breathe);
     // the weapon's enchant and the relic's jewel (art/heldfx.js), in the sprite's own frame: art px -> world px
     const look = u.def.look, gearFx = this.gearFx !== false && !u.vanish && (look.gem || look.wRef || look.weapon >= 0 || look.offhand >= 0);
-    if (gearFx) img.pieces ??= heroCanvas(look, HDK)?.pieces || null;
+    img.pieces ??= heroCanvas(look, HDK)?.pieces || null;
     const ak = w / FRAME_W, map = (ax, ay) => [-w / 2 + ax * ak, -img.feet * s + ay * h / FRAME_H], zk = Math.min(1.4, Math.max(1, 0.85 / this.zoom));   // zoomed out (a phone): a little bigger
+    // where its held pieces' tips and middles are on the field (world px): the shots it looses leave from them (shotart.js)
+    if (img.pieces) {
+      const X = x + atk * 4 * u.face, Y = y - lift, f = (u.face < 0 ? -1 : 1) * (1 - breathe), H = (u._held ??= {});
+      for (const pc of img.pieces) {
+        const q = (H[pc.slot] ??= { tip: [0, 0], head: [0, 0] });
+        for (const k of ['tip', 'head']) { const p = pc.pts[k] || pc.pts.head, [lx, ly] = map(p[0], p[1]); q[k][0] = X + f * lx; q[k][1] = Y + (1 + breathe) * ly; }
+      }
+    }
     this.fxLow ??= typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;   // a touch screen: half the motes
     const fxo = { size: 2.1 * zk, gemSize: 12.5 * zk, quality: this.fxLow ? 0.5 : 1, seed: u.id * 7, dpr: D.dpr * this.zoom, scr: this.zoom };
     if (gearFx && img.pieces && look.gem) drawHeroFx(ctx, img, look, t, map, ak, 'back', fxo);
     if (u.vanish) ctx.globalAlpha = 0.15;   // the Ninja is out along his dash
-    ctx.drawImage(u.stun > 0 ? stunned(img) : img, -w / 2, -img.feet * s, w, h);
+    // outlined in the Commander's colour (Settings: purple, blue, green, the hero's rarity, or none)
+    const pic = u.stun > 0 ? stunned(img) : img, line = heroLine(D.save?.settings.heroOutline, u.def.rarity);
+    if (line) { const o = outlined(pic, line, lineP(s, this.baseZoom)); ctx.drawImage(o, -w / 2 - o.P * s, -img.feet * s - o.P * s, o.width * s, o.height * s); }
+    else ctx.drawImage(pic, -w / 2, -img.feet * s, w, h);
     if (gearFx && img.pieces) drawHeroFx(ctx, img, look, t, map, ak, 'front', fxo);
     ctx.restore();
     // empower pips, the skill charge ring and stars when stunned

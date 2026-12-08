@@ -169,15 +169,23 @@ export function drawHeldFx(ctx, h, t, map, s, opts = {}) {
   // 1 screen-px white specular, the halo brightening with each glint
   const gr = Math.max(s * 2.4, scr ? 1.6 / scr : 0), used = [], px1 = scr ? 1 / scr : Math.max(0.5, s * 0.5);
   const LL = Math.hypot(line[1][0] - line[0][0], line[1][1] - line[0][1]), long = LL > 40;
-  const slots = long ? P.slots.filter((p) => Math.hypot(p[0] - line[0][0], p[1] - line[0][1]) < LL * 0.35).sort((a, b) => Math.hypot(a[0] - line[0][0], a[1] - line[0][1]) - Math.hypot(b[0] - line[0][0], b[1] - line[0][1])) : P.slots;
+  // a long blade with its grip past the guard (a slot behind the blade's base: the pommel): one stone in the crossguard's
+  // centre, one in the pommel, never down the blade (they read as rivets); other long pieces: near the grip end only
+  const dl = [(line[1][0] - line[0][0]) / (LL || 1), (line[1][1] - line[0][1]) / (LL || 1)], pr = (p) => (p[0] - line[0][0]) * dl[0] + (p[1] - line[0][1]) * dl[1];
+  const hilt = long ? P.slots.filter((p) => pr(p) < -2).sort((a, b) => pr(a) - pr(b)) : [];
+  const slots = hilt.length ? [[line[0][0] - dl[0] * Math.min(5, LL * 0.12), line[0][1] - dl[1] * Math.min(5, LL * 0.12)], hilt[0]]
+    : long ? P.slots.filter((p) => Math.hypot(p[0] - line[0][0], p[1] - line[0][1]) < LL * 0.35).sort((a, b) => Math.hypot(a[0] - line[0][0], a[1] - line[0][1]) - Math.hypot(b[0] - line[0][0], b[1] - line[0][1])) : P.slots;
   (h.gems || []).forEach((gc, i) => {
     const sp = slots.find((p) => !used.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 7)); if (!sp) return;
     used.push(sp);
     const [x, y] = M(sp), pulse = fx ? 0.78 + 0.22 * Math.sin(t * 3 + i * 1.7) : 0.9, per = 2.4 + i * 0.7, u = ((t + hr(sd, i + 31) * per) / per) % 1, gl = fx && u < 0.14 ? Math.sin(u / 0.14 * Math.PI) : 0;
     dot(ctx, x, y, gr * 2, gc, 0.3 * pulse + 0.45 * gl);
     ctx.globalCompositeOperation = op; ctx.globalAlpha = 1; ctx.drawImage(stoneSprite(gc), x - gr, y - gr, gr * 2, gr * 2);
-    // its setting: a near-black bezel 1.5 screen px wide round the stone, so it sits in the metal and is not stuck on it
-    ctx.strokeStyle = '#0c0808'; ctx.lineWidth = px1 * 1.5; ctx.globalAlpha = 0.95; ctx.beginPath(); ctx.arc(x, y, gr * 0.72 + px1 * 0.75, 0, 6.29); ctx.stroke();
+    // its setting: a gold bezel round the stone with a fine dark line outside it, so it sits in the metal as a jewel (a
+    // black ring alone read as a rivet or an eye)
+    const br0 = gr * 0.72 + px1 * 0.6;
+    ctx.strokeStyle = '#140c08'; ctx.lineWidth = px1 * 0.8; ctx.globalAlpha = 0.9; ctx.beginPath(); ctx.arc(x, y, br0 + px1 * 0.95, 0, 6.29); ctx.stroke();
+    ctx.strokeStyle = '#d8b050'; ctx.lineWidth = px1 * 1.2; ctx.globalAlpha = 0.95; ctx.beginPath(); ctx.arc(x, y, br0, 0, 6.29); ctx.stroke();
     ctx.fillStyle = '#ffffff'; ctx.globalAlpha = 0.95; ctx.fillRect(x - gr * 0.42 - px1 / 2, y - gr * 0.46 - px1 / 2, px1, px1);
     ctx.globalCompositeOperation = 'lighter';
     if (gl > 0) star(ctx, x - gr * 0.3, y - gr * 0.35, gr * 1.6 * gl, lighten(gc, 0.4), 0.95);

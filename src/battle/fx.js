@@ -75,7 +75,7 @@ export function updateFx(dt) {
 
 // ------------------------------------------------------------------ the sim's events become bursts and sounds
 export function handleEvents(b, R) {
-  SF.bindHost({ shake: (a) => R.shake(a), flash: (col, dur, x, y, z) => { if (!R.settings.noFlash && x !== undefined && sinceFlash > 1.2) { sinceFlash = 0; flashes.push({ kind: 'flash', col, x, y, z, t: 0, dur: Math.max(0.2, dur * 1.5) }); } }, low: LOW });
+  SF.bindHost({ shake: (a) => R.shake(a), flash: (col, dur, x, y, z) => { if (!R.settings.noFlash && x !== undefined && sinceFlash > 1.2) { sinceFlash = 0; flashes.push({ kind: 'flash', col, x, y, z, t: 0, dur: Math.max(0.2, dur * 1.5) }); } }, low: LOW, heroes: () => b.units });
   const hits = new Map(), per = new Map();   // per: the foes each source hit this frame (render.js dims a crowd's flashes)
   let palms = null;
   for (const e of b.events) {
@@ -231,24 +231,30 @@ class Drain {
     const T = ctx.getTransform(); ctx.translate(x, y); ctx.scale(1, SF.K.ISO);
     const g = ctx.createRadialGradient(0, 0, R * 0.62, 0, 0, R * 1.25);
     g.addColorStop(0, 'rgba(255,40,60,0)'); g.addColorStop(0.12, `rgba(255,50,64,${0.4 * a})`); g.addColorStop(0.32, `rgba(230,30,50,${0.22 * a})`); g.addColorStop(0.62, `rgba(200,20,40,${0.07 * a})`); g.addColorStop(1, 'rgba(200,20,40,0)');
-    ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, R * 1.25, 0, TAU); ctx.arc(0, 0, R * 0.62, 0, TAU, true); ctx.fill(); ctx.setTransform(T);
+    ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, R * 1.25, 0, TAU); ctx.arc(0, 0, R * 0.62, 0, TAU, true); ctx.fill();
+    // inside: a faint crimson wash (the crowd's shadows there must not read as a pit) and a fine lit line on the inner edge
+    ctx.fillStyle = `rgba(255,60,70,${0.07 * a})`; ctx.beginPath(); ctx.arc(0, 0, R * 0.62, 0, TAU); ctx.fill();
+    ctx.strokeStyle = `rgba(255,150,150,${0.45 * a})`; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(0, 0, R * 0.63, 0, TAU); ctx.stroke(); ctx.setTransform(T);
     ctx.globalCompositeOperation = 'source-over';
   }
 }
 
 // ------------------------------------------------------------------ drawing (world px, camera transform applied)
 const P = (x, y, z) => [isoX(x, y), isoY(x, y, z)];
-export const drawShots = SA.drawShots;
+export const drawShots = SA.drawShots, drawMarks = SA.drawMarks;
 /** Boomerangs, lightning, leaps' lance trails, zones (totems, jelly walls, whirlwinds, eclipse rangs). */
 export function drawOverlays(ctx, b, t) {
   for (const s of b.shots) {
     if (s.t < 0) continue;
     if (s.kind === 'bolt') {
-      const from = s.from || s.u, [x0, y0] = P(from.x, from.y, (from.z || 0) + 1.3), [x1, y1] = P(s.m.x, s.m.y, s.m.z + 0.9), hold = Math.floor(t * 24);
+      // (the first link leaves the top of the Totem Master's staff; the next leap foe to foe)
+      const from = s.from || s.u, tip = !s.from && SA.heldAt(s.u, 'chain'), [x0, y0] = tip || P(from.x, from.y, (from.z || 0) + 1.3), [x1, y1] = P(s.m.x, s.m.y, s.m.z + 0.9), hold = Math.floor(t * 24);
       if (!s.segs || s.hold !== hold && hold % 3 !== 1) { s.segs = SF.forkBolt(x0, y0, x1, y1, 2, 0.26, 0.8); s.hold = hold; }
       if (!s.sparked) { s.sparked = true; SF.sparks(s.m.x, s.m.y, s.m.z + 0.9, 4, '#ffe86a', 0.8, 0.6); }
       ctx.globalCompositeOperation = 'lighter'; SF.drawBolt(ctx, s.segs, '#ffe86a', 0.95, 2.6);
-      ctx.drawImage(glow('#ffe86a'), x1 - 14, y1 - 14, 28, 28); ctx.globalCompositeOperation = 'source-over';
+      // its glare on the foe, small and faint when a hero stands just in front of him (it must not light the hero's chest)
+      const hf = s._hf ??= !!SF.K.nearHero(s.m.x, s.m.y, 0.8, true), gs = hf ? 18 : 28;
+      ctx.globalAlpha = hf ? 0.45 : 1; ctx.drawImage(glow('#ffe86a'), x1 - gs / 2, y1 - gs / 2, gs, gs); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     }
   }
   for (const z of b.zones) {

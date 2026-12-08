@@ -6,6 +6,7 @@
 // SHEETS is what tools/import_velscour.mjs copies.
 import { loadAssetJSON, loadImage } from '../core/assets.js';
 import { makeCanvas } from '../core/util.js';
+import { outlined, lineP } from './outline.js';
 
 export const SHEETS = ['skeletal_warriors', 'totems_spirit', 'companions_winged', 'companions_dragons', 'banners', 'bard_artillery', 'lancer_knights_i'];
 
@@ -36,7 +37,10 @@ export function drawSummon(ctx, id, x, y, h, o = {}) {
   if (o.cut > 0) { ctx.beginPath(); ctx.rect(dx - 8, dy - 8, dw + 16, -h * o.cut - dy + 8); ctx.clip(); }   // gone from the feet up
   ctx.globalAlpha = o.alpha ?? 1;
   if (o.tint) ctx.drawImage(tinted(m, img, f, o.tint), dx, dy, dw, dh);
-  else ctx.drawImage(img, f * m.cellW, m.row * m.cellH, m.cellW, m.cellH, dx, dy, dw, dh);
+  else if (o.outline) { // o.outline: { col, z (base zoom) }, the frame ringed in its master's colour (outline.js)
+    const c = outlined(img, o.outline.col, lineP(k, o.outline.z), [f * m.cellW, m.row * m.cellH, m.cellW, m.cellH]);
+    ctx.drawImage(c, dx - c.P * k, dy - c.P * k, c.width * k, c.height * k);
+  } else ctx.drawImage(img, f * m.cellW, m.row * m.cellH, m.cellW, m.cellH, dx, dy, dw, dh);
   ctx.restore();
   return true;
 }
